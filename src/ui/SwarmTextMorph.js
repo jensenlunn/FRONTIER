@@ -1,9 +1,10 @@
 /**
- * SwarmTextMorph — Quantum Particle Swarm Text Shatter & Reassembly
+ * SwarmTextMorph — Ultra-Silky Quantum Particle Swarm Text Morph
  *
  * Strictly scoped to Section 2 (.zone-left) and Section 3 (.zone-right)
- * portal link text elements. Preserves crisp resting DOM typography and
- * hands off to a high-DPI particle-swarm canvas during hover/focus morphs.
+ * portal link text elements. Uses pre-rendered high-DPI glyph sprites
+ * (zero per-frame shadowBlur/fillText) and 3-bucket batched canvas paths
+ * for locked 120fps fluidity with zero end-of-morph hitch.
  */
 
 function smootherstep(x) {
@@ -14,6 +15,18 @@ function smootherstep(x) {
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
 }
+
+const BUCKET_STROKE = [
+  'rgba(224, 242, 254, 0.86)', // 0: ice starlight
+  'rgba(56, 189, 248, 0.92)',  // 1: electric cyan
+  'rgba(251, 146, 60, 0.88)',  // 2: plasma amber
+];
+
+const BUCKET_FILL = [
+  'rgba(244, 247, 252, 0.95)',
+  'rgba(125, 211, 252, 0.94)',
+  'rgba(253, 186, 116, 0.92)',
+];
 
 class MorphInstance {
   constructor(linkEl, nameEl, targetText, alignRight) {
@@ -33,8 +46,25 @@ class MorphInstance {
     this.isActive = false;
     this.time = Math.random() * 100;
 
-    this.particles = [];
+    // Flat typed-array particle buffers for zero-GC 120fps iteration
+    this.count = 0;
+    this.sx = null; this.sy = null;
+    this.dx = null; this.dy = null;
+    this.cx = null; this.cy = null;
+    this.px = null; this.py = null;
+    this.delay = null;
+    this.size = null;
+    this.phase = null;
+    this.freq = null;
+    this.swirl = null;
+    this.bucket = null;
+
     this.embers = [];
+    this.srcSprite = null;
+    this.dstSprite = null;
+    this.totalW = 0;
+    this.totalH = 0;
+
     this.srcWidth = 0;
     this.dstWidth = 0;
     this.boxWidth = 0;
@@ -82,7 +112,7 @@ class MorphInstance {
         this.labelEl.textContent = this.targetText;
         return;
       }
-      if (!this.particles.length) {
+      if (!this.count) {
         this.sample();
       }
       this._setCanvasActive(true);
@@ -140,8 +170,7 @@ class MorphInstance {
     const mCtx = measureCanvas.getContext('2d');
 
     mCtx.font = this._buildFont(this.fontSize);
-    const srcMetrics = mCtx.measureText(this.sourceText);
-    this.srcWidth = Math.ceil(srcMetrics.width);
+    this.srcWidth = Math.ceil(mCtx.measureText(this.sourceText).width);
 
     let tSize = this.fontSize;
     mCtx.font = this._buildFont(tSize);
@@ -166,6 +195,8 @@ class MorphInstance {
 
     const totalW = this.boxWidth + this.padX * 2;
     const totalH = this.boxHeight + this.padY * 2;
+    this.totalW = totalW;
+    this.totalH = totalH;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     this.canvas.width = Math.ceil(totalW * this.dpr);
@@ -181,11 +212,54 @@ class MorphInstance {
       this.canvas.style.right = 'auto';
     }
 
+    // Pre-render high-DPI glowing sprites ONCE (zero shadowBlur/fillText in animation loop!)
+    this.srcSprite = this._createGlyphSprite(this.sourceText, this.fontSize, false);
+    this.dstSprite = this._createGlyphSprite(this.targetText, this.targetFontSize, true);
+
     const srcPts = this._rasterizePoints(this.sourceText, this.fontSize, totalW, totalH);
     const dstPts = this._rasterizePoints(this.targetText, this.targetFontSize, totalW, totalH);
 
     this._buildParticles(srcPts, dstPts, totalW);
     this._buildEmbers(dstPts);
+  }
+
+  _createGlyphSprite(text, fontSize, isTarget) {
+    const c = document.createElement('canvas');
+    c.width = Math.ceil(this.totalW * this.dpr);
+    c.height = Math.ceil(this.totalH * this.dpr);
+    const ctx = c.getContext('2d', { alpha: true });
+
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.font = this._buildFont(fontSize);
+    ctx.textBaseline = 'alphabetic';
+    ctx.textAlign = this.alignRight ? 'right' : 'left';
+    const drawX = this.alignRight ? this.totalW - this.padX : this.padX;
+
+    if (isTarget) {
+      const grad = ctx.createLinearGradient(
+        this.alignRight ? drawX - this.dstWidth : drawX,
+        this.baselineY - fontSize,
+        this.alignRight ? drawX : drawX + this.dstWidth,
+        this.baselineY
+      );
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.55, '#e0f4ff');
+      grad.addColorStop(1, '#fff1e2');
+
+      ctx.fillStyle = grad;
+      ctx.shadowColor = 'rgba(56, 189, 248, 0.50)';
+      ctx.shadowBlur = 22;
+      ctx.fillText(text, drawX, this.baselineY);
+      ctx.shadowBlur = 0;
+      ctx.fillText(text, drawX, this.baselineY);
+    } else {
+      ctx.fillStyle = '#f4f7fc';
+      ctx.shadowColor = 'rgba(56, 189, 248, 0.28)';
+      ctx.shadowBlur = 14;
+      ctx.fillText(text, drawX, this.baselineY);
+    }
+
+    return c;
   }
 
   _rasterizePoints(text, fontSize, w, h) {
@@ -204,19 +278,16 @@ class MorphInstance {
     ctx.fillText(text, drawX, this.baselineY);
 
     const img = ctx.getImageData(0, 0, w, h).data;
-    const step = 2;
     const pts = [];
-
-    for (let y = 0; y < h; y += step) {
-      for (let x = 0; x < w; x += step) {
-        const a = img[(y * w + x) * 4 + 3];
-        if (a > 96) {
-          pts.push({ x, y, a: a / 255 });
+    for (let y = 0; y < h; y += 2) {
+      for (let x = 0; x < w; x += 2) {
+        if (img[(y * w + x) * 4 + 3] > 96) {
+          pts.push({ x, y });
         }
       }
     }
 
-    const maxPts = 1450;
+    const maxPts = 1350;
     if (pts.length > maxPts) {
       const stride = pts.length / maxPts;
       const sampled = [];
@@ -230,7 +301,7 @@ class MorphInstance {
 
   _buildParticles(srcPts, dstPts, totalW) {
     if (!srcPts.length || !dstPts.length) {
-      this.particles = [];
+      this.count = 0;
       return;
     }
 
@@ -239,7 +310,22 @@ class MorphInstance {
     dstPts.sort((a, b) => (a.x - b.x) * dir + (a.y - b.y) * 0.15);
 
     const count = Math.max(srcPts.length, dstPts.length);
-    const particles = new Array(count);
+    this.count = count;
+
+    this.sx = new Float32Array(count);
+    this.sy = new Float32Array(count);
+    this.dx = new Float32Array(count);
+    this.dy = new Float32Array(count);
+    this.cx = new Float32Array(count);
+    this.cy = new Float32Array(count);
+    this.px = new Float32Array(count);
+    this.py = new Float32Array(count);
+    this.delay = new Float32Array(count);
+    this.size = new Float32Array(count);
+    this.phase = new Float32Array(count);
+    this.freq = new Float32Array(count);
+    this.swirl = new Float32Array(count);
+    this.bucket = new Uint8Array(count);
 
     for (let i = 0; i < count; i++) {
       const s = srcPts[Math.floor((i / count) * srcPts.length)];
@@ -255,54 +341,45 @@ class MorphInstance {
       const mx = (s.x + d.x) * 0.5;
       const my = (s.y + d.y) * 0.5;
       const angle = (rand1 - 0.5) * Math.PI * 2;
-      const burstRadius = 18 + rand2 * 44;
-
-      const cx = mx + Math.cos(angle) * burstRadius * 1.15 + dir * (10 + rand3 * 20);
-      const cy = my + Math.sin(angle) * burstRadius * 0.85 - (rand2 - 0.45) * 26;
+      const burstRadius = 16 + rand2 * 40;
 
       const normX = this.alignRight
         ? clamp((totalW - this.padX - s.x) / Math.max(1, this.boxWidth), 0, 1)
         : clamp((s.x - this.padX) / Math.max(1, this.boxWidth), 0, 1);
 
-      const delay = normX * 0.24 + rand3 * 0.10;
-      const colorBucket = rand1 < 0.22 ? 2 : rand1 < 0.72 ? 1 : 0;
+      this.sx[i] = s.x;
+      this.sy[i] = s.y;
+      this.dx[i] = d.x;
+      this.dy[i] = d.y;
+      this.px[i] = s.x;
+      this.py[i] = s.y;
+      this.cx[i] = mx + Math.cos(angle) * burstRadius * 1.12 + dir * (9 + rand3 * 18);
+      this.cy[i] = my + Math.sin(angle) * burstRadius * 0.82 - (rand2 - 0.45) * 24;
 
-      particles[i] = {
-        sx: s.x,
-        sy: s.y,
-        dx: d.x,
-        dy: d.y,
-        cx,
-        cy,
-        delay,
-        size: 1.05 + rand2 * 1.15,
-        phase: rand1 * Math.PI * 2,
-        freq: 2.2 + rand3 * 2.8,
-        swirl: (rand2 - 0.5) * 18,
-        colorBucket,
-        px: s.x,
-        py: s.y,
-      };
+      this.delay[i] = normX * 0.16 + rand3 * 0.06;
+      this.size[i] = 1.05 + rand2 * 1.05;
+      this.phase[i] = rand1 * Math.PI * 2;
+      this.freq[i] = 2.1 + rand3 * 2.5;
+      this.swirl[i] = (rand2 - 0.5) * 16;
+      this.bucket[i] = rand1 < 0.22 ? 2 : rand1 < 0.72 ? 1 : 0;
     }
-
-    this.particles = particles;
   }
 
   _buildEmbers(dstPts) {
     this.embers = [];
     if (!dstPts.length) return;
-    const emberCount = 22;
+    const emberCount = 20;
     for (let i = 0; i < emberCount; i++) {
       const anchor = dstPts[Math.floor((i / emberCount) * dstPts.length)];
       this.embers.push({
         ax: anchor.x,
         ay: anchor.y,
         phase: Math.random() * Math.PI * 2,
-        speed: 0.9 + Math.random() * 1.3,
-        rx: 4 + Math.random() * 10,
-        ry: 6 + Math.random() * 14,
+        speed: 0.9 + Math.random() * 1.25,
+        rx: 4 + Math.random() * 9,
+        ry: 5 + Math.random() * 13,
         amber: i % 4 === 0,
-        size: 0.9 + Math.random() * 1.1,
+        size: 0.9 + Math.random() * 1.0,
       });
     }
   }
@@ -312,12 +389,15 @@ class MorphInstance {
 
     this.time += dt;
 
-    const speed = this.targetProgress > this.progress ? 1.55 : 1.75;
     const diff = this.targetProgress - this.progress;
-    if (Math.abs(diff) <= speed * dt) {
+    const baseSpeed = this.targetProgress > this.progress ? 1.65 : 1.85;
+    const tailScale = 0.35 + 0.65 * Math.min(1, Math.abs(diff) * 3.5);
+    const step = baseSpeed * tailScale * dt;
+
+    if (Math.abs(diff) <= step) {
       this.progress = this.targetProgress;
     } else {
-      this.progress += Math.sign(diff) * speed * dt;
+      this.progress += Math.sign(diff) * step;
     }
 
     if (this.progress <= 0.0005 && this.targetProgress === 0) {
@@ -334,124 +414,100 @@ class MorphInstance {
   _render() {
     const ctx = this.ctx;
     const dpr = this.dpr;
-    const w = this.canvas.width / dpr;
-    const h = this.canvas.height / dpr;
+    const w = this.totalW;
+    const h = this.totalH;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
     const p = this.progress;
-    const drawX = this.alignRight ? w - this.padX : this.padX;
 
-    if (p < 0.14) {
-      const a = 1 - smootherstep(p / 0.14);
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.font = this._buildFont(this.fontSize);
-      ctx.textBaseline = 'alphabetic';
-      ctx.textAlign = this.alignRight ? 'right' : 'left';
-      ctx.fillStyle = '#f4f7fc';
-      ctx.shadowColor = 'rgba(56, 189, 248, 0.35)';
-      ctx.shadowBlur = 18;
-      ctx.fillText(this.sourceText, drawX, this.baselineY);
-      ctx.restore();
+    if (p < 0.20 && this.srcSprite) {
+      ctx.globalAlpha = 1 - smootherstep(p / 0.20);
+      ctx.drawImage(this.srcSprite, 0, 0, w, h);
     }
 
-    if (p > 0.80) {
-      const a = smootherstep((p - 0.80) / 0.20);
-      ctx.save();
-      ctx.globalAlpha = a;
-      ctx.font = this._buildFont(this.targetFontSize);
-      ctx.textBaseline = 'alphabetic';
-      ctx.textAlign = this.alignRight ? 'right' : 'left';
-
-      const grad = ctx.createLinearGradient(
-        this.alignRight ? drawX - this.dstWidth : drawX,
-        this.baselineY - this.targetFontSize,
-        this.alignRight ? drawX : drawX + this.dstWidth,
-        this.baselineY
-      );
-      const shimmer = 0.5 + 0.5 * Math.sin(this.time * 1.8);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(clamp(0.35 + shimmer * 0.3, 0.15, 0.85), '#d8f3ff');
-      grad.addColorStop(1, '#fff3e6');
-
-      ctx.fillStyle = grad;
-      ctx.shadowColor = 'rgba(56, 189, 248, 0.52)';
-      ctx.shadowBlur = 24;
-      ctx.fillText(this.targetText, drawX, this.baselineY);
-      ctx.restore();
+    if (p > 0.68 && this.dstSprite) {
+      ctx.globalAlpha = smootherstep((p - 0.68) / 0.27);
+      ctx.drawImage(this.dstSprite, 0, 0, w, h);
     }
 
     const swarmAlpha =
-      p < 0.08
-        ? smootherstep(p / 0.08)
-        : p > 0.88
-          ? 1 - smootherstep((p - 0.88) / 0.12)
+      p < 0.10
+        ? smootherstep(p / 0.10)
+        : p > 0.74
+          ? 1 - smootherstep((p - 0.74) / 0.24)
           : 1;
 
-    if (swarmAlpha > 0.005) {
-      const pts = this.particles;
-      const span = 0.66;
+    if (swarmAlpha > 0.005 && this.count > 0) {
+      const n = this.count;
+      const sx = this.sx, sy = this.sy;
+      const dx = this.dx, dy = this.dy;
+      const cx = this.cx, cy = this.cy;
+      const px = this.px, py = this.py;
+      const delay = this.delay;
+      const size = this.size;
+      const phase = this.phase;
+      const freq = this.freq;
+      const swirl = this.swirl;
+      const bucket = this.bucket;
+      const span = 0.64;
+      const nowT = this.time;
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = swarmAlpha;
 
-      for (let i = 0; i < pts.length; i++) {
-        const pt = pts[i];
-        const rawT = (p - pt.delay) / span;
-        const t = smootherstep(rawT);
-        const inv = 1 - t;
+      for (let b = 0; b < 3; b++) {
+        ctx.strokeStyle = BUCKET_STROKE[b];
+        ctx.fillStyle = BUCKET_FILL[b];
+        ctx.lineWidth = b === 1 ? 1.55 : 1.35;
+        ctx.lineCap = 'round';
 
-        let x = inv * inv * pt.sx + 2 * inv * t * pt.cx + t * t * pt.dx;
-        let y = inv * inv * pt.sy + 2 * inv * t * pt.cy + t * t * pt.dy;
+        ctx.beginPath();
+        let hasStrokes = false;
 
-        const energy = Math.sin(Math.PI * t);
-        if (energy > 0.001) {
-          const wave = this.time * pt.freq + pt.phase;
-          x += Math.cos(wave) * pt.swirl * energy;
-          y += Math.sin(wave * 1.15) * pt.swirl * 0.72 * energy;
+        for (let i = 0; i < n; i++) {
+          if (bucket[i] !== b) continue;
+
+          const t = smootherstep((p - delay[i]) / span);
+          const inv = 1 - t;
+
+          let x = inv * inv * sx[i] + 2 * inv * t * cx[i] + t * t * dx[i];
+          let y = inv * inv * sy[i] + 2 * inv * t * cy[i] + t * t * dy[i];
+
+          const energy = Math.sin(Math.PI * t);
+          if (energy > 0.002) {
+            const wave = nowT * freq[i] + phase[i];
+            x += Math.cos(wave) * swirl[i] * energy;
+            y += Math.sin(wave * 1.15) * swirl[i] * 0.72 * energy;
+          }
+
+          const vx = x - px[i];
+          const vy = y - py[i];
+          const speedSq = vx * vx + vy * vy;
+
+          if (speedSq > 1.8 && energy > 0.08) {
+            ctx.moveTo(x - vx * 1.45, y - vy * 1.45);
+            ctx.lineTo(x, y);
+            hasStrokes = true;
+          } else {
+            const sz = size[i] * (1 + energy * 0.45);
+            ctx.fillRect(x - sz * 0.5, y - sz * 0.5, sz, sz);
+          }
+
+          px[i] = x;
+          py[i] = y;
         }
 
-        const vx = x - pt.px;
-        const vy = y - pt.py;
-        const speedSq = vx * vx + vy * vy;
-
-        let color;
-        if (energy < 0.18) {
-          color = 'rgba(244, 247, 252, ';
-        } else if (pt.colorBucket === 2) {
-          color = 'rgba(251, 146, 60, ';
-        } else if (pt.colorBucket === 1) {
-          color = 'rgba(56, 189, 248, ';
-        } else {
-          color = 'rgba(224, 242, 254, ';
-        }
-
-        const alpha = clamp(swarmAlpha * (0.45 + 0.55 * energy), 0, 1);
-
-        if (speedSq > 2.2 && energy > 0.12) {
-          ctx.strokeStyle = `${color}${(alpha * 0.88).toFixed(3)})`;
-          ctx.lineWidth = pt.size * (0.85 + energy * 0.45);
-          ctx.beginPath();
-          ctx.moveTo(x - vx * 1.5, y - vy * 1.5);
-          ctx.lineTo(x, y);
-          ctx.stroke();
-        } else {
-          const sz = pt.size * (1 + energy * 0.55);
-          ctx.fillStyle = `${color}${alpha.toFixed(3)})`;
-          ctx.fillRect(x - sz * 0.5, y - sz * 0.5, sz, sz);
-        }
-
-        pt.px = x;
-        pt.py = y;
+        if (hasStrokes) ctx.stroke();
       }
 
       ctx.restore();
     }
 
-    if (p > 0.84) {
-      const emberAlpha = smootherstep((p - 0.84) / 0.16);
+    if (p > 0.80) {
+      const emberAlpha = smootherstep((p - 0.80) / 0.20);
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < this.embers.length; i++) {
@@ -460,15 +516,16 @@ class MorphInstance {
         const ex = e.ax + Math.cos(ph) * e.rx;
         const ey = e.ay + Math.sin(ph * 1.3) * e.ry - 4;
         const pulse = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(ph * 2.1));
-        ctx.fillStyle = e.amber
-          ? `rgba(251, 146, 60, ${(emberAlpha * pulse * 0.65).toFixed(3)})`
-          : `rgba(56, 189, 248, ${(emberAlpha * pulse * 0.72).toFixed(3)})`;
+        ctx.globalAlpha = emberAlpha * pulse * 0.72;
+        ctx.fillStyle = e.amber ? '#fb923c' : '#38bdf8';
         ctx.beginPath();
         ctx.arc(ex, ey, e.size, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
+
+    ctx.globalAlpha = 1;
   }
 
   destroy() {
