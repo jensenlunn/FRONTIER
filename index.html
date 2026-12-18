@@ -74,8 +74,10 @@
       </nav>
     </section>
 
-    <!-- Section 4: Model Hubs & AI Search (Centered Horizontal Stage) -->
-    <section class="portal-stage stage-hub">
+    <!-- Section 4: Vertically Centered Model Hubs Stage + Bottom-Anchored Horizon Footer -->
+    <section id="horizon" class="portal-stage stage-hub">
+      <div class="stage-spacer" aria-hidden="true"></div>
+
       <nav class="portal-zone zone-hub" aria-label="Model Hubs and AI Search">
         <a class="portal-link" data-scroll-fade="item" href="https://huggingface.co" target="_blank" rel="noopener noreferrer">
           <span class="link-name">Hugging Face</span><span class="link-arrow" aria-hidden="true">↗</span>
@@ -90,27 +92,26 @@
           <span class="link-name">Perplexity</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
       </nav>
-    </section>
 
-    <!-- Footer Horizon with Bottom-Left BEYOND Hover Portal -->
-    <section id="horizon" class="horizon">
-      <div class="horizon-bar" data-scroll-fade="footer">
-        <div class="beyond-portal" id="beyond-portal">
-          <nav class="beyond-menu" aria-label="Worlds Beyond">
-            <a class="beyond-item" href="https://briarhold.loop.gv.uy" target="_blank" rel="noopener noreferrer">
-              <span class="beyond-item-name">Briarhold</span>
-              <span class="beyond-item-meta">GAME WORLD</span>
-              <span class="beyond-item-arrow" aria-hidden="true">↗</span>
-            </a>
-          </nav>
+      <div class="horizon-footer">
+        <div class="horizon-bar" data-scroll-fade="footer">
+          <div class="beyond-portal" id="beyond-portal">
+            <nav class="beyond-menu" aria-label="Worlds Beyond">
+              <a class="beyond-item" href="https://briarhold.loop.gv.uy" target="_blank" rel="noopener noreferrer">
+                <span class="beyond-item-name">Briarhold</span>
+                <span class="beyond-item-meta">GAME WORLD</span>
+                <span class="beyond-item-arrow" aria-hidden="true">↗</span>
+              </a>
+            </nav>
 
-          <button class="beyond-trigger" id="beyond-trigger" type="button" aria-expanded="false" aria-controls="beyond-portal">
-            <span class="beyond-dot" aria-hidden="true"></span>
-            <span class="beyond-label">BEYOND</span>
-          </button>
+            <button class="beyond-trigger" id="beyond-trigger" type="button" aria-expanded="false" aria-controls="beyond-portal">
+              <span class="beyond-dot" aria-hidden="true"></span>
+              <span class="beyond-label">BEYOND</span>
+            </button>
+          </div>
+
+          <a href="#vista" class="scroll-cue">RETURN ↑</a>
         </div>
-
-        <a href="#vista" class="scroll-cue">RETURN ↑</a>
       </div>
     </section>
   </main>
