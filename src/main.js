@@ -5,43 +5,43 @@ import { InteractionEngine } from './ui/InteractionEngine.js';
 const WORKS = [
   {
     index: 0,
-    code: '01 / NEURAL KNOT',
-    title: 'Obsidian Resonance',
-    category: 'WebGPU / Procedural Sculpture',
+    code: '01 / MULTI-AGENT RUNTIME',
+    title: 'Autonomous Swarm Studio',
+    category: 'Agent Systems / Orchestration',
     year: '2026',
     summary:
-      'Real-time 24,000-particle toroidal field reacting to cursor proximity and volumetric light shafts inside a brutalist concrete atrium.',
-    metrics: ['24K GPU Particles', '60 FPS Locked', 'Zero External Textures'],
+      'A multi-agent execution environment designed for parallel research, code synthesis, and persistent long-term memory—automating complex multi-step workflows without drowning users in prompts.',
+    metrics: ['Parallel Swarms', 'Persistent Memory', 'Deterministic Handoffs'],
   },
   {
     index: 1,
-    code: '02 / HELIX TOWER',
-    title: 'Chronicle Spire',
-    category: 'Spatial Architecture / GLSL',
+    code: '02 / LOCAL-FIRST KNOWLEDGE',
+    title: 'Personal Context Engine',
+    category: 'Local-First / Semantic Retrieval',
     year: '2026',
     summary:
-      'Double-helix architectural monolith transitioning effortlessly from CAD wireframe blueprints into physically lit obsidian surfaces.',
-    metrics: ['Blueprint Sweep', '3/4 Cinematic Light', 'Instanced Colonnade'],
+      'An on-device personal context index that ingests documents, notes, and engineering logs into a fast hybrid vector store—keeping private knowledge completely local and instantly queryable.',
+    metrics: ['Sub-50ms Retrieval', 'Zero Cloud Lock-In', 'Hybrid Embeddings'],
   },
   {
     index: 2,
-    code: '03 / ORBITAL RING',
-    title: 'Aether Satellites',
-    category: 'Generative Optics / Shaders',
+    code: '03 / DATA INFRASTRUCTURE',
+    title: 'Streamline Fabric',
+    category: 'Distributed Systems / ETL',
     year: '2025',
     summary:
-      'Tilted planetary particle disk coupled with chromatic Fresnel dispersion and silk-smooth particle murmuration.',
-    metrics: ['Chromatic Fresnel', 'Staggered Morph', 'Cursor Repulsion'],
+      'High-throughput data integration and transformation engine built for live operational pipelines, automatic schema evolution, and crisp visual lineage across heterogeneous data sources.',
+    metrics: ['Real-Time Pipelines', 'Schema Observability', 'Edge Ready'],
   },
   {
     index: 3,
-    code: '04 / WAVE TERRAIN',
-    title: 'Liquid Horizon',
-    category: 'Fluid Caustics / Interactive Atrium',
+    code: '04 / INTERACTIVE GRAPHICS',
+    title: 'Real-Time Spatial Web',
+    category: 'WebGL / Procedural Graphics',
     year: '2025',
     summary:
-      'Topographic wave field hovering over a mirror-black water floor with live concentric cursor ripples and dual-layer caustics.',
-    metrics: ['6-Slot Ripple Buffer', 'Dual Caustics', 'Organic Optics'],
+      'A suite of browser-native 3D experiments and interactive showcases built directly in GLSL and Three.js—proving that zero-bloat procedural shaders can deliver cinema-grade visuals at 60 FPS.',
+    metrics: ['Procedural GLSL', '60 FPS Locked', 'Zero External Textures'],
   },
 ];
 
@@ -123,7 +123,7 @@ function boot() {
   // Copy email button
   const btnCopyEmail = document.getElementById('btn-copy-email');
   btnCopyEmail?.addEventListener('click', () => {
-    const email = 'hello@aether-monolith.dev';
+    const email = 'hello@jensenlunn.dev';
     const done = () => showToast(`Copied: ${email}`);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(email).then(done).catch(() => {
