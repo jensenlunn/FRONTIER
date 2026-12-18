@@ -2,6 +2,7 @@ import './styles/main.css';
 import { AetherScene } from './scene/AetherScene.js';
 import { InteractionEngine } from './ui/InteractionEngine.js';
 import { SwarmTextMorph } from './ui/SwarmTextMorph.js';
+import { MagneticScrollController } from './ui/MagneticScrollController.js';
 import { FLAGSHIP_MODELS } from './data/flagshipModels.js';
 
 // Free-flowing, unhurried autonomous rhythms (seconds)
@@ -22,6 +23,7 @@ function boot() {
   const scene = new AetherScene(canvasHost);
   const interaction = new InteractionEngine();
   const swarmText = new SwarmTextMorph(FLAGSHIP_MODELS);
+  const magneticScroll = new MagneticScrollController();
 
   let isBlueprint = false;
   let activeFormation = 0;
@@ -112,10 +114,17 @@ function boot() {
     }
   }
 
-  // Pure native smooth anchor nav (no timer-based scroll snap)
+  // Interruptible silky anchor nav aligned with the 4-stage magnetic controller
+  const STAGE_ANCHOR_MAP = { vista: 0, portal: 1, horizon: 3 };
   document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
     anchor.addEventListener('click', (e) => {
       const targetId = anchor.getAttribute('href').slice(1);
+      if (targetId in STAGE_ANCHOR_MAP) {
+        e.preventDefault();
+        if (beyondPortal) beyondPortal.classList.remove('is-open');
+        magneticScroll.glideToStage(STAGE_ANCHOR_MAP[targetId]);
+        return;
+      }
       const el = document.getElementById(targetId);
       if (el) {
         e.preventDefault();
@@ -127,6 +136,7 @@ function boot() {
 
   // Frame loop bridge — Pure, free-flowing autonomous 3D world + scroll choreography
   interaction.onUpdate((state, dt) => {
+    magneticScroll.tick(dt);
     scene.setScrollProgress(state.scroll);
     updateScrollFades(dt, state.scroll);
     swarmText.update(dt);
