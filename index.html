@@ -11,52 +11,137 @@
 <body>
   <div id="webgl-canvas" aria-hidden="true"></div>
   <div class="vignette" aria-hidden="true"></div>
-  <div class="scroll-rail" aria-hidden="true"><div id="scroll-progress-fill"></div></div>
+
+  <div class="scroll-rail" aria-hidden="true">
+    <div id="scroll-progress-fill"></div>
+  </div>
+
   <header class="hud-top">
-    <a href="#hero" class="brand"><span class="brand-dot"></span><span>AETHER // MONOLITH</span></a>
-    <div class="hud-telemetry"><span id="hud-coords">X 0.00 · Y 0.00</span><span id="hud-fps">60 FPS</span></div>
+    <a href="#hero" class="brand">
+      <span class="brand-dot"></span>
+      <span>AETHER // MONOLITH</span>
+    </a>
+
+    <div class="hud-telemetry">
+      <span id="hud-coords">X 0.00 · Y 0.00</span>
+      <span id="hud-fps">60 FPS</span>
+    </div>
+
     <div class="hud-controls">
-      <button id="btn-blueprint" class="hud-btn magnetic" type="button">BLUEPRINT</button>
+      <button id="btn-auto" class="hud-btn hud-btn-auto active magnetic" type="button" aria-pressed="true">
+        <span class="auto-dot" aria-hidden="true"></span>
+        <span id="auto-label">AUTO ON</span>
+      </button>
+      <button id="btn-blueprint" class="hud-btn hud-btn-progress magnetic" type="button">
+        <span id="blueprint-label">BLUEPRINT</span>
+        <span class="btn-progress-bar" aria-hidden="true"></span>
+      </button>
       <button id="btn-audio" class="hud-btn magnetic" type="button">SOUND OFF</button>
       <button id="btn-pulse" class="hud-btn magnetic" type="button">PULSE</button>
     </div>
   </header>
+
   <nav class="formation-dock" aria-label="3D Point Cloud Formations">
-    <button class="formation-btn active" data-formation="0" type="button">01 KNOT</button>
-    <button class="formation-btn" data-formation="1" type="button">02 HELIX</button>
-    <button class="formation-btn" data-formation="2" type="button">03 ORBIT</button>
-    <button class="formation-btn" data-formation="3" type="button">04 TERRAIN</button>
+    <button class="formation-btn active" data-formation="0" type="button">
+      <span>01 KNOT</span>
+      <span class="dock-progress" aria-hidden="true"></span>
+    </button>
+    <button class="formation-btn" data-formation="1" type="button">
+      <span>02 HELIX</span>
+      <span class="dock-progress" aria-hidden="true"></span>
+    </button>
+    <button class="formation-btn" data-formation="2" type="button">
+      <span>03 ORBIT</span>
+      <span class="dock-progress" aria-hidden="true"></span>
+    </button>
+    <button class="formation-btn" data-formation="3" type="button">
+      <span>04 TERRAIN</span>
+      <span class="dock-progress" aria-hidden="true"></span>
+    </button>
   </nav>
+
   <main>
     <section id="hero" class="hero">
       <div class="hero-inner">
-        <div class="hero-tag">CREATIVE TECHNOLOGIST · REAL-TIME GRAPHICS · 2026</div>
+        <div class="hero-tag">CREATIVE TECHNOLOGIST · AUTONOMOUS REAL-TIME GRAPHICS · 2026</div>
         <h1>AETHER<br />MONOLITH</h1>
-        <p class="hero-sub">Architectural WebGL atrium materializing from CAD blueprint into obsidian concrete, liquid-glass optics, and 24,000 GPU-morphed particles. Move your cursor to ripple the water floor or scroll to pilot the camera.</p>
+        <p class="hero-sub">
+          Architectural WebGL atrium autonomously cycling between CAD blueprint and obsidian reality, radial shockwaves, liquid-glass optics, and 24,000 GPU-morphed particles. Move your cursor to ripple the water floor or scroll to pilot the camera.
+        </p>
         <div class="hero-actions">
           <a href="#works" class="cta-primary magnetic">Explore Exhibition ↓</a>
           <a href="#lab" class="cta-ghost magnetic">Live Shader Lab</a>
         </div>
       </div>
     </section>
+
     <section id="works">
-      <div class="section-header"><h2>Selected Works</h2><p>Hover or click any exhibition piece to morph the 24,000-particle point cloud in real time.</p></div>
+      <div class="section-header">
+        <h2>Selected Works</h2>
+        <p>The 24,000-particle point cloud cycles autonomously through all four sculptural formations—or click any piece to inspect.</p>
+      </div>
       <div class="works-grid">
-        <button class="work-card active" data-formation="0" type="button"><div class="work-code">01 / NEURAL KNOT</div><h3>Obsidian Resonance</h3><p>24K toroidal particle field suspended inside a brutalist colonnade with volumetric light shafts.</p><div class="work-meta">WebGL · GLSL · 2026</div></button>
-        <button class="work-card" data-formation="1" type="button"><div class="work-code">02 / HELIX TOWER</div><h3>Chronicle Spire</h3><p>Double-helix sculptural tower transitioning smoothly between architectural blueprint and concrete reality.</p><div class="work-meta">Spatial Architecture · 2026</div></button>
-        <button class="work-card" data-formation="2" type="button"><div class="work-code">03 / ORBITAL RING</div><h3>Aether Satellites</h3><p>Tilted planetary disk coupled with Fresnel chromatic dispersion and Web Audio harmonic chimes.</p><div class="work-meta">Optical Shaders · Audio · 2025</div></button>
-        <button class="work-card" data-formation="3" type="button"><div class="work-code">04 / WAVE TERRAIN</div><h3>Liquid Horizon</h3><p>Topographic wave sculpture reflected across a cursor-reactive mirror water floor with caustics.</p><div class="work-meta">Fluid Caustics · 2025</div></button>
+        <button class="work-card active" data-formation="0" type="button">
+          <div class="work-code">01 / NEURAL KNOT</div>
+          <h3>Obsidian Resonance</h3>
+          <p>24K toroidal particle field suspended inside a brutalist colonnade with volumetric light shafts.</p>
+          <div class="work-meta">WebGL · GLSL · 2026</div>
+        </button>
+
+        <button class="work-card" data-formation="1" type="button">
+          <div class="work-code">02 / HELIX TOWER</div>
+          <h3>Chronicle Spire</h3>
+          <p>Double-helix sculptural tower transitioning smoothly between architectural blueprint and concrete reality.</p>
+          <div class="work-meta">Spatial Architecture · 2026</div>
+        </button>
+
+        <button class="work-card" data-formation="2" type="button">
+          <div class="work-code">03 / ORBITAL RING</div>
+          <h3>Aether Satellites</h3>
+          <p>Tilted planetary disk coupled with Fresnel chromatic dispersion and Web Audio harmonic chimes.</p>
+          <div class="work-meta">Optical Shaders · Audio · 2025</div>
+        </button>
+
+        <button class="work-card" data-formation="3" type="button">
+          <div class="work-code">04 / WAVE TERRAIN</div>
+          <h3>Liquid Horizon</h3>
+          <p>Topographic wave sculpture reflected across a cursor-reactive mirror water floor with caustics.</p>
+          <div class="work-meta">Fluid Caustics · 2025</div>
+        </button>
       </div>
     </section>
+
     <section id="lab">
       <div class="lab-panel">
         <h2>Live Shader Lab</h2>
-        <p>Tune the procedural GLSL uniforms driving the central liquid-glass monolith and mirror water floor in real time.</p>
-        <div class="slider-row"><div class="slider-label"><span>MONOLITH TURBULENCE</span><span id="val-turbulence">0.48</span></div><input id="sl-turbulence" type="range" min="0" max="1.2" step="0.02" value="0.48" /></div>
-        <div class="slider-row"><div class="slider-label"><span>OPTICAL IRIDESCENCE</span><span id="val-iridescence">1.00</span></div><input id="sl-iridescence" type="range" min="0" max="1.8" step="0.02" value="1.00" /></div>
-        <div class="slider-row"><div class="slider-label"><span>WATER RIPPLE ENERGY</span><span id="val-ripple">1.00</span></div><input id="sl-ripple" type="range" min="0" max="2.0" step="0.05" value="1.00" /></div>
+        <p>Procedural GLSL uniforms breathe autonomously in real time—drag any slider to take direct manual control.</p>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>MONOLITH TURBULENCE</span>
+            <span id="val-turbulence">0.48</span>
+          </div>
+          <input id="sl-turbulence" type="range" min="0" max="1.2" step="0.02" value="0.48" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>OPTICAL IRIDESCENCE</span>
+            <span id="val-iridescence">1.00</span>
+          </div>
+          <input id="sl-iridescence" type="range" min="0" max="1.8" step="0.02" value="1.00" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>WATER RIPPLE ENERGY</span>
+            <span id="val-ripple">1.00</span>
+          </div>
+          <input id="sl-ripple" type="range" min="0" max="2.0" step="0.05" value="1.00" />
+        </div>
       </div>
     </section>
+
     <section id="contact">
       <div class="contact-box">
         <h2>Build Something Unforgettable.</h2>
@@ -68,16 +153,22 @@
       </div>
     </section>
   </main>
+
   <div id="work-modal" class="modal-backdrop" aria-hidden="true" role="dialog">
     <div class="modal-sheet">
-      <div class="modal-head"><span id="modal-code" class="work-code" style="margin:0;"></span><button id="modal-close" class="hud-btn" type="button">CLOSE [ESC]</button></div>
+      <div class="modal-head">
+        <span id="modal-code" class="work-code" style="margin:0;"></span>
+        <button id="modal-close" class="hud-btn" type="button">CLOSE [ESC]</button>
+      </div>
       <h3 id="modal-title" style="margin:0 0 6px;font-family:'Syne',sans-serif;font-size:28px;"></h3>
       <div id="modal-meta" class="work-meta" style="margin-bottom:16px;"></div>
       <p id="modal-summary" style="margin:0;color:var(--ink-dim);"></p>
       <div id="modal-metrics" class="modal-tags"></div>
     </div>
   </div>
+
   <div id="toast" role="status" aria-live="polite"></div>
+
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>
