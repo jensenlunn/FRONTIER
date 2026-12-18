@@ -9,7 +9,7 @@
 - **Water-Skimming Volumetric Mist | 贴水体积薄雾**：3 层 FBM 程序化低空薄雾以不同相位缓慢漂流，借空气透视建立无界纵深，响应径向脉冲光波散射并在 Blueprint 模式下自动隐去。
 - **28K Wide-Field GPU Particle Swarm | 2.8 万广域以太粒子场**：全 GPU 顶点着色器驱动，采用五次平滑缓动（quintic smootherstep）与错峰群聚变形，在神经网络环面结、双螺旋塔、行星轨道环、波浪地平线 4 大形态间自由切换，辅以 15% 广域星尘外层（`R = 8.5–22.0`）及光标排斥交互。
 - **Iridescent Liquid-Glass Monolith | 虹彩液态玻璃核心**：3D Simplex 噪声实时有机形变 + 菲涅尔光学色散，与自主编排的 Reality ↔ Blueprint 切换和呼吸脉冲同步律动。
-- **Zero-Card AI Frontier Portal | 无卡片通透 AI 门户**：摒弃传统遮挡式卡片与冗余 HUD，采用左/右错落半屏热区与底部四等分 Hub 布局，集成 **OpenAI、Anthropic、DeepMind、xAI、Mistral、DeepSeek、Qwen、Kimi、Zhipu、MiniMax、Hugging Face、ModelScope、Ollama、Perplexity** 一键直达。
+- **Zero-Card AI Frontier Portal | 无卡片通透 AI 门户**：摒弃传统遮挡式卡片与冗余 HUD，采用左/右错落半屏热区与底部四等分 Hub 布局，集成 **OpenAI、Anthropic、DeepMind、xAI、Mistral、DeepSeek、Qwen、Kimi、Zhipu、MiniMax、Hugging Face、ModelScope、Ollama、Civitai** 一键直达。
 
 ## Local Development / 本地开发
 
