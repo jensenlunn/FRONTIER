@@ -51,6 +51,131 @@ function boot() {
     });
   }
 
+  // Gentle proximity-based magnetic scroll snap (unhurried quintic glide)
+  const snapSections = Array.from(document.querySelectorAll('.vista, .portal-stage'));
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let snapIdleTimer = null;
+  let snapRafId = null;
+  let isProgrammaticScroll = false;
+  let isTouchActive = false;
+  let anchorLockUntil = 0;
+
+  function cancelGentleSnap() {
+    if (snapIdleTimer !== null) {
+      clearTimeout(snapIdleTimer);
+      snapIdleTimer = null;
+    }
+    if (snapRafId !== null) {
+      window.cancelAnimationFrame(snapRafId);
+      snapRafId = null;
+    }
+    isProgrammaticScroll = false;
+  }
+
+  function getSectionSnapTarget(section, index) {
+    const vh = Math.max(1, window.innerHeight);
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - vh);
+    if (index === 0) return 0;
+    if (index === snapSections.length - 1) return maxScroll;
+    const rect = section.getBoundingClientRect();
+    const docTop = rect.top + window.scrollY;
+    const target = docTop + rect.height * 0.5 - vh * 0.5;
+    return Math.max(0, Math.min(maxScroll, target));
+  }
+
+  function animateScrollTo(targetY, durationMs) {
+    cancelGentleSnap();
+    const startY = window.scrollY;
+    const delta = targetY - startY;
+    if (Math.abs(delta) < 1) return;
+
+    const startTime = performance.now();
+    isProgrammaticScroll = true;
+
+    const step = (now) => {
+      const progress = Math.min(1, (now - startTime) / durationMs);
+      const eased = smootherstep(progress);
+      window.scrollTo({ top: startY + delta * eased, behavior: 'instant' });
+
+      if (progress < 1) {
+        snapRafId = window.requestAnimationFrame(step);
+      } else {
+        snapRafId = null;
+        isProgrammaticScroll = false;
+      }
+    };
+
+    snapRafId = window.requestAnimationFrame(step);
+  }
+
+  function evaluateGentleSnap() {
+    if (reducedMotion?.matches || isTouchActive || performance.now() < anchorLockUntil) return;
+    if (!snapSections.length) return;
+
+    const currentY = window.scrollY;
+    const vh = Math.max(1, window.innerHeight);
+    const proximityThreshold = vh * 0.34;
+
+    let nearestTarget = currentY;
+    let nearestDist = Infinity;
+
+    for (let i = 0; i < snapSections.length; i++) {
+      const target = getSectionSnapTarget(snapSections[i], i);
+      const dist = Math.abs(currentY - target);
+      if (dist < nearestDist) {
+        nearestDist = dist;
+        nearestTarget = target;
+      }
+    }
+
+    // Only glide into center when already approaching a section's center zone
+    if (nearestDist > 3 && nearestDist <= proximityThreshold) {
+      const duration = Math.min(1150, Math.max(620, 560 + nearestDist * 1.55));
+      animateScrollTo(nearestTarget, duration);
+    }
+  }
+
+  function scheduleGentleSnap() {
+    if (snapIdleTimer !== null) clearTimeout(snapIdleTimer);
+    snapIdleTimer = setTimeout(() => {
+      snapIdleTimer = null;
+      evaluateGentleSnap();
+    }, 190);
+  }
+
+  window.addEventListener('scroll', () => {
+    if (isProgrammaticScroll) return;
+    scheduleGentleSnap();
+  }, { passive: true });
+
+  // Immediately yield back to the user on any manual scroll input
+  window.addEventListener('wheel', () => {
+    if (snapRafId !== null) cancelGentleSnap();
+  }, { passive: true });
+
+  window.addEventListener('touchstart', () => {
+    isTouchActive = true;
+    cancelGentleSnap();
+  }, { passive: true });
+
+  window.addEventListener('touchend', () => {
+    isTouchActive = false;
+    scheduleGentleSnap();
+  }, { passive: true });
+
+  window.addEventListener('pointerdown', (e) => {
+    // Cancel snap if user grabs the scrollbar or clicks during glide
+    if (snapRafId !== null && !e.target.closest('a[href^="#"]')) {
+      cancelGentleSnap();
+    }
+  }, { passive: true });
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Space', ' ', 'Home', 'End'].includes(e.key)) {
+      cancelGentleSnap();
+    }
+  });
+
   // Bidirectional scroll-linked fade-in / fade-out nodes
   const fadeNodes = Array.from(document.querySelectorAll('[data-scroll-fade]')).map((el) => ({
     el,
@@ -109,7 +234,7 @@ function boot() {
     }
   }
 
-  // Smooth anchor nav
+  // Smooth anchor nav using the same unhurried quintic glide
   document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
     anchor.addEventListener('click', (e) => {
       const targetId = anchor.getAttribute('href').slice(1);
@@ -117,7 +242,12 @@ function boot() {
       if (el) {
         e.preventDefault();
         if (beyondPortal) beyondPortal.classList.remove('is-open');
-        el.scrollIntoView({ behavior: 'smooth' });
+        const idx = snapSections.indexOf(el);
+        const targetY = idx >= 0 ? getSectionSnapTarget(el, idx) : el.getBoundingClientRect().top + window.scrollY;
+        const dist = Math.abs(targetY - window.scrollY);
+        const duration = Math.min(1350, Math.max(700, 620 + dist * 0.35));
+        anchorLockUntil = performance.now() + duration + 120;
+        animateScrollTo(targetY, duration);
       }
     });
   });

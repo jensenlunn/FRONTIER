@@ -13,8 +13,6 @@
 html {
   background: var(--bg);
   color: var(--ink);
-  scroll-behavior: smooth;
-  scroll-snap-type: y mandatory;
 }
 
 body {
@@ -127,8 +125,6 @@ main {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  scroll-snap-align: center;
-  scroll-snap-stop: normal;
 }
 
 .vista-corner {
@@ -172,8 +168,6 @@ h1 {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  scroll-snap-align: center;
-  scroll-snap-stop: normal;
 }
 
 .stage-left {
@@ -514,12 +508,6 @@ h1 {
   opacity: 1;
 }
 
-@media (max-width: 860px), (max-height: 640px) {
-  html {
-    scroll-snap-type: y proximity;
-  }
-}
-
 @media (max-width: 860px) {
   .zone-left,
   .zone-right {
@@ -533,12 +521,5 @@ h1 {
 @media (max-width: 520px) {
   .zone-hub {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-    scroll-snap-type: none;
   }
 }
