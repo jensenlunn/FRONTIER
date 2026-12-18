@@ -291,6 +291,34 @@ h1 {
   transform: scaleX(1);
 }
 
+/* Section 2 & 3 Quantum Swarm Text Morph (text-only hover layer) */
+.link-name.has-swarm {
+  white-space: nowrap;
+  transition: width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.35s ease,
+              text-shadow 0.45s ease;
+}
+
+.zone-right .link-name.has-swarm {
+  text-align: right;
+}
+
+.link-name-label {
+  display: inline-block;
+  transition: opacity 0.12s ease;
+}
+
+.link-name.is-morphing .link-name-label {
+  opacity: 0;
+}
+
+.swarm-text-canvas {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+}
+
 .link-arrow {
   font-family: 'JetBrains Mono', monospace;
   font-size: 16px;

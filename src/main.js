@@ -1,6 +1,8 @@
 import './styles/main.css';
 import { AetherScene } from './scene/AetherScene.js';
 import { InteractionEngine } from './ui/InteractionEngine.js';
+import { SwarmTextMorph } from './ui/SwarmTextMorph.js';
+import { FLAGSHIP_MODELS } from './data/flagshipModels.js';
 
 // Free-flowing, unhurried autonomous rhythms (seconds)
 const FORMATION_INTERVAL = 8.2;
@@ -19,6 +21,7 @@ function boot() {
 
   const scene = new AetherScene(canvasHost);
   const interaction = new InteractionEngine();
+  const swarmText = new SwarmTextMorph(FLAGSHIP_MODELS);
 
   let isBlueprint = false;
   let activeFormation = 0;
@@ -126,6 +129,7 @@ function boot() {
   interaction.onUpdate((state, dt) => {
     scene.setScrollProgress(state.scroll);
     updateScrollFades(dt, state.scroll);
+    swarmText.update(dt);
 
     if (hudScrollFill) {
       hudScrollFill.style.transform = `scaleX(${state.scroll.toFixed(4)})`;
