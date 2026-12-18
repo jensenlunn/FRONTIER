@@ -107,13 +107,6 @@ main {
   pointer-events: none;
 }
 
-.eyebrow {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  letter-spacing: 0.22em;
-  color: var(--cyan);
-}
-
 /* Scroll-linked bidirectional fade-in / fade-out primitives */
 [data-scroll-fade] {
   opacity: calc(var(--scroll-o, 1) * var(--hover-o, 1));
@@ -126,7 +119,7 @@ main {
   pointer-events: none !important;
 }
 
-/* Section 1: Open Vista — Monumental Bottom-Left BEYOND Hover Portal */
+/* Section 1: Open Vista — Monumental Bottom-Left FRONTIER */
 .vista {
   min-height: 100vh;
   padding: 0 clamp(20px, 5vw, 64px) clamp(44px, 7vh, 76px);
@@ -141,143 +134,8 @@ main {
   max-width: 100%;
 }
 
-.beyond-portal {
-  position: relative;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  margin-bottom: 18px;
-}
-
-/* Zero-card floating links hovering cleanly above BEYOND */
-.beyond-menu {
-  position: absolute;
-  left: 0;
-  bottom: 100%;
-  padding-bottom: 22px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  opacity: 0;
-  transform: translateY(14px);
-  filter: blur(6px);
-  pointer-events: none;
-  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
-              filter 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.beyond-portal:hover .beyond-menu,
-.beyond-portal:focus-within .beyond-menu,
-.beyond-portal.is-open .beyond-menu {
-  opacity: 1;
-  transform: translateY(0);
-  filter: blur(0px);
-  pointer-events: auto;
-}
-
-.beyond-item {
-  position: relative;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 4px 0 6px;
-  text-decoration: none;
-  color: var(--ink);
-  white-space: nowrap;
-  opacity: 0;
-  transform: translateX(-10px);
-  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-              color 0.3s ease;
-}
-
-.beyond-portal:hover .beyond-item,
-.beyond-portal:focus-within .beyond-item,
-.beyond-portal.is-open .beyond-item {
-  opacity: 1;
-  transform: translateX(0);
-}
-
-.beyond-item:nth-child(1) { transition-delay: 0.06s; }
-.beyond-item:nth-child(2) { transition-delay: 0.02s; }
-
-.beyond-item::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1.5px;
-  background: linear-gradient(90deg, var(--amber), var(--cyan));
-  transform: scaleX(0);
-  transform-origin: left center;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.beyond-item:hover::after {
-  transform: scaleX(1);
-}
-
-.beyond-item-name {
-  font-family: 'Syne', sans-serif;
-  font-weight: 700;
-  font-size: clamp(22px, 2.8vw, 36px);
-  line-height: 1.05;
-  letter-spacing: -0.015em;
-  color: var(--ink);
-  text-shadow: 0 4px 28px rgba(4, 7, 12, 0.8);
-  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-              color 0.3s ease,
-              text-shadow 0.4s ease;
-}
-
-.beyond-item-meta {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  color: var(--mute);
-  transition: color 0.3s ease;
-}
-
-.beyond-item-arrow {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 15px;
-  color: var(--cyan);
-  opacity: 0.72;
-  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-              opacity 0.3s ease;
-}
-
-.beyond-item:hover .beyond-item-name {
-  transform: translateX(6px);
-  color: #ffffff;
-  text-shadow: 0 0 28px rgba(251, 146, 60, 0.42);
-}
-
-.beyond-item:hover .beyond-item-meta {
-  color: var(--ink-dim);
-}
-
-.beyond-item:hover .beyond-item-arrow {
-  transform: translate(5px, -3px);
-  opacity: 1;
-}
-
-.beyond-trigger {
-  appearance: none;
-  border: none;
-  background: transparent;
-  padding: 0;
-  margin: 0;
-  text-align: left;
-  cursor: pointer;
-}
-
-.beyond-title {
-  position: relative;
-  margin: 0;
+h1 {
+  margin: 0 0 18px;
   font-family: 'Syne', sans-serif;
   font-weight: 800;
   font-size: clamp(60px, 10.5vw, 152px);
@@ -285,15 +143,6 @@ main {
   letter-spacing: -0.035em;
   color: var(--ink);
   text-shadow: 0 10px 48px rgba(4, 7, 12, 0.62);
-  transition: color 0.4s ease, text-shadow 0.5s ease, letter-spacing 0.55s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.beyond-portal:hover .beyond-title,
-.beyond-portal:focus-within .beyond-title,
-.beyond-portal.is-open .beyond-title {
-  color: #ffffff;
-  letter-spacing: -0.02em;
-  text-shadow: 0 0 42px rgba(56, 189, 248, 0.34);
 }
 
 .scroll-cue {
@@ -313,12 +162,26 @@ main {
   border-color: var(--cyan);
 }
 
-/* Section 2: Staggered Vertical Zones with Full-Half-Screen Hit Areas */
-.portal {
-  padding: 120px 0 80px;
+/* Distinct Full-Viewport Stages — Zero Bleed Between Sections */
+.portal-stage {
+  min-height: 100vh;
+  padding: 18vh 0;
   display: flex;
   flex-direction: column;
-  gap: clamp(88px, 14vh, 150px);
+  justify-content: center;
+}
+
+.stage-left {
+  margin-top: 14vh;
+}
+
+.stage-right {
+  margin-top: 18vh;
+}
+
+.stage-hub {
+  margin-top: 22vh;
+  min-height: 92vh;
 }
 
 .portal-zone {
@@ -333,7 +196,7 @@ main {
   align-self: flex-start;
 }
 
-/* Zone 2: Below Zone 1, Right 50% of screen — entire right half-row is hoverable & clickable */
+/* Zone 2: Right 50% of screen — entire right half-row is hoverable & clickable */
 .zone-right {
   width: 50%;
   align-self: flex-end;
@@ -478,9 +341,9 @@ main {
   opacity: 1;
 }
 
-/* Section 3: Open Horizon Finale */
+/* Footer Horizon + Bottom-Left BEYOND Hover Portal */
 .horizon {
-  min-height: 40vh;
+  min-height: 28vh;
   padding: 0 clamp(24px, 6vw, 84px) 48px;
   display: flex;
   flex-direction: column;
@@ -494,6 +357,153 @@ main {
   padding-top: 20px;
   border-top: 1px solid var(--line);
   pointer-events: auto;
+}
+
+.beyond-portal {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.beyond-trigger {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 6px 0;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  letter-spacing: 0.22em;
+  color: var(--cyan);
+  transition: color 0.3s ease, letter-spacing 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.beyond-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 10px var(--amber);
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
+}
+
+.beyond-portal:hover .beyond-trigger,
+.beyond-portal:focus-within .beyond-trigger,
+.beyond-portal.is-open .beyond-trigger {
+  color: #ffffff;
+  letter-spacing: 0.28em;
+}
+
+.beyond-portal:hover .beyond-dot,
+.beyond-portal:focus-within .beyond-dot,
+.beyond-portal.is-open .beyond-dot {
+  transform: scale(1.35);
+  box-shadow: 0 0 14px var(--amber);
+}
+
+/* Zero-card floating hyperlink hovering cleanly above footer BEYOND */
+.beyond-menu {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  padding-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  opacity: 0;
+  transform: translateY(12px);
+  filter: blur(5px);
+  pointer-events: none;
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+              filter 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.beyond-portal:hover .beyond-menu,
+.beyond-portal:focus-within .beyond-menu,
+.beyond-portal.is-open .beyond-menu {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0px);
+  pointer-events: auto;
+}
+
+.beyond-item {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0 6px;
+  text-decoration: none;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.beyond-item::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, var(--amber), var(--cyan));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.beyond-item:hover::after {
+  transform: scaleX(1);
+}
+
+.beyond-item-name {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: clamp(22px, 2.6vw, 34px);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  text-shadow: 0 4px 28px rgba(4, 7, 12, 0.85);
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.3s ease,
+              text-shadow 0.4s ease;
+}
+
+.beyond-item-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--mute);
+  transition: color 0.3s ease;
+}
+
+.beyond-item-arrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px;
+  color: var(--amber);
+  opacity: 0.78;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.3s ease;
+}
+
+.beyond-item:hover .beyond-item-name {
+  transform: translateX(6px);
+  color: #ffffff;
+  text-shadow: 0 0 28px rgba(251, 146, 60, 0.42);
+}
+
+.beyond-item:hover .beyond-item-meta {
+  color: var(--ink-dim);
+}
+
+.beyond-item:hover .beyond-item-arrow {
+  transform: translate(5px, -3px);
+  opacity: 1;
 }
 
 @media (max-width: 860px) {

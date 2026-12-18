@@ -31,7 +31,7 @@ function boot() {
 
   const hudScrollFill = document.getElementById('scroll-progress-fill');
 
-  // Touch & click toggle support for the bottom-left BEYOND portal
+  // Touch & click toggle support for the footer bottom-left BEYOND portal
   const beyondPortal = document.getElementById('beyond-portal');
   const beyondTrigger = document.getElementById('beyond-trigger');
   if (beyondPortal && beyondTrigger) {
@@ -72,7 +72,7 @@ function boot() {
       let targetBlur = 0;
 
       if (node.kind === 'hero') {
-        const p = Math.max(0, Math.min(1, sy / (vh * 0.56)));
+        const p = Math.max(0, Math.min(1, sy / (vh * 0.52)));
         const easeOut = smootherstep(p);
         targetO = 1 - easeOut;
         targetY = -easeOut * 34;
@@ -89,9 +89,9 @@ function boot() {
           targetY = (1 - targetO) * 20;
           targetBlur = (1 - targetO) * 3.5;
         } else {
-          // Enter smoothly from bottom (1.02 -> 0.74), exit smoothly at top (0.24 -> 0.02)
-          const enter = smootherstep((1.02 - ny) / 0.28);
-          const exit = smootherstep((ny - 0.02) / 0.22);
+          // Crisp single-stage window: fade in (0.98 -> 0.72), fade out cleanly before top (0.28 -> 0.06)
+          const enter = smootherstep((0.98 - ny) / 0.26);
+          const exit = smootherstep((ny - 0.06) / 0.22);
           targetO = enter * exit;
           targetY = ny > 0.5 ? (1 - enter) * 28 : -(1 - exit) * 22;
           targetBlur = (1 - targetO) * 4.2;
