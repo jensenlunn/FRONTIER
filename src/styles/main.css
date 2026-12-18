@@ -291,7 +291,7 @@ h1 {
   transform: scaleX(1);
 }
 
-/* Section 2 & 3 Quantum Swarm Text Morph (text-only hover layer) */
+/* Section 2 & 3 Quantum Swarm Text Morph (persistent zero-flash canvas layer) */
 .link-name.has-swarm {
   white-space: nowrap;
   transition: width 0.58s cubic-bezier(0.22, 1, 0.36, 1),
@@ -306,11 +306,11 @@ h1 {
 
 .link-name-label {
   display: inline-block;
-  transition: opacity 0.12s ease;
 }
 
-.link-name.is-morphing .link-name-label {
+.link-name.is-canvas-ready .link-name-label {
   opacity: 0;
+  user-select: none;
 }
 
 .swarm-text-canvas {

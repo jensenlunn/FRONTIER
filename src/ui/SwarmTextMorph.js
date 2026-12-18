@@ -1,10 +1,10 @@
 /**
- * SwarmTextMorph — Ultra-Silky Quantum Particle Swarm Text Morph
+ * SwarmTextMorph — Ultra-Silky, Zero-Flash Quantum Particle Swarm Text Morph
  *
  * Strictly scoped to Section 2 (.zone-left) and Section 3 (.zone-right)
- * portal link text elements. Uses pre-rendered high-DPI glyph sprites
- * (zero per-frame shadowBlur/fillText), exact DOM baseline + letterSpacing
- * alignment (zero-jump handoff), and 3-bucket batched canvas paths.
+ * portal link text elements. Uses persistent pre-rendered high-DPI glyph sprites
+ * (zero DOM<->Canvas handoff after font load, zero per-frame shadowBlur/fillText),
+ * in-flight particle culling (zero additive overexposure), and 3-bucket batched paths.
  */
 
 function smootherstep(x) {
@@ -44,6 +44,7 @@ class MorphInstance {
     this.targetProgress = 0;
     this.isHovered = false;
     this.isActive = false;
+    this.isCanvasReady = false;
     this.time = Math.random() * 100;
 
     // Flat typed-array particle buffers for zero-GC 120fps iteration
@@ -116,7 +117,7 @@ class MorphInstance {
       if (!this.count) {
         this.sample();
       }
-      this._setCanvasActive(true);
+      this.isActive = true;
       this._syncWidth(true);
     };
 
@@ -136,9 +137,13 @@ class MorphInstance {
     this.linkEl.addEventListener('blur', this._onLeave);
   }
 
-  _setCanvasActive(active) {
-    this.isActive = active;
-    this.nameEl.classList.toggle('is-morphing', active);
+  _renderResting() {
+    if (!this.srcSprite || !this.totalW || !this.totalH) return;
+    const ctx = this.ctx;
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.clearRect(0, 0, this.totalW, this.totalH);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(this.srcSprite, 0, 0, this.totalW, this.totalH);
   }
 
   _syncWidth(toTarget) {
@@ -177,7 +182,6 @@ class MorphInstance {
 
     mCtx.font = this._buildFont(this.fontSize);
     const srcMetrics = mCtx.measureText(this.sourceText);
-    // Lock resting width to exact DOM label width so zero horizontal shift occurs on handoff
     this.srcWidth = labelRect.width > 1 ? labelRect.width : srcMetrics.width;
 
     let tSize = this.fontSize;
@@ -195,7 +199,6 @@ class MorphInstance {
     const domH = labelRect.height > 1 ? labelRect.height : lineHeight;
     this.boxHeight = Math.ceil(domH + 10);
 
-    // Exact CSS inline baseline inside labelEl (half-leading + font ascent)
     const ascent = srcMetrics.fontBoundingBoxAscent || this.fontSize * 0.80;
     const descent = srcMetrics.fontBoundingBoxDescent || this.fontSize * 0.20;
     const halfLeading = (domH - (ascent + descent)) * 0.5;
@@ -227,7 +230,6 @@ class MorphInstance {
       this.canvas.style.right = 'auto';
     }
 
-    // Pre-render high-DPI glowing sprites ONCE (zero shadowBlur/fillText in animation loop!)
     this.srcSprite = this._createGlyphSprite(this.sourceText, this.fontSize, false);
     this.dstSprite = this._createGlyphSprite(this.targetText, this.targetFontSize, true);
 
@@ -236,6 +238,18 @@ class MorphInstance {
 
     this._buildParticles(srcPts, dstPts, totalW);
     this._buildEmbers(dstPts);
+
+    // Paint synchronously before hiding DOM label (zero-frame gap on boot & resize)
+    if (this.isActive || this.progress > 0.0005) {
+      this._render();
+    } else {
+      this._renderResting();
+    }
+
+    if (!this.isCanvasReady) {
+      this.isCanvasReady = true;
+      this.nameEl.classList.add('is-canvas-ready');
+    }
   }
 
   _createGlyphSprite(text, fontSize, isTarget) {
@@ -270,8 +284,12 @@ class MorphInstance {
       ctx.fillText(text, drawX, this.baselineY);
     } else {
       ctx.fillStyle = '#f4f7fc';
-      ctx.shadowColor = 'rgba(56, 189, 248, 0.28)';
-      ctx.shadowBlur = 14;
+      ctx.shadowColor = 'rgba(4, 7, 12, 0.72)';
+      ctx.shadowOffsetY = 4;
+      ctx.shadowBlur = 24;
+      ctx.fillText(text, drawX, this.baselineY);
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
       ctx.fillText(text, drawX, this.baselineY);
     }
 
@@ -419,9 +437,8 @@ class MorphInstance {
 
     if (this.progress <= 0.0005 && this.targetProgress === 0) {
       this.progress = 0;
-      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
-      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-      this._setCanvasActive(false);
+      this._renderResting();
+      this.isActive = false;
       return;
     }
 
@@ -488,6 +505,7 @@ class MorphInstance {
           if (bucket[i] !== b) continue;
 
           const t = smootherstep((p - delay[i]) / span);
+          if (t <= 0.003 || t >= 0.997) continue;
           const inv = 1 - t;
 
           let x = inv * inv * sx[i] + 2 * inv * t * cx[i] + t * t * dx[i];
@@ -550,6 +568,9 @@ class MorphInstance {
     this.linkEl.removeEventListener('pointerleave', this._onLeave);
     this.linkEl.removeEventListener('focus', this._onEnter);
     this.linkEl.removeEventListener('blur', this._onLeave);
+    this.nameEl.classList.remove('is-canvas-ready', 'has-swarm');
+    this.isCanvasReady = false;
+    this.isActive = false;
   }
 }
 
