@@ -64,7 +64,7 @@ body {
   background: linear-gradient(90deg, var(--cyan), var(--amber));
 }
 
-/* Minimal Top Bar */
+/* Minimal Top Bar — Wordmark Only */
 .hud-top {
   position: fixed;
   top: 0;
@@ -73,7 +73,7 @@ body {
   z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   padding: 24px clamp(20px, 5vw, 64px);
   pointer-events: none;
 }
@@ -100,17 +100,6 @@ body {
   box-shadow: 0 0 12px var(--cyan);
 }
 
-.hud-link {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  color: var(--ink-dim);
-  text-decoration: none;
-  transition: color 0.3s ease;
-}
-
-.hud-link:hover { color: var(--ink); }
-
 /* Content Layer — Zero Opaque Containers */
 main {
   position: relative;
@@ -121,7 +110,7 @@ main {
 .eyebrow {
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.22em;
   color: var(--cyan);
 }
 
@@ -167,38 +156,41 @@ h1 {
   border-color: var(--cyan);
 }
 
-/* Section 2: Transparent Typographic Portal — Zero Cards, Zero Backdrops */
+/* Section 2: Categorized Transparent Typographic Directory — Zero Cards, Zero Numbers */
 .portal {
-  min-height: 110vh;
-  padding: 120px clamp(20px, 5vw, 64px) 100px;
+  padding: 120px clamp(20px, 5vw, 64px) 60px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  gap: clamp(64px, 10vh, 108px);
+}
+
+.portal-group {
+  width: min(880px, 100%);
 }
 
 .portal-head {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
   pointer-events: auto;
 }
 
 .portal-list {
-  width: min(920px, 100%);
+  width: 100%;
   border-top: 1px solid var(--line);
   pointer-events: auto;
 }
 
 /* Spotlight focus: hovering one row softly dims the others so 3D light pours through */
 .portal-list:hover .portal-row {
-  opacity: 0.30;
+  opacity: 0.28;
 }
 
 .portal-row {
   position: relative;
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr) auto 36px;
+  grid-template-columns: minmax(0, 1fr) auto 32px;
   align-items: baseline;
   gap: 18px;
-  padding: clamp(16px, 2.2vh, 24px) 0;
+  padding: clamp(14px, 2vh, 22px) 0;
   border-bottom: 1px solid var(--line);
   text-decoration: none;
   color: var(--ink);
@@ -228,18 +220,10 @@ h1 {
   transform: scaleX(1);
 }
 
-.row-num {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  color: var(--mute);
-  transition: color 0.35s ease;
-}
-
 .row-name {
   font-family: 'Syne', sans-serif;
   font-weight: 700;
-  font-size: clamp(28px, 4.4vw, 56px);
+  font-size: clamp(28px, 4.2vw, 52px);
   line-height: 1.04;
   letter-spacing: -0.02em;
   color: var(--ink);
@@ -267,10 +251,6 @@ h1 {
               color 0.35s ease;
 }
 
-.portal-row:hover .row-num {
-  color: var(--cyan);
-}
-
 .portal-row:hover .row-name {
   transform: translateX(14px);
   color: #ffffff;
@@ -288,7 +268,7 @@ h1 {
 
 /* Section 3: Open Horizon Finale */
 .horizon {
-  min-height: 55vh;
+  min-height: 45vh;
   padding: 0 clamp(20px, 5vw, 64px) 48px;
   display: flex;
   flex-direction: column;
@@ -306,7 +286,7 @@ h1 {
 
 @media (max-width: 720px) {
   .portal-row {
-    grid-template-columns: 36px minmax(0, 1fr) 26px;
+    grid-template-columns: minmax(0, 1fr) 26px;
     gap: 10px;
   }
   .row-tag {
