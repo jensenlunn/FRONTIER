@@ -156,102 +156,79 @@ h1 {
   border-color: var(--cyan);
 }
 
-/* Section 2: Balanced Architectural Wings + Centered Hub Strip */
+/* Section 2: Staggered Vertical Zones with Full-Half-Screen Hit Areas */
 .portal {
-  min-height: 100vh;
-  padding: 120px clamp(24px, 6vw, 80px) 60px;
+  padding: 120px 0 80px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: clamp(72px, 12vh, 130px);
+  gap: clamp(88px, 14vh, 150px);
 }
 
-/* Left & Right wings frame the open center canyon for the 3D monolith */
-.portal-wings {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 48px;
-  width: 100%;
-}
-
-.portal-group {
+.portal-zone {
   display: flex;
   flex-direction: column;
-}
-
-.wing-left {
-  align-items: flex-start;
-  text-align: left;
-}
-
-.wing-right {
-  align-items: flex-end;
-  text-align: right;
-}
-
-.portal-head {
-  margin-bottom: 22px;
   pointer-events: auto;
 }
 
-.portal-list {
-  display: flex;
-  flex-direction: column;
-  gap: clamp(14px, 2.2vh, 22px);
-  pointer-events: auto;
+/* Zone 1: Left 50% of screen — entire left half-row is hoverable & clickable */
+.zone-left {
+  width: 50%;
+  align-self: flex-start;
 }
 
-.wing-left .portal-list {
-  align-items: flex-start;
+/* Zone 2: Below Zone 1, Right 50% of screen — entire right half-row is hoverable & clickable */
+.zone-right {
+  width: 50%;
+  align-self: flex-end;
 }
 
-.wing-right .portal-list {
-  align-items: flex-end;
-}
-
-/* Spotlight focus per group */
-.portal-list:hover .portal-link {
-  opacity: 0.26;
+/* Spotlight focus per zone */
+.portal-zone:hover .portal-link {
+  opacity: 0.25;
 }
 
 .portal-link {
-  display: inline-flex;
+  display: flex;
   align-items: baseline;
-  gap: 10px;
-  width: fit-content;
+  gap: 12px;
+  width: 100%;
+  padding: clamp(12px, 1.8vh, 20px) 24px;
   text-decoration: none;
   color: var(--ink);
   background: transparent;
-  transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+  transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.portal-list:hover .portal-link:hover {
+.zone-left .portal-link {
+  justify-content: flex-start;
+  padding-left: clamp(24px, 6vw, 84px);
+}
+
+.zone-right .portal-link {
+  justify-content: flex-end;
+  padding-right: clamp(24px, 6vw, 84px);
+}
+
+.portal-zone:hover .portal-link:hover {
   opacity: 1;
 }
 
-.wing-left .portal-link:hover {
-  transform: translateX(10px);
-}
-
-.wing-right .portal-link:hover {
-  transform: translateX(-10px);
-}
-
-/* Tight underline scoped strictly to the brand name itself */
+/* Brand name + tight underline strictly matching the name width */
 .link-name {
   position: relative;
   display: inline-block;
-  padding-bottom: 5px;
+  padding-bottom: 6px;
   font-family: 'Syne', sans-serif;
   font-weight: 700;
-  font-size: clamp(28px, 3.8vw, 48px);
+  font-size: clamp(30px, 4.2vw, 56px);
   line-height: 1.04;
   letter-spacing: -0.02em;
   color: var(--ink);
-  text-shadow: 0 4px 28px rgba(4, 7, 12, 0.7);
-  transition: color 0.35s ease, text-shadow 0.45s ease;
+  text-shadow: 0 4px 28px rgba(4, 7, 12, 0.72);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.35s ease,
+              text-shadow 0.45s ease;
 }
 
 .link-name::after {
@@ -267,9 +244,17 @@ h1 {
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.wing-right .link-name::after {
+.zone-right .link-name::after {
   transform-origin: right center;
   background: linear-gradient(270deg, var(--cyan), var(--amber));
+}
+
+.zone-left .portal-link:hover .link-name {
+  transform: translateX(12px);
+}
+
+.zone-right .portal-link:hover .link-name {
+  transform: translateX(-12px);
 }
 
 .portal-link:hover .link-name {
@@ -291,43 +276,54 @@ h1 {
               opacity 0.35s ease;
 }
 
-.portal-link:hover .link-arrow {
+.zone-left .portal-link:hover .link-arrow {
+  transform: translate(15px, -3px);
   color: var(--cyan);
   opacity: 1;
-  transform: translate(3px, -3px);
 }
 
-/* Centered Model Hub & Search Horizon Strip */
-.hub-strip {
-  align-items: center;
-  text-align: center;
+.zone-right .portal-link:hover .link-arrow {
+  transform: translate(-9px, -3px);
+  color: var(--cyan);
+  opacity: 1;
+}
+
+/* Zone 3: Horizontal Row — 4 equal-width 25% clickable regions */
+.zone-hub {
   width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0 clamp(12px, 3vw, 48px);
 }
 
-.hub-row {
-  flex-direction: row;
-  flex-wrap: wrap;
+.zone-hub .portal-link {
   justify-content: center;
   align-items: baseline;
-  gap: clamp(20px, 4vw, 56px);
+  padding: 28px 12px;
 }
 
-.hub-strip .link-name {
-  font-size: clamp(24px, 3vw, 38px);
+.zone-hub .link-name {
+  font-size: clamp(22px, 2.6vw, 36px);
 }
 
-.hub-strip .link-name::after {
+.zone-hub .link-name::after {
   transform-origin: center center;
 }
 
-.hub-strip .portal-link:hover {
+.zone-hub .portal-link:hover .link-name {
   transform: translateY(-4px);
+}
+
+.zone-hub .portal-link:hover .link-arrow {
+  transform: translate(3px, -7px);
+  color: var(--cyan);
+  opacity: 1;
 }
 
 /* Section 3: Open Horizon Finale */
 .horizon {
-  min-height: 42vh;
-  padding: 0 clamp(24px, 6vw, 80px) 48px;
+  min-height: 40vh;
+  padding: 0 clamp(24px, 6vw, 84px) 48px;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -343,24 +339,17 @@ h1 {
 }
 
 @media (max-width: 860px) {
-  .portal-wings {
-    flex-direction: column;
-    align-items: center;
-    gap: 56px;
+  .zone-left,
+  .zone-right {
+    width: 100%;
   }
-  .wing-left,
-  .wing-right,
-  .wing-left .portal-list,
-  .wing-right .portal-list {
-    align-items: center;
-    text-align: center;
+  .zone-hub {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .wing-left .portal-link:hover,
-  .wing-right .portal-link:hover {
-    transform: translateY(-3px);
-  }
-  .wing-left .link-name::after,
-  .wing-right .link-name::after {
-    transform-origin: center center;
+}
+
+@media (max-width: 520px) {
+  .zone-hub {
+    grid-template-columns: 1fr;
   }
 }
