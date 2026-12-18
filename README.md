@@ -1,14 +1,15 @@
-# AETHER // MONOLITH
+# FRONTIER
 
-**A museum-grade interactive WebGL portfolio built with Vite 6, Three.js, custom GLSL shaders, and procedural Web Audio.**  
-**博物馆级交互式 WebGL 个人网站，基于 Vite 6、Three.js、全定制 GLSL 着色器与程序化 Web Audio 声景构建。**
+**A zero-card, transparent futuristic AI portal set inside an unbounded real-time WebGL world — built with Vite 6, Three.js, and custom GLSL shaders.**  
+**无卡片、全通透的未来感前沿 AI 导航门户，悬浮于无垠实时 3D WebGL 黑镜海与以太粒子场之上，基于 Vite 6、Three.js 与全定制 GLSL 着色器构建。**
 
-## Visual Architecture / 视觉架构
+## Visual & Interactive Architecture / 视觉与交互架构
 
-- **Blueprint-to-Reality Atrium | 蓝图至实景中庭**：12 根黑曜石粗野主义立柱与顶梁，开场 2.6 秒内从青色 CAD 建筑线框蓝图平滑实体化为体积光与物理光影中庭（支持右上角一键切换，快捷键 `B`）。
-- **24K GPU Morphing Point Cloud | 2.4 万粒子 GPU 变形点云**：全 GPU 顶点着色器驱动，在神经网络环面结、双螺旋塔、土星轨道环、地形波浪 4 大雕塑形态间丝滑旋涡变形，并响应光标排斥力。
-- **Iridescent Liquid-Glass Monolith | 虹彩液态玻璃单石**：3D Simplex 噪声有机形变 + 菲涅尔光学色散 + 镜面水波焦散地板（6 槽位同心涟漪缓冲）。
-- **Procedural Web Audio | 程序化 Web Audio 音景**：零外部音频文件，实时合成和声氛围、光标速度调制低通滤波器与形态切换和弦。
+- **Endless Obsidian Mirror Sea | 无垠黑镜海**：`220 × 220` 深邃镜面水体，支持基于反射射线的中心以太虹彩倒影与广域粒子云柔光倒影、6 槽位鼠标同心涟漪缓冲、水底焦散以及 Blueprint 建筑测绘网格。
+- **Water-Skimming Volumetric Mist | 贴水体积薄雾**：3 层 FBM 程序化低空薄雾以不同相位缓慢漂流，借空气透视建立无界纵深，响应径向脉冲光波散射并在 Blueprint 模式下自动隐去。
+- **28K Wide-Field GPU Particle Swarm | 2.8 万广域以太粒子场**：全 GPU 顶点着色器驱动，采用五次平滑缓动（quintic smootherstep）与错峰群聚变形，在神经网络环面结、双螺旋塔、行星轨道环、波浪地平线 4 大形态间自由切换，辅以 15% 广域星尘外层（`R = 8.5–22.0`）及光标排斥交互。
+- **Iridescent Liquid-Glass Monolith | 虹彩液态玻璃核心**：3D Simplex 噪声实时有机形变 + 菲涅尔光学色散，与自主编排的 Reality ↔ Blueprint 切换和呼吸脉冲同步律动。
+- **Zero-Card AI Frontier Portal | 无卡片通透 AI 门户**：摒弃传统遮挡式卡片与冗余 HUD，采用左/右错落半屏热区与底部四等分 Hub 布局，集成 **OpenAI、Anthropic、DeepMind、xAI、Mistral、DeepSeek、Qwen、Kimi、Zhipu、Doubao、Hugging Face、ModelScope、Meta AI、Perplexity** 一键直达。
 
 ## Local Development / 本地开发
 
@@ -18,7 +19,7 @@ npm run dev
 npm run build
 ```
 
-## 1-Click Deployment / 一键部署
+## Deployment / 部署
 
 - **Cloudflare Workers Static Assets**: `npm run build && npx wrangler deploy`（已内置 `wrangler.jsonc`）
 - **Vercel**: 直接导入本仓库即可自动识别 Vite 构建 `./dist`
