@@ -3,8 +3,8 @@
  *
  * Strictly scoped to Section 2 (.zone-left) and Section 3 (.zone-right)
  * portal link text elements. Uses pre-rendered high-DPI glyph sprites
- * (zero per-frame shadowBlur/fillText) and 3-bucket batched canvas paths
- * for locked 120fps fluidity with zero end-of-morph hitch.
+ * (zero per-frame shadowBlur/fillText), exact DOM baseline + letterSpacing
+ * alignment (zero-jump handoff), and 3-bucket batched canvas paths.
  */
 
 function smootherstep(x) {
@@ -73,6 +73,7 @@ class MorphInstance {
     this.targetFontSize = 48;
     this.fontFamily = "'Syne', sans-serif";
     this.fontWeight = '700';
+    this.letterSpacing = 'normal';
     this.baselineY = 0;
 
     this.reducedMotion =
@@ -143,7 +144,7 @@ class MorphInstance {
   _syncWidth(toTarget) {
     if (!this.srcWidth || !this.dstWidth) return;
     const w = toTarget ? this.dstWidth : this.srcWidth;
-    this.nameEl.style.width = `${Math.ceil(w)}px`;
+    this.nameEl.style.width = `${toTarget ? Math.ceil(w) : w.toFixed(2)}px`;
   }
 
   _buildFont(size) {
@@ -160,17 +161,24 @@ class MorphInstance {
     this.fontSize = parseFloat(style.fontSize) || 44;
     this.fontWeight = style.fontWeight || '700';
     this.fontFamily = style.fontFamily || "'Syne', sans-serif";
-    const lineHeight = parseFloat(style.lineHeight) || this.fontSize * 1.06;
+    this.letterSpacing = style.letterSpacing || 'normal';
+    const lineHeight = parseFloat(style.lineHeight) || this.fontSize * 1.04;
 
     const zone = this.linkEl.closest('.portal-zone');
     const zoneW = zone ? zone.getBoundingClientRect().width : window.innerWidth * 0.5;
     const maxTextWidth = Math.max(160, zoneW - 110);
 
+    const nameRect = this.nameEl.getBoundingClientRect();
+    const labelRect = this.labelEl.getBoundingClientRect();
+
     const measureCanvas = document.createElement('canvas');
     const mCtx = measureCanvas.getContext('2d');
+    if ('letterSpacing' in mCtx) mCtx.letterSpacing = this.letterSpacing;
 
     mCtx.font = this._buildFont(this.fontSize);
-    this.srcWidth = Math.ceil(mCtx.measureText(this.sourceText).width);
+    const srcMetrics = mCtx.measureText(this.sourceText);
+    // Lock resting width to exact DOM label width so zero horizontal shift occurs on handoff
+    this.srcWidth = labelRect.width > 1 ? labelRect.width : srcMetrics.width;
 
     let tSize = this.fontSize;
     mCtx.font = this._buildFont(tSize);
@@ -183,14 +191,21 @@ class MorphInstance {
     this.targetFontSize = tSize;
     this.dstWidth = Math.ceil(dstW);
 
-    this.boxWidth = Math.max(this.srcWidth, this.dstWidth);
-    this.boxHeight = Math.ceil(lineHeight + 8);
-    this.baselineY = Math.round(this.padY + this.boxHeight * 0.78);
+    this.boxWidth = Math.ceil(Math.max(this.srcWidth, this.dstWidth));
+    const domH = labelRect.height > 1 ? labelRect.height : lineHeight;
+    this.boxHeight = Math.ceil(domH + 10);
+
+    // Exact CSS inline baseline inside labelEl (half-leading + font ascent)
+    const ascent = srcMetrics.fontBoundingBoxAscent || this.fontSize * 0.80;
+    const descent = srcMetrics.fontBoundingBoxDescent || this.fontSize * 0.20;
+    const halfLeading = (domH - (ascent + descent)) * 0.5;
+    const offsetTop = labelRect.height > 1 ? (labelRect.top - nameRect.top) : 0;
+    this.baselineY = this.padY + offsetTop + halfLeading + ascent;
 
     if (prevWidth && this.isHovered) {
       this.nameEl.style.width = `${Math.ceil(this.dstWidth)}px`;
     } else {
-      this.nameEl.style.width = `${Math.ceil(this.srcWidth)}px`;
+      this.nameEl.style.width = `${this.srcWidth.toFixed(2)}px`;
     }
 
     const totalW = this.boxWidth + this.padX * 2;
@@ -230,6 +245,7 @@ class MorphInstance {
     const ctx = c.getContext('2d', { alpha: true });
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = this.letterSpacing;
     ctx.font = this._buildFont(fontSize);
     ctx.textBaseline = 'alphabetic';
     ctx.textAlign = this.alignRight ? 'right' : 'left';
@@ -269,6 +285,7 @@ class MorphInstance {
     const ctx = off.getContext('2d', { willReadFrequently: true });
 
     ctx.clearRect(0, 0, w, h);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = this.letterSpacing;
     ctx.font = this._buildFont(fontSize);
     ctx.fillStyle = '#ffffff';
     ctx.textBaseline = 'alphabetic';
