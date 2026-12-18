@@ -70,207 +70,97 @@ float snoise(vec3 v) {
 }
 `;
 
-// Brushed Dark Titanium Precision Astronomical Rings (Zero Pillars, Waterline-Flush)
-const RING_SOLID_VERT = /* glsl */ `
+// Low-lying water-skimming volumetric mist for atmospheric depth (zero hard geometry)
+const MIST_VERT = /* glsl */ `
 varying vec3 vWorldPos;
-varying vec3 vWorldNormal;
+varying vec2 vUv;
 
 void main() {
+  vUv = uv;
   vec4 worldPos = modelMatrix * vec4(position, 1.0);
   vWorldPos = worldPos.xyz;
-  vWorldNormal = normalize(mat3(modelMatrix) * normal);
   gl_Position = projectionMatrix * viewMatrix * worldPos;
 }
 `;
 
-const RING_SOLID_FRAG = /* glsl */ `
+const MIST_FRAG = /* glsl */ `
 uniform float uTime;
 uniform float uMaterialize;
 uniform float uPulse;
-uniform vec3 uFogColor;
+uniform float uLayerSeed;
+uniform float uLayerOpacity;
 
 varying vec3 vWorldPos;
-varying vec3 vWorldNormal;
+varying vec2 vUv;
 
-float hash31(vec3 p) {
-  p = fract(p * 0.1031);
-  p += dot(p, p.yzx + 33.33);
-  return fract((p.x + p.y) * p.z);
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
 }
 
-float valueNoise(vec3 p) {
-  vec3 i = floor(p);
-  vec3 f = fract(p);
+float noise2D(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
   f = f * f * (3.0 - 2.0 * f);
-  return mix(
-    mix(
-      mix(hash31(i + vec3(0.0, 0.0, 0.0)), hash31(i + vec3(1.0, 0.0, 0.0)), f.x),
-      mix(hash31(i + vec3(0.0, 1.0, 0.0)), hash31(i + vec3(1.0, 1.0, 0.0)), f.x),
-      f.y
-    ),
-    mix(
-      mix(hash31(i + vec3(0.0, 0.0, 1.0)), hash31(i + vec3(1.0, 0.0, 1.0)), f.x),
-      mix(hash31(i + vec3(0.0, 1.0, 1.0)), hash31(i + vec3(1.0, 1.0, 1.0)), f.x),
-      f.y
-    ),
-    f.z
-  );
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+float fbm(vec2 p) {
+  float v = 0.0;
+  float amp = 0.5;
+  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  for (int i = 0; i < 4; i++) {
+    v += amp * noise2D(p);
+    p = rot * p * 2.04 + vec2(17.1, 31.7);
+    amp *= 0.5;
+  }
+  return v;
 }
 
 void main() {
-  float radialDist = length(vWorldPos.xz);
-  float radialNorm = clamp(radialDist / 26.0, 0.0, 1.0);
-  float sweep = uMaterialize * 1.38 - 0.19;
-  float solidMask = smoothstep(radialNorm - 0.16, radialNorm + 0.12, sweep);
+  vec2 xz = vWorldPos.xz;
+  float radial = length(xz);
 
-  if (solidMask < 0.01) discard;
+  // Soft outer fade so mist plane edges are completely invisible
+  float outerFade = 1.0 - smoothstep(22.0, 56.0, radial);
+  // Gentle central clearing so the monolith's mirror reflection stays crisp
+  float centerClear = smoothstep(2.2, 10.5, radial);
+  // Camera proximity fade so mist never clips harshly near the lens
+  float camDist = length(cameraPosition - vWorldPos);
+  float nearFade = smoothstep(3.5, 11.0, camDist);
 
-  vec3 N = normalize(vWorldNormal);
-  vec3 V = normalize(cameraPosition - vWorldPos);
+  float t = uTime * (0.042 + uLayerSeed * 0.012);
+  vec2 flowA = xz * 0.068 + vec2(t, -t * 0.62) + vec2(uLayerSeed * 7.3, uLayerSeed * 4.1);
+  vec2 flowB = xz * 0.115 + vec2(-t * 0.75, t * 0.48) - vec2(uLayerSeed * 3.9, uLayerSeed * 6.2);
 
-  // Circumferential brushed dark-titanium micro-grain
-  float ang = atan(vWorldPos.z, vWorldPos.x);
-  float brushFine = valueNoise(vec3(radialDist * 26.0, vWorldPos.y * 14.0, ang * 2.4));
-  float brushBroad = valueNoise(vec3(radialDist * 5.5, vWorldPos.y * 3.0, ang * 1.0));
+  float n1 = fbm(flowA);
+  float n2 = fbm(flowB + n1 * 0.85);
+  float wisp = smoothstep(0.32, 0.84, n1 * 0.55 + n2 * 0.45);
 
-  vec3 titaniumBase = mix(vec3(0.036, 0.044, 0.058), vec3(0.088, 0.104, 0.126), brushBroad);
-  titaniumBase *= mix(0.86, 1.16, brushFine);
+  // Subtle Aether core scatter & outward pulse illumination through the mist
+  float coreScatter = exp(-radial * 0.085);
+  float pulseWave = exp(-pow((radial - (1.0 - uPulse) * 32.0) * 0.35, 2.0)) * uPulse;
 
-  vec3 keyDir = normalize(vec3(0.55, 0.72, 0.44));
-  vec3 fillDir = normalize(vec3(-0.62, 0.38, 0.68));
-  vec3 monoVec = vec3(0.0, 1.45, 0.0) - vWorldPos;
-  float monoDist = length(monoVec);
-  vec3 monoDir = monoVec / max(monoDist, 0.001);
-  float monoAtten = 1.0 / (1.0 + monoDist * monoDist * 0.012);
+  vec3 deepMist = vec3(0.055, 0.105, 0.165);
+  vec3 aetherGlow = mix(vec3(0.16, 0.58, 0.82), vec3(0.42, 0.32, 0.72), 0.5 + 0.5 * sin(uTime * 0.25 + radial * 0.12));
+  vec3 col = mix(deepMist, aetherGlow, clamp(coreScatter * 0.85 + pulseWave * 0.75, 0.0, 1.0));
+  col += vec3(0.22, 0.74, 0.96) * pulseWave * 0.55;
 
-  float diffKey = max(dot(N, keyDir), 0.0);
-  float diffFill = max(dot(N, fillDir), 0.0);
-  float diffMono = max(dot(N, monoDir), 0.0);
+  // Fade mist away cleanly in Blueprint mode
+  float realityVis = smoothstep(0.18, 0.95, uMaterialize);
+  float alpha = wisp * outerFade * mix(0.28, 1.0, centerClear) * nearFade * realityVis * uLayerOpacity * (1.0 + pulseWave * 0.45);
+  if (alpha < 0.003) discard;
 
-  vec3 Hkey = normalize(keyDir + V);
-  vec3 Hmono = normalize(monoDir + V);
-  float specBroad = pow(max(dot(N, Hkey), 0.0), 22.0) * 0.34;
-  float specSharp = pow(max(dot(N, Hkey), 0.0), 96.0) * 0.85 * mix(0.75, 1.25, brushFine);
-  float specMono  = pow(max(dot(N, Hmono), 0.0), 64.0) * monoAtten * (0.9 + uPulse * 1.4);
-  float fresnel   = pow(1.0 - max(dot(N, V), 0.0), 3.4);
-
-  vec3 color = titaniumBase * (0.30 + diffKey * 0.85 * vec3(0.86, 0.92, 1.0) + diffFill * 0.42 * vec3(0.55, 0.72, 0.92));
-  color += titaniumBase * diffMono * monoAtten * vec3(0.42, 0.86, 1.05) * (1.35 + uPulse * 2.2);
-  color += vec3(0.70, 0.82, 0.94) * (specBroad + specSharp);
-  color += vec3(0.28, 0.84, 1.00) * specMono;
-  color += vec3(0.22, 0.44, 0.62) * fresnel * 0.52;
-
-  // Radial materialization scan band
-  float edgeFade = smoothstep(0.0, 0.12, uMaterialize) * smoothstep(1.0, 0.88, uMaterialize);
-  float edgeBand = exp(-pow((radialNorm - sweep) * 11.0, 2.0)) * edgeFade;
-  color += vec3(0.20, 0.88, 1.0) * edgeBand * 1.15;
-
-  // Radial pulse wave sweeping outward along the titanium rings
-  float pulseWave = exp(-pow((radialDist - (1.0 - uPulse) * 28.0) * 0.65, 2.0)) * uPulse;
-  color += vec3(0.28, 0.86, 1.0) * pulseWave * 0.82;
-
-  float dist = length(cameraPosition - vWorldPos);
-  float fogFactor = 1.0 - exp(-pow(dist * 0.020, 2.0));
-  color = mix(color, uFogColor, clamp(fogFactor, 0.0, 0.90));
-
-  gl_FragColor = vec4(color, solidMask);
+  gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.42));
 }
 `;
 
-const RING_WIRE_VERT = /* glsl */ `
-varying vec3 vWorldPos;
-
-void main() {
-  vec4 worldPos = modelMatrix * vec4(position, 1.0);
-  vWorldPos = worldPos.xyz;
-  gl_Position = projectionMatrix * viewMatrix * worldPos;
-}
-`;
-
-const RING_WIRE_FRAG = /* glsl */ `
-uniform float uTime;
-uniform float uMaterialize;
-uniform float uPulse;
-
-varying vec3 vWorldPos;
-
-void main() {
-  float radialDist = length(vWorldPos.xz);
-  float radialNorm = clamp(radialDist / 26.0, 0.0, 1.0);
-  float sweep = uMaterialize * 1.38 - 0.19;
-
-  float blueprintVis = mix(0.88, 0.10, smoothstep(0.0, 1.0, uMaterialize));
-  float scanFade = smoothstep(0.0, 0.12, uMaterialize) * smoothstep(1.0, 0.88, uMaterialize);
-  float scanGlow = exp(-pow((radialNorm - sweep) * 10.0, 2.0)) * scanFade;
-  float blueprintScan = 0.84 + 0.16 * sin(radialDist * 1.6 - uTime * 2.2);
-
-  float pulseWave = exp(-pow((radialDist - (1.0 - uPulse) * 28.0) * 0.65, 2.0)) * uPulse;
-
-  float dist = length(cameraPosition - vWorldPos);
-  float distFade = exp(-dist * 0.016);
-
-  vec3 cyan = vec3(0.24, 0.88, 1.0);
-  vec3 hotWhite = vec3(0.85, 0.98, 1.0);
-  vec3 col = mix(cyan, hotWhite, clamp(scanGlow + pulseWave, 0.0, 1.0));
-
-  float alpha = (blueprintVis * blueprintScan + scanGlow * 1.2 + pulseWave * 0.92) * distFade;
-  if (alpha < 0.01) discard;
-
-  gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
-}
-`;
-
-// Smoked Optical Glass Prism Accents (Low-profile refractive segments along mid ring)
-const PRISM_GLASS_VERT = /* glsl */ `
-varying vec3 vWorldPos;
-varying vec3 vWorldNormal;
-
-void main() {
-  vec4 worldPos = modelMatrix * vec4(position, 1.0);
-  vWorldPos = worldPos.xyz;
-  vWorldNormal = normalize(mat3(modelMatrix) * normal);
-  gl_Position = projectionMatrix * viewMatrix * worldPos;
-}
-`;
-
-const PRISM_GLASS_FRAG = /* glsl */ `
-uniform float uTime;
-uniform float uMaterialize;
-uniform float uPulse;
-uniform vec3 uFogColor;
-
-varying vec3 vWorldPos;
-varying vec3 vWorldNormal;
-
-void main() {
-  float radialDist = length(vWorldPos.xz);
-  float radialNorm = clamp(radialDist / 26.0, 0.0, 1.0);
-  float sweep = uMaterialize * 1.38 - 0.19;
-  float mask = smoothstep(radialNorm - 0.16, radialNorm + 0.12, sweep);
-  if (mask < 0.01) discard;
-
-  vec3 N = normalize(vWorldNormal);
-  vec3 V = normalize(cameraPosition - vWorldPos);
-  float NdotV = clamp(abs(dot(N, V)), 0.0, 1.0);
-  float fresnel = pow(1.0 - NdotV, 2.6);
-
-  vec3 keyDir = normalize(vec3(0.55, 0.72, 0.44));
-  vec3 H = normalize(keyDir + V);
-  float spec = pow(max(dot(N, H), 0.0), 120.0) * 1.15;
-
-  float pulseWave = exp(-pow((radialDist - (1.0 - uPulse) * 28.0) * 0.7, 2.0)) * uPulse;
-  vec3 dispersion = mix(vec3(0.22, 0.84, 1.0), vec3(0.68, 0.42, 1.0), 0.5 + 0.5 * sin(atan(vWorldPos.z, vWorldPos.x) * 2.0 + uTime * 0.35));
-
-  vec3 col = vec3(0.02, 0.04, 0.07) + dispersion * (0.20 + fresnel * 0.78 + pulseWave * 1.1) + vec3(0.86, 0.95, 1.0) * spec;
-  float dist = length(cameraPosition - vWorldPos);
-  float fogFactor = 1.0 - exp(-pow(dist * 0.020, 2.0));
-  col = mix(col, uFogColor, clamp(fogFactor, 0.0, 0.92));
-
-  float alpha = clamp((0.20 + fresnel * 0.58 + spec * 0.35 + pulseWave * 0.35) * mask, 0.0, 0.85);
-  gl_FragColor = vec4(col, alpha);
-}
-`;
-
+// Ultra-soft ambient atmospheric light shafts descending from the zenith
 const SHAFT_VERT = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vWorldPos;
@@ -293,20 +183,21 @@ varying vec3 vWorldPos;
 
 void main() {
   float edgeX = sin(vUv.x * 3.14159265);
-  edgeX = pow(max(edgeX, 0.0), 2.4);
-  float fadeY = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
+  edgeX = pow(max(edgeX, 0.0), 2.8);
+  float fadeY = smoothstep(0.0, 0.40, vUv.y) * smoothstep(1.0, 0.15, vUv.y);
 
-  float wisps = 0.72 + 0.28 * sin(vUv.x * 11.0 + uTime * 0.35 + vUv.y * 3.0)
-                     * cos(vUv.y * 7.0 - uTime * 0.22);
+  float wisps = 0.74 + 0.26 * sin(vUv.x * 9.0 + uTime * 0.30 + vUv.y * 2.5)
+                     * cos(vUv.y * 6.0 - uTime * 0.20);
 
   float materializeGain = smoothstep(0.25, 1.0, uMaterialize);
-  float intensity = edgeX * fadeY * wisps * materializeGain * (0.078 + uPulse * 0.055);
+  float intensity = edgeX * fadeY * wisps * materializeGain * (0.058 + uPulse * 0.045);
 
-  vec3 col = mix(vec3(0.36, 0.68, 0.88), vec3(0.75, 0.92, 1.0), vUv.y);
+  vec3 col = mix(vec3(0.32, 0.64, 0.86), vec3(0.72, 0.90, 1.0), vUv.y);
   gl_FragColor = vec4(col, intensity);
 }
 `;
 
+// Endless Obsidian Mirror Sea with realistic Aether Monolith + Particle Cloud reflections
 const WATER_VERT = /* glsl */ `
 varying vec3 vWorldPos;
 varying vec2 vUv;
@@ -328,17 +219,18 @@ uniform float uRippleStrength;
 uniform vec4 uRipples[${RIPPLE_SLOTS}];
 uniform float uPulse;
 uniform vec3 uFogColor;
+uniform float uMonolithY;
 
 varying vec3 vWorldPos;
 varying vec2 vUv;
 
 float causticLayer(vec2 p, float t) {
-  vec2 a = p * 0.42 + vec2(t * 0.14, -t * 0.11);
-  vec2 b = p * 0.63 + vec2(-t * 0.17, t * 0.13);
-  float w1 = sin(a.x * 2.1 + sin(a.y * 1.9 + t * 0.6));
-  float w2 = cos(b.y * 2.3 + cos(b.x * 2.0 - t * 0.5));
+  vec2 a = p * 0.36 + vec2(t * 0.12, -t * 0.09);
+  vec2 b = p * 0.54 + vec2(-t * 0.14, t * 0.11);
+  float w1 = sin(a.x * 2.0 + sin(a.y * 1.8 + t * 0.55));
+  float w2 = cos(b.y * 2.1 + cos(b.x * 1.9 - t * 0.45));
   float c = 1.0 - abs(w1 + w2) * 0.5;
-  return pow(clamp(c, 0.0, 1.0), 4.0);
+  return pow(clamp(c, 0.0, 1.0), 4.6);
 }
 
 float computeRippleHeight(vec2 xz) {
@@ -346,8 +238,8 @@ float computeRippleHeight(vec2 xz) {
 
   float dCur = length(xz - uMouse);
   float ageCur = max(uRippleTime, 0.0);
-  float envCur = exp(-dCur * 0.32) * exp(-ageCur * 1.15);
-  h += sin(dCur * 5.2 - ageCur * 9.5) * envCur * 0.38;
+  float envCur = exp(-dCur * 0.30) * exp(-ageCur * 1.15);
+  h += sin(dCur * 5.0 - ageCur * 9.2) * envCur * 0.36;
 
   for (int i = 0; i < ${RIPPLE_SLOTS}; i++) {
     vec4 rp = uRipples[i];
@@ -356,19 +248,31 @@ float computeRippleHeight(vec2 xz) {
       float d = length(xz - rp.xy);
       float radius = age * 4.4;
       float ringEnv = exp(-pow((d - radius) * 0.85, 2.0)) * exp(-age * 0.85);
-      h += sin((d - radius) * 6.5) * ringEnv * rp.w * 0.45;
+      h += sin((d - radius) * 6.2) * ringEnv * rp.w * 0.42;
     }
   }
 
   if (uPulse > 0.001) {
     float rCenter = length(xz);
-    float pulseRad = (1.0 - uPulse) * 28.0;
-    float pEnv = exp(-pow((rCenter - pulseRad) * 0.55, 2.0)) * uPulse;
-    h += sin((rCenter - pulseRad) * 5.0) * pEnv * 0.75;
+    float pulseRad = (1.0 - uPulse) * 30.0;
+    float pEnv = exp(-pow((rCenter - pulseRad) * 0.52, 2.0)) * uPulse;
+    h += sin((rCenter - pulseRad) * 4.8) * pEnv * 0.72;
   }
 
-  h += (sin(xz.x * 0.9 + uTime * 0.7) * cos(xz.y * 0.8 - uTime * 0.6)) * 0.035;
+  // Calm obsidian swell
+  h += (sin(xz.x * 0.65 + uTime * 0.55) * cos(xz.y * 0.60 - uTime * 0.48)) * 0.024;
+  h += (sin((xz.x - xz.y) * 1.15 + uTime * 0.85)) * 0.010;
   return h * uRippleStrength;
+}
+
+vec3 opticalSpectrum(float t) {
+  vec3 cyan   = vec3(0.16, 0.88, 1.00);
+  vec3 amber  = vec3(1.00, 0.66, 0.24);
+  vec3 violet = vec3(0.64, 0.30, 1.00);
+  float phase = fract(t);
+  if (phase < 0.3333) return mix(cyan, amber, smoothstep(0.0, 0.3333, phase));
+  if (phase < 0.6666) return mix(amber, violet, smoothstep(0.3333, 0.6666, phase));
+  return mix(violet, cyan, smoothstep(0.6666, 1.0, phase));
 }
 
 void main() {
@@ -378,54 +282,72 @@ void main() {
   float hX = computeRippleHeight(xz + vec2(eps, 0.0));
   float hZ = computeRippleHeight(xz + vec2(0.0, eps));
 
-  vec3 N = normalize(vec3((hC - hX) * 2.6, 1.0, (hC - hZ) * 2.6));
+  vec3 N = normalize(vec3((hC - hX) * 2.4, 1.0, (hC - hZ) * 2.4));
   vec3 V = normalize(cameraPosition - vWorldPos);
+  vec3 R = reflect(-V, N);
 
   float NdotV = max(dot(N, V), 0.0);
-  float fresnel = 0.04 + 0.96 * pow(1.0 - NdotV, 4.2);
+  float fresnel = 0.035 + 0.965 * pow(1.0 - NdotV, 4.4);
 
-  vec3 deepWater = vec3(0.010, 0.016, 0.024);
-  vec3 reflectSky = mix(vec3(0.045, 0.10, 0.15), vec3(0.15, 0.27, 0.38), fresnel);
+  // Obsidian deep water + restrained cool-slate horizon sky gradient
+  vec3 deepWater = vec3(0.008, 0.013, 0.021);
+  float horizonBand = pow(1.0 - clamp(R.y, 0.0, 1.0), 4.5);
+  vec3 reflectSky = mix(vec3(0.025, 0.055, 0.095), vec3(0.11, 0.22, 0.33), horizonBand);
 
-  vec2 reflOffset = xz + N.xz * 2.4;
-  float monoGlow = exp(-dot(reflOffset, reflOffset) * 0.046);
-  vec3 monoReflCol = mix(vec3(0.18, 0.76, 0.92), vec3(0.75, 0.46, 0.85), 0.5 + 0.5 * sin(uTime * 0.6 + length(reflOffset)));
-  reflectSky += monoReflCol * monoGlow * (0.46 + uPulse * 0.64);
+  // 1. Physically-guided specular reflection of the floating Aether Monolith
+  vec3 monoCenter = vec3(0.0, uMonolithY, 0.0);
+  vec3 toMono = monoCenter - vWorldPos;
+  float proj = max(dot(toMono, R), 0.0);
+  vec3 closestPt = vWorldPos + R * proj;
+  float rayDistToMono = length(closestPt - monoCenter);
 
-  // Subtle metallic ring reflection sheen on water surface
-  float rSurf = length(xz + N.xz * 0.55);
-  float ringRefl =
-    exp(-pow((rSurf - 7.4) * 2.6, 2.0)) * 0.12 +
-    exp(-pow((rSurf - 13.8) * 1.8, 2.0)) * 0.10 +
-    exp(-pow((rSurf - 22.0) * 1.4, 2.0)) * 0.08;
-  reflectSky += vec3(0.24, 0.62, 0.82) * ringRefl * (0.45 + 0.55 * uMaterialize);
+  // Crisp iridescent core reflection + soft bloom halo stretched along ripples
+  float monoCoreRefl = exp(-pow(rayDistToMono / 1.85, 2.0));
+  float monoHaloRefl = exp(-pow(rayDistToMono / 4.4, 2.0));
+  float phase = rayDistToMono * 0.35 + uTime * 0.12 + length(N.xz) * 1.4;
+  vec3 monoIrid = opticalSpectrum(phase);
+  vec3 monoReflection =
+    monoIrid * monoCoreRefl * (0.68 + uPulse * 0.75) +
+    mix(vec3(0.18, 0.74, 0.96), vec3(0.58, 0.38, 0.92), 0.5 + 0.5 * sin(uTime * 0.45 + length(xz) * 0.15)) * monoHaloRefl * (0.32 + uPulse * 0.45);
 
-  float caust = causticLayer(xz + N.xz * 1.4, uTime) * 0.65 + causticLayer(xz * 1.45 - N.xz, -uTime * 0.8) * 0.35;
-  float radialPool = exp(-dot(xz, xz) * 0.0042);
-  vec3 causticCol = vec3(0.24, 0.78, 0.96) * caust * (0.14 + 0.24 * radialPool + abs(hC) * 0.55);
+  // 2. Soft wide-field reflection of the hovering 28K Aether particle swarm
+  vec2 swarmReflPos = xz + N.xz * 3.6;
+  float rSwarm = length(swarmReflPos);
+  float swarmShimmer = 0.75 + 0.25 * sin(swarmReflPos.x * 0.55 + uTime * 0.7) * cos(swarmReflPos.y * 0.55 - uTime * 0.6);
+  float swarmHalo = exp(-rSwarm * rSwarm * 0.0085) * swarmShimmer;
+  vec3 swarmCol = mix(vec3(0.16, 0.68, 0.92), vec3(0.68, 0.42, 0.88), 0.5 + 0.5 * sin(uTime * 0.3 + rSwarm * 0.22));
+  vec3 particleCloudRefl = swarmCol * swarmHalo * (0.20 + uPulse * 0.28);
 
-  vec3 keyDir = normalize(vec3(0.52, 0.72, 0.46));
+  reflectSky += monoReflection + particleCloudRefl;
+
+  // Restrained, silky underwater caustics concentrated beneath the Aether field
+  float caust = causticLayer(xz + N.xz * 1.35, uTime) * 0.65 + causticLayer(xz * 1.4 - N.xz, -uTime * 0.75) * 0.35;
+  float radialPool = exp(-dot(xz, xz) * 0.0045);
+  vec3 causticCol = vec3(0.20, 0.74, 0.94) * caust * (0.09 + 0.22 * radialPool + abs(hC) * 0.48);
+
+  // Crisp zenith specular glint on ripple crests
+  vec3 keyDir = normalize(vec3(0.50, 0.74, 0.44));
   vec3 H = normalize(keyDir + V);
-  float spec = pow(max(dot(N, H), 0.0), 110.0) * 0.85;
+  float spec = pow(max(dot(N, H), 0.0), 130.0) * 0.75;
 
-  vec3 waterColor = mix(deepWater, reflectSky, fresnel) + causticCol + vec3(0.65, 0.90, 1.0) * spec;
+  vec3 waterColor = mix(deepWater, reflectSky, fresnel) + causticCol + vec3(0.68, 0.91, 1.0) * spec;
 
-  // Blueprint polar + cartesian drafting grid
-  vec2 gridUv = abs(fract(xz * 0.5 - 0.5) - 0.5) / 0.032;
+  // Clean architectural Blueprint drafting grid (only visible in Blueprint mode)
+  vec2 gridUv = abs(fract(xz * 0.5 - 0.5) - 0.5) / 0.028;
   float gridLine = 1.0 - min(min(gridUv.x, gridUv.y), 1.0);
-  vec2 majorUv = abs(fract(xz * 0.125 - 0.5) - 0.5) / 0.014;
+  vec2 majorUv = abs(fract(xz * 0.125 - 0.5) - 0.5) / 0.012;
   float majorLine = 1.0 - min(min(majorUv.x, majorUv.y), 1.0);
-  float polarUv = abs(fract(length(xz) * 0.25 - 0.5) - 0.5) / 0.020;
-  float polarRing = 1.0 - min(polarUv, 1.0);
-  float grid = max(max(gridLine * 0.28, majorLine * 0.68), polarRing * 0.55);
+  float grid = max(gridLine * 0.26, majorLine * 0.68);
 
   float blueprintAmt = 1.0 - smoothstep(0.0, 0.92, uMaterialize);
-  vec3 blueprintCol = vec3(0.02, 0.05, 0.08) + vec3(0.20, 0.86, 1.0) * grid * 0.65;
-  waterColor = mix(waterColor, blueprintCol + causticCol * 0.3, blueprintAmt);
+  vec3 blueprintCol = vec3(0.016, 0.042, 0.072) + vec3(0.20, 0.86, 1.0) * grid * 0.62;
+  waterColor = mix(waterColor, blueprintCol + causticCol * 0.28, blueprintAmt);
 
+  // Endless horizon atmospheric blend
   float dist = length(cameraPosition - vWorldPos);
-  float fogFactor = 1.0 - exp(-pow(dist * 0.021, 2.0));
-  waterColor = mix(waterColor, uFogColor, clamp(fogFactor, 0.0, 0.98));
+  float fogFactor = 1.0 - exp(-pow(dist * 0.0185, 2.0));
+  vec3 horizonFog = mix(uFogColor, vec3(0.032, 0.062, 0.096), horizonBand * 0.55 * smoothstep(0.2, 1.0, uMaterialize));
+  waterColor = mix(waterColor, horizonFog, clamp(fogFactor, 0.0, 0.99));
 
   gl_FragColor = vec4(waterColor, 1.0);
 }
@@ -724,12 +646,13 @@ export class AetherScene {
     this._camPosScratch = new THREE.Vector3();
     this._camLookScratch = new THREE.Vector3();
     this._rayHitScratch = new THREE.Vector3();
+    this._mistMats = [];
 
     this._initRenderer();
     this._initScene();
-    this._buildInterferometerHorizon();
-    this._buildVolumetricShafts();
     this._buildWaterFloor();
+    this._buildWaterMist();
+    this._buildVolumetricShafts();
     this._buildMonolith();
     this._buildParticleSystem();
 
@@ -771,163 +694,43 @@ export class AetherScene {
 
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 180);
+    this.camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 220);
     this.camera.position.copy(this._cameraPoints[0].pos);
     this.camera.lookAt(this._cameraPoints[0].look);
   }
 
-  // Zero-Pillar Sunken Precision Dark-Titanium Astronomical Interferometer + Smoked Glass Prisms
-  _buildInterferometerHorizon() {
-    this._atriumGroup = new THREE.Group();
-    this.scene.add(this._atriumGroup);
+  // Stacked water-skimming volumetric mist layers for endless atmospheric perspective
+  _buildWaterMist() {
+    const mistGeo = new THREE.PlaneGeometry(128, 128, 1, 1);
+    mistGeo.rotateX(-Math.PI / 2);
 
-    this._atriumSolidMat = new THREE.ShaderMaterial({
-      vertexShader: RING_SOLID_VERT,
-      fragmentShader: RING_SOLID_FRAG,
-      transparent: true,
-      depthWrite: true,
-      uniforms: {
-        uTime: { value: 0 },
-        uMaterialize: { value: 0 },
-        uPulse: { value: 0 },
-        uFogColor: { value: this._fogColor },
-      },
-    });
+    const layers = [
+      { y: -2.86, seed: 1.0, opacity: 0.24 },
+      { y: -2.42, seed: 2.3, opacity: 0.18 },
+      { y: -1.88, seed: 3.7, opacity: 0.12 },
+    ];
 
-    this._atriumWireMat = new THREE.ShaderMaterial({
-      vertexShader: RING_WIRE_VERT,
-      fragmentShader: RING_WIRE_FRAG,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      uniforms: {
-        uTime: { value: 0 },
-        uMaterialize: { value: 0 },
-        uPulse: { value: 0 },
-      },
-    });
-
-    this._prismGlassMat = new THREE.ShaderMaterial({
-      vertexShader: PRISM_GLASS_VERT,
-      fragmentShader: PRISM_GLASS_FRAG,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: {
-        uTime: { value: 0 },
-        uMaterialize: { value: 0 },
-        uPulse: { value: 0 },
-        uFogColor: { value: this._fogColor },
-      },
-    });
-
-    const addPrecisionMesh = (parent, geo, x = 0, y = 0, z = 0, rotY = 0, edgeThreshold = 22) => {
-      const solid = new THREE.Mesh(geo, this._atriumSolidMat);
-      solid.position.set(x, y, z);
-      solid.rotation.y = rotY;
-      parent.add(solid);
-
-      const wire = new THREE.LineSegments(new THREE.EdgesGeometry(geo, edgeThreshold), this._atriumWireMat);
-      wire.position.set(x, y, z);
-      wire.rotation.y = rotY;
-      parent.add(wire);
-    };
-
-    // 1. Inner Vernier Caliper Ring (R = 7.4, grazing water at y = -2.96)
-    this._ringInnerGroup = new THREE.Group();
-    this._atriumGroup.add(this._ringInnerGroup);
-
-    const innerRingGeo = new THREE.TorusGeometry(7.4, 0.24, 6, 96);
-    innerRingGeo.rotateX(Math.PI / 2);
-    innerRingGeo.scale(1, 0.26, 1);
-    addPrecisionMesh(this._ringInnerGroup, innerRingGeo, 0, -2.96, 0, 0, 24);
-
-    // 36 calibrated vernier ticks on inner ring
-    const tickMinorGeo = new THREE.BoxGeometry(0.06, 0.08, 0.34);
-    const tickMajorGeo = new THREE.BoxGeometry(0.11, 0.14, 0.68);
-    for (let i = 0; i < 36; i++) {
-      const ang = (i / 36) * Math.PI * 2.0;
-      const isMajor = i % 9 === 0;
-      const r = isMajor ? 7.75 : 7.62;
-      const x = Math.cos(ang) * r;
-      const z = Math.sin(ang) * r;
-      const rotY = Math.atan2(-x, -z);
-      addPrecisionMesh(this._ringInnerGroup, isMajor ? tickMajorGeo : tickMinorGeo, x, -2.92, z, rotY, 20);
-    }
-
-    // 2. Mid Segmented Equatorial Interferometer Ring (R = 13.8, counter-rotating)
-    //    4 open arcs + smoked optical glass prism wedges at the cardinal gaps
-    this._ringMidGroup = new THREE.Group();
-    this._atriumGroup.add(this._ringMidGroup);
-
-    const midRadius = 13.8;
-    const arcCount = 4;
-    const arcSpan = Math.PI * 0.38;
-    const midArcGeo = new THREE.TorusGeometry(midRadius, 0.38, 6, 48, arcSpan);
-    midArcGeo.rotateX(Math.PI / 2);
-    midArcGeo.scale(1, 0.22, 1);
-
-    const endCapGeo = new THREE.BoxGeometry(0.28, 0.22, 0.92);
-    const prismGeo = new THREE.BoxGeometry(3.2, 0.34, 0.56);
-
-    for (let i = 0; i < arcCount; i++) {
-      const startAng = (i / arcCount) * Math.PI * 2.0 + 0.18;
-      addPrecisionMesh(this._ringMidGroup, midArcGeo, 0, -2.98, 0, startAng, 24);
-
-      // Precision titanium clasp caps at both ends of each arc
-      [startAng, startAng + arcSpan].forEach((a) => {
-        const cx = Math.cos(-a) * midRadius;
-        const cz = Math.sin(-a) * midRadius;
-        const rotY = Math.atan2(-cx, -cz);
-        addPrecisionMesh(this._ringMidGroup, endCapGeo, cx, -2.94, cz, rotY, 20);
+    layers.forEach((cfg) => {
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: MIST_VERT,
+        fragmentShader: MIST_FRAG,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime: { value: 0 },
+          uMaterialize: { value: 0 },
+          uPulse: { value: 0 },
+          uLayerSeed: { value: cfg.seed },
+          uLayerOpacity: { value: cfg.opacity },
+        },
       });
+      this._mistMats.push(mat);
 
-      // Low-profile Smoked Optical Glass prism floating cleanly in the open gap
-      const gapAng = -(startAng + arcSpan + (Math.PI * 0.5 - arcSpan) * 0.5);
-      const px = Math.cos(gapAng) * (midRadius + 0.15);
-      const pz = Math.sin(gapAng) * (midRadius + 0.15);
-      const rotY = Math.atan2(-px, -pz);
-
-      const prismMesh = new THREE.Mesh(prismGeo, this._prismGlassMat);
-      prismMesh.position.set(px, -2.86, pz);
-      prismMesh.rotation.y = rotY;
-      this._ringMidGroup.add(prismMesh);
-
-      const prismWire = new THREE.LineSegments(new THREE.EdgesGeometry(prismGeo, 20), this._atriumWireMat);
-      prismWire.position.set(px, -2.86, pz);
-      prismWire.rotation.y = rotY;
-      this._ringMidGroup.add(prismWire);
-    }
-
-    // 3. Outer Horizon Datum Rail (R = 22.0, ultra-low flush horizon instrument line)
-    this._ringOuterGroup = new THREE.Group();
-    this._atriumGroup.add(this._ringOuterGroup);
-
-    const outerRingGeo = new THREE.TorusGeometry(22.0, 0.32, 6, 120);
-    outerRingGeo.rotateX(Math.PI / 2);
-    outerRingGeo.scale(1, 0.18, 1);
-    addPrecisionMesh(this._ringOuterGroup, outerRingGeo, 0, -3.05, 0, 0, 24);
-
-    // 48 subtle outer degree graduations + 4 low horizontal azimuth blades (max height 0.55)
-    const outerTickGeo = new THREE.BoxGeometry(0.08, 0.08, 0.55);
-    const azimuthBladeGeo = new THREE.BoxGeometry(2.6, 0.32, 0.38);
-    for (let i = 0; i < 48; i++) {
-      const ang = (i / 48) * Math.PI * 2.0;
-      const isAzimuth = i % 12 === 0;
-      const r = isAzimuth ? 22.8 : 22.42;
-      const x = Math.cos(ang) * r;
-      const z = Math.sin(ang) * r;
-      const rotY = Math.atan2(-x, -z);
-      addPrecisionMesh(
-        this._ringOuterGroup,
-        isAzimuth ? azimuthBladeGeo : outerTickGeo,
-        x,
-        isAzimuth ? -2.92 : -3.02,
-        z,
-        rotY,
-        20
-      );
-    }
+      const mesh = new THREE.Mesh(mistGeo, mat);
+      mesh.position.y = cfg.y;
+      this.scene.add(mesh);
+    });
   }
 
   _buildVolumetricShafts() {
@@ -945,11 +748,11 @@ export class AetherScene {
       },
     });
 
-    const shaftGeo = new THREE.PlaneGeometry(7.2, 20.0);
+    const shaftGeo = new THREE.PlaneGeometry(8.4, 21.0);
     const configs = [
-      { x: -3.2, y: 5.6, z: -6.8, rz: -0.20, ry: 0.22 },
-      { x: 2.6, y: 5.8, z: -1.8, rz: -0.16, ry: -0.24 },
-      { x: -1.6, y: 5.4, z: 4.2, rz: -0.22, ry: 0.30 },
+      { x: -3.2, y: 5.8, z: -6.8, rz: -0.20, ry: 0.22 },
+      { x: 2.6, y: 6.0, z: -1.8, rz: -0.16, ry: -0.24 },
+      { x: -1.6, y: 5.6, z: 4.2, rz: -0.22, ry: 0.30 },
     ];
 
     configs.forEach((cfg) => {
@@ -961,7 +764,7 @@ export class AetherScene {
   }
 
   _buildWaterFloor() {
-    const waterGeo = new THREE.PlaneGeometry(150, 150, 1, 1);
+    const waterGeo = new THREE.PlaneGeometry(220, 220, 1, 1);
     waterGeo.rotateX(-Math.PI / 2);
 
     this._waterMat = new THREE.ShaderMaterial({
@@ -976,6 +779,7 @@ export class AetherScene {
         uRipples: { value: this._ripples },
         uPulse: { value: 0 },
         uFogColor: { value: this._fogColor },
+        uMonolithY: { value: 1.45 },
       },
     });
 
@@ -1022,10 +826,10 @@ export class AetherScene {
       rnd[i3 + 2] = r3;
 
       if (i >= coreCount) {
-        // Unbounded wide-field Aether stardust floating across the open horizon (R = 8.5 .. 21.5)
+        // Unbounded wide-field Aether stardust floating across the open mirror sea (R = 8.5 .. 22.0)
         const baseAng = r1 * Math.PI * 2.0;
-        const baseRad = 8.5 + Math.pow(r2, 0.82) * 13.0;
-        const baseY = -1.6 + r3 * 12.0;
+        const baseRad = 8.5 + Math.pow(r2, 0.82) * 13.5;
+        const baseY = -1.6 + r3 * 12.2;
 
         pos0[i3] = Math.cos(baseAng) * baseRad;
         pos0[i3 + 1] = baseY;
@@ -1038,15 +842,15 @@ export class AetherScene {
         pos1[i3 + 2] = Math.sin(ang1) * rad1;
 
         const ang2 = baseAng + 1.15;
-        const rad2 = 9.5 + r2 * 12.0;
+        const rad2 = 9.5 + r2 * 12.5;
         pos2[i3] = Math.cos(ang2) * rad2;
-        pos2[i3 + 1] = 1.45 + (r3 - 0.5) * 7.2;
+        pos2[i3 + 1] = 1.45 + (r3 - 0.5) * 7.4;
         pos2[i3 + 2] = Math.sin(ang2) * rad2;
 
         const ang3 = baseAng + 1.75;
-        const rad3 = 9.0 + r2 * 12.0;
+        const rad3 = 9.0 + r2 * 12.5;
         pos3[i3] = Math.cos(ang3) * rad3;
-        pos3[i3 + 1] = -1.2 + r3 * 8.6;
+        pos3[i3 + 1] = -1.2 + r3 * 8.8;
         pos3[i3 + 2] = Math.sin(ang3) * rad3;
         continue;
       }
@@ -1307,28 +1111,18 @@ export class AetherScene {
 
     this._updateCamera(dt);
 
-    // Counter-rotating sunken dark-titanium astronomical rings
-    if (this._ringInnerGroup) this._ringInnerGroup.rotation.y = this._elapsed * 0.032;
-    if (this._ringMidGroup) this._ringMidGroup.rotation.y = -this._elapsed * 0.018;
-    if (this._ringOuterGroup) this._ringOuterGroup.rotation.y = this._elapsed * 0.009;
-
-    this._monolithMesh.position.y = 1.45 + Math.sin(this._elapsed * 0.9) * 0.22;
+    const monolithY = 1.45 + Math.sin(this._elapsed * 0.9) * 0.22;
+    this._monolithMesh.position.y = monolithY;
     this._monolithMesh.rotation.y = this._elapsed * 0.18 + this._pointerSmooth.x * 0.25;
     this._monolithMesh.rotation.x = Math.sin(this._elapsed * 0.45) * 0.12 - this._pointerSmooth.y * 0.15;
 
     this._particles.rotation.y = this._elapsed * 0.06;
 
-    this._atriumSolidMat.uniforms.uTime.value = this._elapsed;
-    this._atriumSolidMat.uniforms.uMaterialize.value = this._materialize;
-    this._atriumSolidMat.uniforms.uPulse.value = this._pulse;
-
-    this._atriumWireMat.uniforms.uTime.value = this._elapsed;
-    this._atriumWireMat.uniforms.uMaterialize.value = this._materialize;
-    this._atriumWireMat.uniforms.uPulse.value = this._pulse;
-
-    this._prismGlassMat.uniforms.uTime.value = this._elapsed;
-    this._prismGlassMat.uniforms.uMaterialize.value = this._materialize;
-    this._prismGlassMat.uniforms.uPulse.value = this._pulse;
+    for (let i = 0; i < this._mistMats.length; i++) {
+      this._mistMats[i].uniforms.uTime.value = this._elapsed;
+      this._mistMats[i].uniforms.uMaterialize.value = this._materialize;
+      this._mistMats[i].uniforms.uPulse.value = this._pulse;
+    }
 
     this._shaftMat.uniforms.uTime.value = this._elapsed;
     this._shaftMat.uniforms.uMaterialize.value = this._materialize;
@@ -1339,6 +1133,7 @@ export class AetherScene {
     this._waterMat.uniforms.uMouse.value.set(this._mouseWaterPos.x, this._mouseWaterPos.z);
     this._waterMat.uniforms.uRippleTime.value = this._rippleTime;
     this._waterMat.uniforms.uPulse.value = this._pulse;
+    this._waterMat.uniforms.uMonolithY.value = monolithY;
 
     this._monolithMat.uniforms.uTime.value = this._elapsed;
     this._monolithMat.uniforms.uMaterialize.value = this._materialize;
