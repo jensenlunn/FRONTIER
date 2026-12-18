@@ -2,11 +2,16 @@ import './styles/main.css';
 import { AetherScene } from './scene/AetherScene.js';
 import { InteractionEngine } from './ui/InteractionEngine.js';
 
-// Free-flowing, unhurried autonomous rhythms (seconds) — unchanged visual choreography
+// Free-flowing, unhurried autonomous rhythms (seconds)
 const FORMATION_INTERVAL = 8.2;
 const REALITY_HOLD = 11.5;
 const BLUEPRINT_HOLD = 7.4;
 const PULSE_INTERVAL = 6.8;
+
+function smootherstep(x) {
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * t * (t * (t * 6 - 15) + 10);
+}
 
 function boot() {
   const canvasHost = document.getElementById('webgl-canvas');
@@ -26,21 +31,101 @@ function boot() {
 
   const hudScrollFill = document.getElementById('scroll-progress-fill');
 
+  // Touch & click toggle support for the bottom-left BEYOND portal
+  const beyondPortal = document.getElementById('beyond-portal');
+  const beyondTrigger = document.getElementById('beyond-trigger');
+  if (beyondPortal && beyondTrigger) {
+    const setOpen = (open) => {
+      beyondPortal.classList.toggle('is-open', open);
+      beyondTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    beyondTrigger.addEventListener('click', (e) => {
+      e.stopPropagation();
+      setOpen(!beyondPortal.classList.contains('is-open'));
+    });
+    document.addEventListener('click', (e) => {
+      if (!beyondPortal.contains(e.target)) setOpen(false);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    });
+  }
+
+  // Bidirectional scroll-linked fade-in / fade-out nodes
+  const fadeNodes = Array.from(document.querySelectorAll('[data-scroll-fade]')).map((el) => ({
+    el,
+    kind: el.dataset.scrollFade || 'item',
+    curO: el.dataset.scrollFade === 'hero' ? 1 : 0,
+    curY: el.dataset.scrollFade === 'hero' ? 0 : 24,
+    curBlur: el.dataset.scrollFade === 'hero' ? 0 : 4,
+  }));
+
+  function updateScrollFades(dt, scrollNorm) {
+    const vh = Math.max(1, window.innerHeight);
+    const sy = window.scrollY;
+    const damp = 1 - Math.exp(-11.0 * dt);
+
+    for (let i = 0; i < fadeNodes.length; i++) {
+      const node = fadeNodes[i];
+      let targetO = 1;
+      let targetY = 0;
+      let targetBlur = 0;
+
+      if (node.kind === 'hero') {
+        const p = Math.max(0, Math.min(1, sy / (vh * 0.56)));
+        const easeOut = smootherstep(p);
+        targetO = 1 - easeOut;
+        targetY = -easeOut * 34;
+        targetBlur = easeOut * 5.5;
+      } else {
+        const rect = node.el.getBoundingClientRect();
+        // Neutralize current transform offset so threshold math stays jitter-free
+        const cy = rect.top - node.curY + rect.height * 0.5;
+        const ny = cy / vh;
+
+        if (node.kind === 'footer') {
+          const enter = smootherstep((1.06 - ny) / 0.22);
+          targetO = scrollNorm > 0.96 ? 1 : enter;
+          targetY = (1 - targetO) * 20;
+          targetBlur = (1 - targetO) * 3.5;
+        } else {
+          // Enter smoothly from bottom (1.02 -> 0.74), exit smoothly at top (0.24 -> 0.02)
+          const enter = smootherstep((1.02 - ny) / 0.28);
+          const exit = smootherstep((ny - 0.02) / 0.22);
+          targetO = enter * exit;
+          targetY = ny > 0.5 ? (1 - enter) * 28 : -(1 - exit) * 22;
+          targetBlur = (1 - targetO) * 4.2;
+        }
+      }
+
+      node.curO += (targetO - node.curO) * damp;
+      node.curY += (targetY - node.curY) * damp;
+      node.curBlur += (targetBlur - node.curBlur) * damp;
+
+      node.el.style.setProperty('--scroll-o', node.curO.toFixed(3));
+      node.el.style.setProperty('--scroll-y', `${node.curY.toFixed(2)}px`);
+      node.el.style.setProperty('--scroll-blur', `${node.curBlur.toFixed(2)}px`);
+      node.el.classList.toggle('scroll-hidden', node.curO < 0.08);
+    }
+  }
+
   // Smooth anchor nav
   document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
     anchor.addEventListener('click', (e) => {
       const targetId = anchor.getAttribute('href').slice(1);
-      const targetEl = document.getElementById(targetId);
-      if (targetEl) {
+      const el = document.getElementById(targetId);
+      if (el) {
         e.preventDefault();
-        targetEl.scrollIntoView({ behavior: 'smooth' });
+        if (beyondPortal) beyondPortal.classList.remove('is-open');
+        el.scrollIntoView({ behavior: 'smooth' });
       }
     });
   });
 
-  // Frame loop bridge — Pure, free-flowing autonomous 3D world
+  // Frame loop bridge — Pure, free-flowing autonomous 3D world + scroll choreography
   interaction.onUpdate((state, dt) => {
     scene.setScrollProgress(state.scroll);
+    updateScrollFades(dt, state.scroll);
 
     if (hudScrollFill) {
       hudScrollFill.style.transform = `scaleX(${state.scroll.toFixed(4)})`;
@@ -69,7 +154,7 @@ function boot() {
       scene.setFormation(activeFormation);
     }
 
-    // 2. Organic Obsidian <-> Blueprint architectural dissolve
+    // 2. Organic Obsidian <-> Blueprint dissolve
     blueprintTimer += dt;
     const bpHold = isBlueprint ? BLUEPRINT_HOLD : REALITY_HOLD;
     if (blueprintTimer >= bpHold) {

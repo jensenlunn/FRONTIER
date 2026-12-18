@@ -34,7 +34,7 @@ body {
   z-index: 0;
 }
 
-/* Whisper-light edge vignette so the 3D atrium stays 100% unobstructed */
+/* Whisper-light edge vignette so the 3D scene stays 100% unobstructed */
 .vignette {
   position: fixed;
   inset: 0;
@@ -114,7 +114,19 @@ main {
   color: var(--cyan);
 }
 
-/* Section 1: Open Vista — Bottom-left anchor leaves 85% of the 3D scene open */
+/* Scroll-linked bidirectional fade-in / fade-out primitives */
+[data-scroll-fade] {
+  opacity: calc(var(--scroll-o, 1) * var(--hover-o, 1));
+  transform: translate3d(0, var(--scroll-y, 0px), 0);
+  filter: blur(var(--scroll-blur, 0px));
+  will-change: opacity, transform, filter;
+}
+
+[data-scroll-fade].scroll-hidden {
+  pointer-events: none !important;
+}
+
+/* Section 1: Open Vista — Monumental Bottom-Left BEYOND Hover Portal */
 .vista {
   min-height: 100vh;
   padding: 0 clamp(20px, 5vw, 64px) clamp(44px, 7vh, 76px);
@@ -125,18 +137,163 @@ main {
 
 .vista-corner {
   pointer-events: auto;
-  max-width: 540px;
+  width: fit-content;
+  max-width: 100%;
 }
 
-h1 {
-  margin: 10px 0 16px;
+.beyond-portal {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+/* Zero-card floating links hovering cleanly above BEYOND */
+.beyond-menu {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+  padding-bottom: 22px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  opacity: 0;
+  transform: translateY(14px);
+  filter: blur(6px);
+  pointer-events: none;
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+              filter 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.beyond-portal:hover .beyond-menu,
+.beyond-portal:focus-within .beyond-menu,
+.beyond-portal.is-open .beyond-menu {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0px);
+  pointer-events: auto;
+}
+
+.beyond-item {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 4px 0 6px;
+  text-decoration: none;
+  color: var(--ink);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateX(-10px);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.3s ease;
+}
+
+.beyond-portal:hover .beyond-item,
+.beyond-portal:focus-within .beyond-item,
+.beyond-portal.is-open .beyond-item {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.beyond-item:nth-child(1) { transition-delay: 0.06s; }
+.beyond-item:nth-child(2) { transition-delay: 0.02s; }
+
+.beyond-item::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: linear-gradient(90deg, var(--amber), var(--cyan));
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.beyond-item:hover::after {
+  transform: scaleX(1);
+}
+
+.beyond-item-name {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: clamp(22px, 2.8vw, 36px);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  text-shadow: 0 4px 28px rgba(4, 7, 12, 0.8);
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.3s ease,
+              text-shadow 0.4s ease;
+}
+
+.beyond-item-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--mute);
+  transition: color 0.3s ease;
+}
+
+.beyond-item-arrow {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px;
+  color: var(--cyan);
+  opacity: 0.72;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.3s ease;
+}
+
+.beyond-item:hover .beyond-item-name {
+  transform: translateX(6px);
+  color: #ffffff;
+  text-shadow: 0 0 28px rgba(251, 146, 60, 0.42);
+}
+
+.beyond-item:hover .beyond-item-meta {
+  color: var(--ink-dim);
+}
+
+.beyond-item:hover .beyond-item-arrow {
+  transform: translate(5px, -3px);
+  opacity: 1;
+}
+
+.beyond-trigger {
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.beyond-title {
+  position: relative;
+  margin: 0;
   font-family: 'Syne', sans-serif;
   font-weight: 800;
-  font-size: clamp(46px, 8vw, 112px);
-  line-height: 0.92;
-  letter-spacing: -0.03em;
+  font-size: clamp(60px, 10.5vw, 152px);
+  line-height: 0.88;
+  letter-spacing: -0.035em;
   color: var(--ink);
-  text-shadow: 0 8px 40px rgba(4, 7, 12, 0.55);
+  text-shadow: 0 10px 48px rgba(4, 7, 12, 0.62);
+  transition: color 0.4s ease, text-shadow 0.5s ease, letter-spacing 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.beyond-portal:hover .beyond-title,
+.beyond-portal:focus-within .beyond-title,
+.beyond-portal.is-open .beyond-title {
+  color: #ffffff;
+  letter-spacing: -0.02em;
+  text-shadow: 0 0 42px rgba(56, 189, 248, 0.34);
 }
 
 .scroll-cue {
@@ -182,12 +339,9 @@ h1 {
   align-self: flex-end;
 }
 
-/* Spotlight focus per zone */
-.portal-zone:hover .portal-link {
-  opacity: 0.25;
-}
-
+/* Spotlight focus per zone (composed cleanly via --hover-o with scroll fade --scroll-o) */
 .portal-link {
+  --hover-o: 1;
   display: flex;
   align-items: baseline;
   gap: 12px;
@@ -197,7 +351,15 @@ h1 {
   color: var(--ink);
   background: transparent;
   cursor: pointer;
-  transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.portal-zone:hover .portal-link {
+  --hover-o: 0.25;
+}
+
+.portal-zone:hover .portal-link:hover {
+  --hover-o: 1;
 }
 
 .zone-left .portal-link {
@@ -208,10 +370,6 @@ h1 {
 .zone-right .portal-link {
   justify-content: flex-end;
   padding-right: clamp(24px, 6vw, 84px);
-}
-
-.portal-zone:hover .portal-link:hover {
-  opacity: 1;
 }
 
 /* Brand name + tight underline strictly matching the name width */
@@ -271,7 +429,7 @@ h1 {
   font-size: 16px;
   color: var(--mute);
   opacity: 0.55;
-  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
               color 0.35s ease,
               opacity 0.35s ease;
 }

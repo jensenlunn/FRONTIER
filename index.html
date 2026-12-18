@@ -25,68 +25,85 @@
 
   <main>
     <section id="vista" class="vista">
-      <div class="vista-corner">
-        <div class="eyebrow">AI PORTAL</div>
-        <h1>FRONTIER</h1>
+      <div class="vista-corner" data-scroll-fade="hero">
+        <div class="beyond-portal" id="beyond-portal">
+          <nav class="beyond-menu" aria-label="Worlds Beyond">
+            <a class="beyond-item" href="https://briarhold.loop.gv.uy" target="_blank" rel="noopener noreferrer">
+              <span class="beyond-item-name">Briarhold</span>
+              <span class="beyond-item-meta">GAME WORLD</span>
+              <span class="beyond-item-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a class="beyond-item" href="#portal">
+              <span class="beyond-item-name">AI Index</span>
+              <span class="beyond-item-meta">DIRECTORY</span>
+              <span class="beyond-item-arrow" aria-hidden="true">↓</span>
+            </a>
+          </nav>
+
+          <button class="beyond-trigger" id="beyond-trigger" type="button" aria-expanded="false" aria-controls="beyond-portal">
+            <h1 class="beyond-title">BEYOND</h1>
+          </button>
+        </div>
+
         <a href="#portal" class="scroll-cue">ENTER ↓</a>
       </div>
     </section>
 
     <section id="portal" class="portal">
       <nav class="portal-zone zone-left" aria-label="Global AI Labs">
-        <a class="portal-link" href="https://openai.com" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://openai.com" target="_blank" rel="noopener noreferrer">
           <span class="link-name">OpenAI</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
-        <a class="portal-link" href="https://anthropic.com" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://anthropic.com" target="_blank" rel="noopener noreferrer">
           <span class="link-name">Anthropic</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
-        <a class="portal-link" href="https://deepmind.google" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://deepmind.google" target="_blank" rel="noopener noreferrer">
           <span class="link-name">DeepMind</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
-        <a class="portal-link" href="https://x.ai" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://x.ai" target="_blank" rel="noopener noreferrer">
           <span class="link-name">xAI</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
-        <a class="portal-link" href="https://mistral.ai" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://mistral.ai" target="_blank" rel="noopener noreferrer">
           <span class="link-name">Mistral</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
       </nav>
 
       <nav class="portal-zone zone-right" aria-label="China AI Labs">
-        <a class="portal-link" href="https://www.deepseek.com" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://www.deepseek.com" target="_blank" rel="noopener noreferrer">
           <span class="link-name">DeepSeek</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
-        <a class="portal-link" href="https://chat.qwen.ai" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://chat.qwen.ai" target="_blank" rel="noopener noreferrer">
           <span class="link-name">Qwen</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
-        <a class="portal-link" href="https://kimi.moonshot.cn" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://kimi.moonshot.cn" target="_blank" rel="noopener noreferrer">
           <span class="link-name">Kimi</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
-        <a class="portal-link" href="https://chatglm.cn" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://chatglm.cn" target="_blank" rel="noopener noreferrer">
           <span class="link-name">Zhipu</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
-        <a class="portal-link" href="https://www.doubao.com" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://www.doubao.com" target="_blank" rel="noopener noreferrer">
           <span class="link-name">Doubao</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
       </nav>
 
       <nav class="portal-zone zone-hub" aria-label="Model Hubs and AI Search">
-        <a class="portal-link" href="https://huggingface.co" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://huggingface.co" target="_blank" rel="noopener noreferrer">
           <span class="link-name">Hugging Face</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
-        <a class="portal-link" href="https://modelscope.cn" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://modelscope.cn" target="_blank" rel="noopener noreferrer">
           <span class="link-name">ModelScope</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
-        <a class="portal-link" href="https://ai.meta.com" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://ai.meta.com" target="_blank" rel="noopener noreferrer">
           <span class="link-name">Meta AI</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
-        <a class="portal-link" href="https://perplexity.ai" target="_blank" rel="noopener noreferrer">
+        <a class="portal-link" data-scroll-fade="item" href="https://perplexity.ai" target="_blank" rel="noopener noreferrer">
           <span class="link-name">Perplexity</span><span class="link-arrow" aria-hidden="true">↗</span>
         </a>
       </nav>
     </section>
 
     <section id="horizon" class="horizon">
-      <div class="horizon-bar">
+      <div class="horizon-bar" data-scroll-fade="footer">
         <span class="eyebrow">FRONTIER</span>
         <a href="#vista" class="scroll-cue">RETURN ↑</a>
       </div>
