@@ -1,9 +1,9 @@
 {
-  "name": "aether-monolith",
+  "name": "frontier",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "AETHER // MONOLITH — Museum-grade interactive WebGL portfolio built with Vite and Three.js",
+  "description": "FRONTIER — Zero-card transparent AI portal powered by an endless obsidian mirror sea, volumetric mist, iridescent liquid-glass monolith & 28K GPU particle field",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
