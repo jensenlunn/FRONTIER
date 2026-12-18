@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const PARTICLE_COUNT = 24000;
+const PARTICLE_COUNT = 28000;
 const RIPPLE_SLOTS = 6;
 
 const SIMPLEX_3D_GLSL = /* glsl */ `
@@ -117,7 +117,7 @@ float valueNoise(vec3 p) {
 }
 
 void main() {
-  float heightNorm = clamp((vWorldPos.y + 3.4) / 15.2, 0.0, 1.0);
+  float heightNorm = clamp((vWorldPos.y + 3.4) / 18.0, 0.0, 1.0);
   float sweep = uMaterialize * 1.38 - 0.19;
   float solidMask = smoothstep(heightNorm - 0.18, heightNorm + 0.14, sweep);
 
@@ -126,37 +126,37 @@ void main() {
   vec3 N = normalize(vWorldNormal);
   vec3 V = normalize(cameraPosition - vWorldPos);
 
-  float grainFine = valueNoise(vWorldPos * 3.8) * 0.6 + valueNoise(vWorldPos * 11.5) * 0.4;
-  float grainBroad = valueNoise(vWorldPos * 0.65);
-  float seamY = smoothstep(0.955, 0.995, abs(fract(vWorldPos.y * 0.5) * 2.0 - 1.0));
-  float seamZ = smoothstep(0.97, 0.996, abs(fract(vWorldPos.z * 0.333) * 2.0 - 1.0));
-  float seam = max(seamY * 0.75, seamZ * 0.45);
+  float grainFine = valueNoise(vWorldPos * 3.2) * 0.6 + valueNoise(vWorldPos * 10.0) * 0.4;
+  float grainBroad = valueNoise(vWorldPos * 0.55);
+  float seamY = smoothstep(0.955, 0.995, abs(fract(vWorldPos.y * 0.45) * 2.0 - 1.0));
+  float seamAng = smoothstep(0.97, 0.996, abs(fract(atan(vWorldPos.z, vWorldPos.x) * 3.82) * 2.0 - 1.0));
+  float seam = max(seamY * 0.72, seamAng * 0.42);
 
-  vec3 baseAlbedo = mix(vec3(0.032, 0.038, 0.048), vec3(0.075, 0.086, 0.104), grainBroad);
+  vec3 baseAlbedo = mix(vec3(0.030, 0.036, 0.048), vec3(0.078, 0.090, 0.112), grainBroad);
   baseAlbedo *= mix(0.88, 1.12, grainFine);
-  baseAlbedo *= (1.0 - seam * 0.42);
+  baseAlbedo *= (1.0 - seam * 0.40);
 
   vec3 keyDir = normalize(vec3(0.58, 0.68, 0.45));
   vec3 fillDir = normalize(vec3(-0.65, 0.35, 0.67));
-  vec3 monoDir = normalize(vec3(0.0, 1.4, 0.0) - vWorldPos);
-  float monoDist = length(vec3(0.0, 1.4, 0.0) - vWorldPos);
-  float monoAtten = 1.0 / (1.0 + monoDist * monoDist * 0.022);
+  vec3 monoDir = normalize(vec3(0.0, 1.45, 0.0) - vWorldPos);
+  float monoDist = length(vec3(0.0, 1.45, 0.0) - vWorldPos);
+  float monoAtten = 1.0 / (1.0 + monoDist * monoDist * 0.0065);
 
   float diffKey = max(dot(N, keyDir), 0.0);
   float diffFill = max(dot(N, fillDir), 0.0);
   float diffMono = max(dot(N, monoDir), 0.0);
 
   vec3 Hkey = normalize(keyDir + V);
-  float specKey = pow(max(dot(N, Hkey), 0.0), mix(26.0, 58.0, 1.0 - grainFine)) * 0.36;
-  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+  float specKey = pow(max(dot(N, Hkey), 0.0), mix(24.0, 56.0, 1.0 - grainFine)) * 0.38;
+  float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
 
-  float aoFloor = smoothstep(-3.2, -1.0, vWorldPos.y);
+  float aoFloor = smoothstep(-3.2, -0.6, vWorldPos.y);
   float ao = mix(0.45, 1.0, aoFloor);
 
-  vec3 color = baseAlbedo * (0.28 + diffKey * 0.95 * vec3(0.86, 0.92, 1.0) + diffFill * 0.45 * vec3(0.55, 0.72, 0.92));
-  color += baseAlbedo * diffMono * monoAtten * vec3(0.45, 0.85, 1.05) * (1.2 + uPulse * 2.2);
+  vec3 color = baseAlbedo * (0.28 + diffKey * 0.95 * vec3(0.86, 0.92, 1.0) + diffFill * 0.48 * vec3(0.55, 0.72, 0.92));
+  color += baseAlbedo * diffMono * monoAtten * vec3(0.42, 0.86, 1.08) * (1.45 + uPulse * 2.6);
   color += vec3(0.52, 0.66, 0.80) * specKey;
-  color += vec3(0.16, 0.32, 0.44) * fresnel * 0.45;
+  color += vec3(0.16, 0.34, 0.48) * fresnel * 0.48;
   color *= ao;
 
   float edgeFade = smoothstep(0.0, 0.12, uMaterialize) * smoothstep(1.0, 0.88, uMaterialize);
@@ -164,12 +164,12 @@ void main() {
   color += vec3(0.20, 0.88, 1.0) * edgeBand * 1.15;
 
   float radialDist = length(vWorldPos.xz);
-  float pulseWave = exp(-pow((radialDist - (1.0 - uPulse) * 22.0) * 0.7, 2.0)) * uPulse;
-  color += vec3(0.24, 0.82, 1.0) * pulseWave * 0.55;
+  float pulseWave = exp(-pow((radialDist - (1.0 - uPulse) * 30.0) * 0.55, 2.0)) * uPulse;
+  color += vec3(0.24, 0.84, 1.0) * pulseWave * 0.65;
 
   float dist = length(cameraPosition - vWorldPos);
-  float fogFactor = 1.0 - exp(-pow(dist * 0.028, 2.0));
-  color = mix(color, uFogColor, clamp(fogFactor, 0.0, 0.92));
+  float fogFactor = 1.0 - exp(-pow(dist * 0.020, 2.0));
+  color = mix(color, uFogColor, clamp(fogFactor, 0.0, 0.88));
 
   gl_FragColor = vec4(color, solidMask);
 }
@@ -193,25 +193,25 @@ uniform float uPulse;
 varying vec3 vWorldPos;
 
 void main() {
-  float heightNorm = clamp((vWorldPos.y + 3.4) / 15.2, 0.0, 1.0);
+  float heightNorm = clamp((vWorldPos.y + 3.4) / 18.0, 0.0, 1.0);
   float sweep = uMaterialize * 1.38 - 0.19;
 
-  float blueprintVis = mix(0.90, 0.07, smoothstep(0.0, 1.0, uMaterialize));
+  float blueprintVis = mix(0.88, 0.06, smoothstep(0.0, 1.0, uMaterialize));
   float scanFade = smoothstep(0.0, 0.12, uMaterialize) * smoothstep(1.0, 0.88, uMaterialize);
   float scanGlow = exp(-pow((heightNorm - sweep) * 9.0, 2.0)) * scanFade;
-  float blueprintScan = 0.82 + 0.18 * sin(vWorldPos.y * 2.4 - uTime * 2.6);
+  float blueprintScan = 0.82 + 0.18 * sin(vWorldPos.y * 2.2 - uTime * 2.4);
 
   float radialDist = length(vWorldPos.xz);
-  float pulseWave = exp(-pow((radialDist - (1.0 - uPulse) * 24.0) * 0.65, 2.0)) * uPulse;
+  float pulseWave = exp(-pow((radialDist - (1.0 - uPulse) * 32.0) * 0.55, 2.0)) * uPulse;
 
   float dist = length(cameraPosition - vWorldPos);
-  float distFade = exp(-dist * 0.022);
+  float distFade = exp(-dist * 0.015);
 
   vec3 cyan = vec3(0.22, 0.89, 1.0);
   vec3 hotWhite = vec3(0.82, 0.98, 1.0);
   vec3 col = mix(cyan, hotWhite, clamp(scanGlow + pulseWave, 0.0, 1.0));
 
-  float alpha = (blueprintVis * blueprintScan + scanGlow * 1.2 + pulseWave * 0.85) * distFade;
+  float alpha = (blueprintVis * blueprintScan + scanGlow * 1.2 + pulseWave * 0.90) * distFade;
   if (alpha < 0.01) discard;
 
   gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
@@ -247,7 +247,7 @@ void main() {
                      * cos(vUv.y * 7.0 - uTime * 0.22);
 
   float materializeGain = smoothstep(0.25, 1.0, uMaterialize);
-  float intensity = edgeX * fadeY * wisps * materializeGain * (0.095 + uPulse * 0.06);
+  float intensity = edgeX * fadeY * wisps * materializeGain * (0.088 + uPulse * 0.06);
 
   vec3 col = mix(vec3(0.36, 0.68, 0.88), vec3(0.75, 0.92, 1.0), vUv.y);
   gl_FragColor = vec4(col, intensity);
@@ -293,7 +293,7 @@ float computeRippleHeight(vec2 xz) {
 
   float dCur = length(xz - uMouse);
   float ageCur = max(uRippleTime, 0.0);
-  float envCur = exp(-dCur * 0.34) * exp(-ageCur * 1.15);
+  float envCur = exp(-dCur * 0.32) * exp(-ageCur * 1.15);
   h += sin(dCur * 5.2 - ageCur * 9.5) * envCur * 0.38;
 
   for (int i = 0; i < ${RIPPLE_SLOTS}; i++) {
@@ -309,8 +309,8 @@ float computeRippleHeight(vec2 xz) {
 
   if (uPulse > 0.001) {
     float rCenter = length(xz);
-    float pulseRad = (1.0 - uPulse) * 22.0;
-    float pEnv = exp(-pow((rCenter - pulseRad) * 0.65, 2.0)) * uPulse;
+    float pulseRad = (1.0 - uPulse) * 28.0;
+    float pEnv = exp(-pow((rCenter - pulseRad) * 0.55, 2.0)) * uPulse;
     h += sin((rCenter - pulseRad) * 5.0) * pEnv * 0.75;
   }
 
@@ -335,13 +335,13 @@ void main() {
   vec3 reflectSky = mix(vec3(0.05, 0.11, 0.16), vec3(0.16, 0.28, 0.38), fresnel);
 
   vec2 reflOffset = xz + N.xz * 2.4;
-  float monoGlow = exp(-dot(reflOffset, reflOffset) * 0.065);
+  float monoGlow = exp(-dot(reflOffset, reflOffset) * 0.048);
   vec3 monoReflCol = mix(vec3(0.18, 0.76, 0.92), vec3(0.75, 0.46, 0.85), 0.5 + 0.5 * sin(uTime * 0.6 + length(reflOffset)));
-  reflectSky += monoReflCol * monoGlow * (0.42 + uPulse * 0.6);
+  reflectSky += monoReflCol * monoGlow * (0.45 + uPulse * 0.62);
 
   float caust = causticLayer(xz + N.xz * 1.4, uTime) * 0.65 + causticLayer(xz * 1.45 - N.xz, -uTime * 0.8) * 0.35;
-  float shaftMask = exp(-abs(xz.x) * 0.11) * smoothstep(26.0, 2.0, abs(xz.y));
-  vec3 causticCol = vec3(0.24, 0.78, 0.96) * caust * (0.14 + 0.22 * shaftMask + abs(hC) * 0.55);
+  float radialPool = exp(-dot(xz, xz) * 0.0045);
+  vec3 causticCol = vec3(0.24, 0.78, 0.96) * caust * (0.14 + 0.24 * radialPool + abs(hC) * 0.55);
 
   vec3 keyDir = normalize(vec3(0.52, 0.72, 0.46));
   vec3 H = normalize(keyDir + V);
@@ -360,7 +360,7 @@ void main() {
   waterColor = mix(waterColor, blueprintCol + causticCol * 0.3, blueprintAmt);
 
   float dist = length(cameraPosition - vWorldPos);
-  float fogFactor = 1.0 - exp(-pow(dist * 0.026, 2.0));
+  float fogFactor = 1.0 - exp(-pow(dist * 0.022, 2.0));
   waterColor = mix(waterColor, uFogColor, clamp(fogFactor, 0.0, 0.98));
 
   gl_FragColor = vec4(waterColor, 1.0);
@@ -528,17 +528,17 @@ void main() {
   pos.xz = mat2(ca, -sa, sa, ca) * pos.xz;
 
   vec3 curlOffset = vec3(
-    sin(pos.y * 0.8 + uTime * 1.1 + aRandom.x * 6.2831),
-    cos(pos.z * 0.8 - uTime * 0.95 + aRandom.y * 6.2831),
-    sin(pos.x * 0.8 + uTime * 1.0 + aRandom.z * 6.2831)
+    sin(pos.y * 0.65 + uTime * 1.05 + aRandom.x * 6.2831),
+    cos(pos.z * 0.65 - uTime * 0.90 + aRandom.y * 6.2831),
+    sin(pos.x * 0.65 + uTime * 0.95 + aRandom.z * 6.2831)
   );
-  pos += curlOffset * (swirlSoft * 0.62 + 0.08);
-  pos.y += sin(uTime * 0.65 + aRandom.x * 6.2831) * 0.08;
+  pos += curlOffset * (swirlSoft * 0.78 + 0.11);
+  pos.y += sin(uTime * 0.62 + aRandom.x * 6.2831) * 0.10;
 
   if (uPulse > 0.001) {
     float pLen = length(pos);
     vec3 pDir = pLen > 0.001 ? pos / pLen : vec3(0.0, 1.0, 0.0);
-    pos += pDir * uPulse * (0.36 + aRandom.y * 0.28);
+    pos += pDir * uPulse * (0.52 + aRandom.y * 0.42);
   }
 
   vec4 worldPos = modelMatrix * vec4(pos, 1.0);
@@ -546,9 +546,9 @@ void main() {
   if (uPointerActive > 0.01) {
     vec3 delta = worldPos.xyz - uMouseWorld;
     float dist = length(delta);
-    float radius = 3.2;
+    float radius = 4.8;
     if (dist < radius && dist > 0.001) {
-      float force = pow(1.0 - dist / radius, 2.0) * 1.65 * uPointerActive;
+      float force = pow(1.0 - dist / radius, 2.0) * 2.15 * uPointerActive;
       worldPos.xyz += (delta / dist) * force;
     }
   }
@@ -557,11 +557,11 @@ void main() {
   gl_Position = projectionMatrix * mvPosition;
 
   float depth = max(-mvPosition.z, 0.5);
-  float baseSize = mix(1.35, 3.1, aRandom.y) * (1.0 + swirlEnv * 0.35 + uPulse * 0.45);
-  gl_PointSize = clamp((baseSize * uPixelRatio * 18.0) / depth, 1.0, 14.0);
+  float baseSize = mix(1.35, 3.25, aRandom.y) * (1.0 + swirlEnv * 0.35 + uPulse * 0.45);
+  gl_PointSize = clamp((baseSize * uPixelRatio * 19.5) / depth, 1.0, 15.0);
 
   vColorPhase = fract(aRandom.z + uTime * 0.035 + swirlEnv * 0.25);
-  vAlpha = mix(0.42, 0.92, aRandom.y) * mix(0.85, 1.0, uMaterialize);
+  vAlpha = mix(0.42, 0.94, aRandom.y) * mix(0.85, 1.0, uMaterialize);
 }
 `;
 
@@ -629,6 +629,7 @@ export class AetherScene {
     this._pointerTarget = new THREE.Vector2(0, 0);
     this._pointerSmooth = new THREE.Vector2(0, 0);
     this._pointerActive = 0.0;
+
     this._raycaster = new THREE.Raycaster();
     this._waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 3.2);
     this._focalPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
@@ -650,11 +651,12 @@ export class AetherScene {
     this._scrollTarget = 0.0;
     this._scrollSmooth = 0.0;
     this._cameraPoints = [
-      { pos: new THREE.Vector3(0.0, 1.8, 14.5), look: new THREE.Vector3(0.0, 1.2, 0.0) },
-      { pos: new THREE.Vector3(8.2, 4.0, 7.6), look: new THREE.Vector3(0.0, 1.4, -0.5) },
-      { pos: new THREE.Vector3(-4.5, 0.35, 5.4), look: new THREE.Vector3(0.0, 1.45, 0.0) },
-      { pos: new THREE.Vector3(0.0, 9.2, 11.8), look: new THREE.Vector3(0.0, 0.3, -2.0) },
+      { pos: new THREE.Vector3(0.0, 1.9, 15.8), look: new THREE.Vector3(0.0, 1.35, 0.0) },
+      { pos: new THREE.Vector3(9.4, 4.2, 8.8), look: new THREE.Vector3(0.0, 1.45, -0.5) },
+      { pos: new THREE.Vector3(-5.8, 0.65, 7.2), look: new THREE.Vector3(0.0, 1.5, 0.0) },
+      { pos: new THREE.Vector3(0.0, 9.6, 13.4), look: new THREE.Vector3(0.0, 0.5, -1.6) },
     ];
+
     this._camPosScratch = new THREE.Vector3();
     this._camLookScratch = new THREE.Vector3();
     this._rayHitScratch = new THREE.Vector3();
@@ -705,7 +707,7 @@ export class AetherScene {
 
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 140);
+    this.camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 180);
     this.camera.position.copy(this._cameraPoints[0].pos);
     this.camera.lookAt(this._cameraPoints[0].look);
   }
@@ -740,27 +742,87 @@ export class AetherScene {
       },
     });
 
-    const addArchBlock = (w, h, d, x, y, z) => {
+    const addArchBlock = (w, h, d, x, y, z, rotY = 0) => {
       const geo = new THREE.BoxGeometry(w, h, d);
       const solid = new THREE.Mesh(geo, this._atriumSolidMat);
       solid.position.set(x, y, z);
+      solid.rotation.y = rotY;
       this._atriumGroup.add(solid);
 
       const edgesGeo = new THREE.EdgesGeometry(geo);
       const wire = new THREE.LineSegments(edgesGeo, this._atriumWireMat);
       wire.position.set(x, y, z);
+      wire.rotation.y = rotY;
       this._atriumGroup.add(wire);
     };
 
-    const zPositions = [-18, -11.5, -5, 1.5, 8, 14.5];
-    zPositions.forEach((z) => {
-      addArchBlock(1.4, 14.4, 1.8, -8.5, 4.0, z);
-      addArchBlock(1.4, 14.4, 1.8, 8.5, 4.0, z);
-      addArchBlock(18.4, 0.9, 1.2, 0, 10.9, z);
-    });
+    // Monumental Obsidian Rotunda Sanctum (R = 23.5) — 100% clear of particles & camera paths
+    const rotundaRadius = 23.5;
+    const pylonCount = 10;
+    // Open foreground entry toward camera (+Z), sweeping 230 deg around back & flanking sides
+    const startAngle = -Math.PI * 1.14;
+    const endAngle = Math.PI * 0.14;
 
-    addArchBlock(1.6, 1.1, 36.0, -8.5, 10.6, -1.75);
-    addArchBlock(1.6, 1.1, 36.0, 8.5, 10.6, -1.75);
+    for (let i = 0; i < pylonCount; i++) {
+      const frac = i / (pylonCount - 1);
+      const ang = startAngle + frac * (endAngle - startAngle);
+      const px = Math.cos(ang) * rotundaRadius;
+      const pz = Math.sin(ang) * rotundaRadius;
+      const faceCenterRotY = Math.atan2(-px, -pz);
+
+      // Main brutalist monolith pylon
+      addArchBlock(1.45, 16.4, 2.35, px, 5.0, pz, faceCenterRotY);
+
+      // Outer stepped buttress fin for rich rim-light silhouette
+      const outerR = rotundaRadius + 1.55;
+      addArchBlock(
+        0.78,
+        17.6,
+        1.1,
+        Math.cos(ang) * outerR,
+        5.5,
+        Math.sin(ang) * outerR,
+        faceCenterRotY
+      );
+
+      // Grounding plinth at water level
+      addArchBlock(2.2, 0.9, 3.2, px, -2.85, pz, faceCenterRotY);
+    }
+
+    // Overhead 360-degree Suspended Rotunda Crown Ring (y = 12.6, never enters particle field)
+    const crownSegments = 24;
+    const crownChord = (2 * Math.PI * rotundaRadius) / crownSegments + 0.35;
+    for (let i = 0; i < crownSegments; i++) {
+      const ang = (i / crownSegments) * Math.PI * 2.0;
+      const cx = Math.cos(ang) * rotundaRadius;
+      const cz = Math.sin(ang) * rotundaRadius;
+      const rotY = Math.atan2(-cx, -cz);
+      addArchBlock(crownChord, 1.15, 2.2, cx, 12.65, cz, rotY);
+    }
+
+    // Inner Floating Pantheon Oculus Halo (overhead at y = 13.8, R = 12.8)
+    const oculusRadius = 12.8;
+    const oculusSegments = 20;
+    const oculusChord = (2 * Math.PI * oculusRadius) / oculusSegments + 0.25;
+    for (let i = 0; i < oculusSegments; i++) {
+      const ang = (i / oculusSegments) * Math.PI * 2.0;
+      const ox = Math.cos(ang) * oculusRadius;
+      const oz = Math.sin(ang) * oculusRadius;
+      const rotY = Math.atan2(-ox, -oz);
+      addArchBlock(oculusChord, 0.72, 1.05, ox, 13.8, oz, rotY);
+    }
+
+    // Radial ceiling ribs tying rear/flanking pylons to the Oculus overhead
+    for (let i = 0; i < pylonCount; i += 2) {
+      const frac = i / (pylonCount - 1);
+      const ang = startAngle + frac * (endAngle - startAngle);
+      const midR = (rotundaRadius + oculusRadius) * 0.5;
+      const ribLen = rotundaRadius - oculusRadius;
+      const rx = Math.cos(ang) * midR;
+      const rz = Math.sin(ang) * midR;
+      const rotY = Math.atan2(-rx, -rz);
+      addArchBlock(0.65, 0.65, ribLen, rx, 13.25, rz, rotY);
+    }
   }
 
   _buildVolumetricShafts() {
@@ -778,11 +840,11 @@ export class AetherScene {
       },
     });
 
-    const shaftGeo = new THREE.PlaneGeometry(5.6, 16.5);
+    const shaftGeo = new THREE.PlaneGeometry(7.2, 19.0);
     const configs = [
-      { x: -2.2, y: 4.5, z: -6.5, rz: -0.22, ry: 0.15 },
-      { x: 1.8, y: 4.8, z: -1.5, rz: -0.18, ry: -0.2 },
-      { x: -1.2, y: 4.4, z: 3.8, rz: -0.24, ry: 0.28 },
+      { x: -3.2, y: 5.4, z: -6.8, rz: -0.20, ry: 0.22 },
+      { x: 2.6, y: 5.6, z: -1.8, rz: -0.16, ry: -0.24 },
+      { x: -1.6, y: 5.2, z: 4.2, rz: -0.22, ry: 0.30 },
     ];
 
     configs.forEach((cfg) => {
@@ -794,7 +856,7 @@ export class AetherScene {
   }
 
   _buildWaterFloor() {
-    const waterGeo = new THREE.PlaneGeometry(96, 96, 1, 1);
+    const waterGeo = new THREE.PlaneGeometry(140, 140, 1, 1);
     waterGeo.rotateX(-Math.PI / 2);
 
     this._waterMat = new THREE.ShaderMaterial({
@@ -843,9 +905,10 @@ export class AetherScene {
     const pos3 = new Float32Array(PARTICLE_COUNT * 3);
     const rnd = new Float32Array(PARTICLE_COUNT * 3);
 
+    const coreCount = Math.floor(PARTICLE_COUNT * 0.86);
+
     for (let i = 0; i < PARTICLE_COUNT; i++) {
       const i3 = i * 3;
-      const u = i / PARTICLE_COUNT;
       const r1 = Math.random();
       const r2 = Math.random();
       const r3 = Math.random();
@@ -853,48 +916,83 @@ export class AetherScene {
       rnd[i3 + 1] = r2;
       rnd[i3 + 2] = r3;
 
-      const t = u * Math.PI * 2.0 * 3.0;
-      const radiusK = 3.2 + Math.cos(5.0 * t / 3.0) * 1.15;
-      const spread0 = (r1 - 0.5) * 0.65;
-      pos0[i3] = Math.cos(t) * radiusK + spread0;
-      pos0[i3 + 1] = Math.sin(5.0 * t / 3.0) * 1.45 + 1.45 + (r2 - 0.5) * 0.65;
-      pos0[i3 + 2] = Math.sin(t) * radiusK + (r3 - 0.5) * 0.65;
+      if (i >= coreCount) {
+        // Wide-field ambient Aether stardust orbiting inside the Rotunda (R = 8.5 .. 17.5)
+        const baseAng = r1 * Math.PI * 2.0;
+        const baseRad = 8.5 + Math.pow(r2, 0.85) * 9.0;
+        const baseY = -1.8 + r3 * 10.6;
 
+        pos0[i3] = Math.cos(baseAng) * baseRad;
+        pos0[i3 + 1] = baseY;
+        pos0[i3 + 2] = Math.sin(baseAng) * baseRad;
+
+        const ang1 = baseAng + 0.55;
+        const rad1 = baseRad * 0.92;
+        pos1[i3] = Math.cos(ang1) * rad1;
+        pos1[i3 + 1] = -2.0 + ((r3 + 0.25) % 1.0) * 11.4;
+        pos1[i3 + 2] = Math.sin(ang1) * rad1;
+
+        const ang2 = baseAng + 1.15;
+        const rad2 = 9.5 + r2 * 8.5;
+        pos2[i3] = Math.cos(ang2) * rad2;
+        pos2[i3 + 1] = 1.45 + (r3 - 0.5) * 6.2;
+        pos2[i3 + 2] = Math.sin(ang2) * rad2;
+
+        const ang3 = baseAng + 1.75;
+        const rad3 = 9.0 + r2 * 8.5;
+        pos3[i3] = Math.cos(ang3) * rad3;
+        pos3[i3 + 1] = -1.4 + r3 * 7.8;
+        pos3[i3 + 2] = Math.sin(ang3) * rad3;
+        continue;
+      }
+
+      const u = i / coreCount;
+
+      // 0: Expanded Neural Torus Knot (R up to ~7.2)
+      const t = u * Math.PI * 2.0 * 3.0;
+      const radiusK = 4.65 + Math.cos((5.0 * t) / 3.0) * 1.75;
+      pos0[i3] = Math.cos(t) * radiusK + (r1 - 0.5) * 0.95;
+      pos0[i3 + 1] = Math.sin((5.0 * t) / 3.0) * 2.15 + 1.45 + (r2 - 0.5) * 0.95;
+      pos0[i3 + 2] = Math.sin(t) * radiusK + (r3 - 0.5) * 0.95;
+
+      // 1: Expanded Double-Helix Spire (R ~ 4.2, H ~ 11.2)
       const strand = i % 2 === 0 ? 1 : -1;
       const hNorm = u * 2.0 - 1.0;
       const theta1 = hNorm * Math.PI * 5.0 + (strand < 0 ? Math.PI : 0);
-      const rad1 = 2.6 + (r1 - 0.5) * 0.55;
+      const rad1 = 3.85 + (r1 - 0.5) * 0.90;
       pos1[i3] = Math.cos(theta1) * rad1;
-      pos1[i3 + 1] = hNorm * 4.4 + 1.5;
+      pos1[i3 + 1] = hNorm * 5.6 + 1.6;
       pos1[i3 + 2] = Math.sin(theta1) * rad1;
 
-      if (r1 < 0.32) {
+      // 2: Expanded Planetary Orbital Ring (outer ring R up to 10.8)
+      if (r1 < 0.28) {
         const phi = Math.acos(2.0 * r2 - 1.0);
         const lam = r3 * Math.PI * 2.0;
-        const radCore = 1.9 + Math.random() * 0.45;
+        const radCore = 2.3 + Math.random() * 0.6;
         pos2[i3] = radCore * Math.sin(phi) * Math.cos(lam);
         pos2[i3 + 1] = radCore * Math.cos(phi) + 1.45;
         pos2[i3 + 2] = radCore * Math.sin(phi) * Math.sin(lam);
       } else {
         const ang = r2 * Math.PI * 2.0;
-        const ringR = 3.2 + r3 * 3.4;
+        const ringR = 4.3 + r3 * 6.5;
         const tilt = 0.34;
         const rx = Math.cos(ang) * ringR;
         const rz = Math.sin(ang) * ringR;
-        const ry = (Math.random() - 0.5) * 0.18;
+        const ry = (Math.random() - 0.5) * 0.26;
         pos2[i3] = rx;
         pos2[i3 + 1] = ry * Math.cos(tilt) - rz * Math.sin(tilt) + 1.45;
         pos2[i3 + 2] = ry * Math.sin(tilt) + rz * Math.cos(tilt);
       }
 
-      const gx = (r1 - 0.5) * 13.5;
-      const gz = (r2 - 0.5) * 13.5;
+      // 3: Expanded Wave Horizon Field (21 x 21 expanse)
+      const gx = (r1 - 0.5) * 21.0;
+      const gz = (r2 - 0.5) * 21.0;
       const gy =
-        Math.sin(gx * 0.65) * Math.cos(gz * 0.65) * 1.45 +
-        Math.sin((gx + gz) * 0.35) * 0.65 -
-        0.4;
+        Math.sin(gx * 0.48) * Math.cos(gz * 0.48) * 1.85 +
+        Math.sin((gx + gz) * 0.26) * 0.85 -
+        0.35;
       pos3[i3] = gx;
-      pos3[i3 + 1] = gy + 0.7;
+      pos3[i3 + 1] = gy + 0.75;
       pos3[i3 + 2] = gz;
     }
 
