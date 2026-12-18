@@ -137,7 +137,7 @@ h1 {
   margin: 0 0 16px;
   font-family: 'Syne', sans-serif;
   font-weight: 800;
-  font-size: clamp(48px, 8.2vw, 122px);
+  font-size: clamp(32px, 7.2vw, 106px);
   line-height: 0.90;
   letter-spacing: -0.03em;
   color: var(--ink);
@@ -519,6 +519,10 @@ h1 {
 }
 
 @media (max-width: 520px) {
+  h1 {
+    font-size: clamp(28px, 8.6vw, 38px);
+    letter-spacing: -0.025em;
+  }
   .zone-hub {
     grid-template-columns: 1fr;
   }
