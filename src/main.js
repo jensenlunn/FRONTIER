@@ -1,6 +1,5 @@
 import './styles/main.css';
 import { AetherScene } from './scene/AetherScene.js';
-import { SoundEngine } from './audio/SoundEngine.js';
 import { InteractionEngine } from './ui/InteractionEngine.js';
 
 const WORKS = [
@@ -28,11 +27,11 @@ const WORKS = [
     index: 2,
     code: '03 / ORBITAL RING',
     title: 'Aether Satellites',
-    category: 'Generative Optics / Audio',
+    category: 'Generative Optics / Shaders',
     year: '2025',
     summary:
-      'Tilted planetary particle disk coupled with chromatic Fresnel dispersion and real-time Web Audio harmonic arpeggios.',
-    metrics: ['Chromatic Fresnel', 'Web Audio Synth', 'Cursor Repulsion'],
+      'Tilted planetary particle disk coupled with chromatic Fresnel dispersion and silk-smooth particle murmuration.',
+    metrics: ['Chromatic Fresnel', 'Staggered Morph', 'Cursor Repulsion'],
   },
   {
     index: 3,
@@ -46,31 +45,30 @@ const WORKS = [
   },
 ];
 
-// Autonomous Choreography Cadence (seconds)
-const FORMATION_INTERVAL = 6.0;
-const REALITY_HOLD = 9.5;
-const BLUEPRINT_HOLD = 5.0;
-const PULSE_INTERVAL = 4.2;
+// Silky Autonomous Choreography Cadence (seconds)
+const FORMATION_INTERVAL = 7.6; // 3.6s liquid morph + 4.0s graceful hold
+const REALITY_HOLD = 10.5;      // 3.6s dissolve + ~7s obsidian hold
+const BLUEPRINT_HOLD = 7.2;     // 3.6s dissolve + ~3.6s blueprint hold
+const PULSE_INTERVAL = 6.4;     // Soft breathing radial wave cadence
 
 function boot() {
   const canvasHost = document.getElementById('webgl-canvas');
   if (!canvasHost) return;
 
   const scene = new AetherScene(canvasHost);
-  const sound = new SoundEngine({ masterVolume: 0.22 });
   const interaction = new InteractionEngine();
 
   // State
-  let isAuto = true;
   let isBlueprint = false;
   let activeFormation = 0;
 
   // Autonomous choreography timers
   let formationTimer = 0;
   let blueprintTimer = 0;
-  let pulseTimer = 1.4;
+  let pulseTimer = 2.6;
   let shaderPhase = 0;
   let idlePointerTime = 2.0;
+  let autoPointerBlend = 1.0;
   let manualSliderHold = 0;
   let pulseFlashTimeout = null;
 
@@ -78,11 +76,8 @@ function boot() {
   const hudCoords = document.getElementById('hud-coords');
   const hudFps = document.getElementById('hud-fps');
   const hudScrollFill = document.getElementById('scroll-progress-fill');
-  const btnAuto = document.getElementById('btn-auto');
-  const autoLabel = document.getElementById('auto-label');
   const btnBlueprint = document.getElementById('btn-blueprint');
   const blueprintLabel = document.getElementById('blueprint-label');
-  const btnAudio = document.getElementById('btn-audio');
   const btnPulse = document.getElementById('btn-pulse');
   const workCards = Array.from(document.querySelectorAll('.work-card'));
   const formationBtns = Array.from(document.querySelectorAll('.formation-btn'));
@@ -109,44 +104,35 @@ function boot() {
     toastEl.textContent = msg;
     toastEl.classList.add('visible');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 2000);
+    toastTimer = setTimeout(() => toastEl.classList.remove('visible'), 1800);
   }
 
   function flashPulseButton() {
     if (!btnPulse) return;
     btnPulse.classList.add('pulse-flash');
     if (pulseFlashTimeout) clearTimeout(pulseFlashTimeout);
-    pulseFlashTimeout = setTimeout(() => btnPulse.classList.remove('pulse-flash'), 620);
+    pulseFlashTimeout = setTimeout(() => btnPulse.classList.remove('pulse-flash'), 1200);
   }
 
-  function firePulse(playSound = true, toast = false) {
+  function firePulse() {
     scene.triggerPulse();
     flashPulseButton();
-    if (playSound) sound.playMorphChime(activeFormation);
-    if (toast) showToast('Radial Shockwave Triggered');
   }
 
-  function setBlueprintState(nextBlueprint, { playSound = true, toast = false } = {}) {
+  function setBlueprintState(nextBlueprint) {
     isBlueprint = Boolean(nextBlueprint);
     scene.setBlueprintMode(isBlueprint);
-    if (playSound) sound.playBlueprintToggle(isBlueprint);
     if (blueprintLabel) {
-      blueprintLabel.textContent = isBlueprint ? 'REALITY' : 'BLUEPRINT';
-    } else if (btnBlueprint) {
-      btnBlueprint.textContent = isBlueprint ? 'REALITY' : 'BLUEPRINT';
+      blueprintLabel.textContent = isBlueprint ? 'BLUEPRINT' : 'OBSIDIAN';
     }
     btnBlueprint?.classList.toggle('active', isBlueprint);
     blueprintTimer = 0;
-    if (toast) {
-      showToast(isBlueprint ? 'Architectural Blueprint Mode' : 'Obsidian Reality Mode');
-    }
   }
 
-  function selectFormation(idx, playSound = true) {
+  function selectFormation(idx) {
     activeFormation = ((idx % 4) + 4) % 4;
     formationTimer = 0;
     scene.setFormation(activeFormation);
-    firePulse(playSound, false);
 
     formationBtns.forEach((btn) => {
       const bIdx = Number(btn.dataset.formation);
@@ -160,24 +146,10 @@ function boot() {
     });
   }
 
-  function setAutoMode(enabled, toast = true) {
-    isAuto = Boolean(enabled);
-    btnAuto?.classList.toggle('active', isAuto);
-    btnAuto?.setAttribute('aria-pressed', String(isAuto));
-    if (autoLabel) autoLabel.textContent = isAuto ? 'AUTO ON' : 'AUTO PAUSED';
-    if (!isAuto) {
-      btnBlueprint?.style.setProperty('--bp-progress', '0');
-      formationBtns.forEach((btn) => btn.style.setProperty('--dock-progress', '0'));
-    }
-    if (toast) {
-      showToast(isAuto ? 'Autonomous Choreography Active' : 'Auto Cycle Paused');
-    }
-  }
-
   function openWorkModal(idx) {
     const item = WORKS[idx];
     if (!item || !modal) return;
-    selectFormation(idx, true);
+    selectFormation(idx);
     modalCode.textContent = item.code;
     modalTitle.textContent = item.title;
     modalMeta.textContent = `${item.category} · ${item.year}`;
@@ -193,47 +165,25 @@ function boot() {
     modal.setAttribute('aria-hidden', 'true');
   }
 
-  // Bind controls
-  btnAuto?.addEventListener('click', () => {
-    sound.playTick();
-    setAutoMode(!isAuto, true);
-  });
-
+  // Optional direct clicks still work smoothly and simply reset the cycle timer
   btnBlueprint?.addEventListener('click', () => {
-    setBlueprintState(!isBlueprint, { playSound: true, toast: true });
-  });
-
-  btnAudio?.addEventListener('click', () => {
-    const enabled = sound.toggle();
-    btnAudio.textContent = enabled ? 'SOUND ON' : 'SOUND OFF';
-    btnAudio.classList.toggle('active', enabled);
-    if (enabled) {
-      sound.playMorphChime(activeFormation);
-      showToast('Procedural Web Audio Active');
-    } else {
-      showToast('Sound Muted');
-    }
+    setBlueprintState(!isBlueprint);
   });
 
   btnPulse?.addEventListener('click', () => {
     pulseTimer = 0;
-    firePulse(true, true);
+    firePulse();
   });
 
   formationBtns.forEach((btn) => {
-    btn.addEventListener('mouseenter', () => sound.playTick());
     btn.addEventListener('click', () => {
       const idx = Number(btn.dataset.formation);
-      selectFormation(idx, true);
+      selectFormation(idx);
     });
   });
 
   workCards.forEach((card) => {
     const idx = Number(card.dataset.formation);
-    card.addEventListener('mouseenter', () => {
-      sound.playTick();
-      selectFormation(idx, false);
-    });
     card.addEventListener('click', () => openWorkModal(idx));
   });
 
@@ -243,12 +193,11 @@ function boot() {
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') closeWorkModal();
-    if (e.key === 'a' || e.key === 'A') btnAuto?.click();
-    if (e.key === 'b' || e.key === 'B') btnBlueprint?.click();
+    if (e.key === 'b' || e.key === 'B') setBlueprintState(!isBlueprint);
     if (e.key === ' ') {
       if (document.activeElement?.tagName !== 'BUTTON' && document.activeElement?.tagName !== 'INPUT') {
         pulseTimer = 0;
-        firePulse(true, false);
+        firePulse();
       }
     }
   });
@@ -277,10 +226,7 @@ function boot() {
   const btnCopyEmail = document.getElementById('btn-copy-email');
   btnCopyEmail?.addEventListener('click', () => {
     const email = 'hello@aether-monolith.dev';
-    const done = () => {
-      sound.playTick();
-      showToast(`Copied: ${email}`);
-    };
+    const done = () => showToast(`Copied: ${email}`);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(email).then(done).catch(() => {
         const ta = document.createElement('textarea');
@@ -303,7 +249,6 @@ function boot() {
       const targetEl = document.getElementById(targetId);
       if (targetEl) {
         e.preventDefault();
-        sound.playTick();
         targetEl.scrollIntoView({ behavior: 'smooth' });
       }
     });
@@ -312,38 +257,34 @@ function boot() {
   // Magnetic buttons
   interaction.bindMagnetic('.magnetic', { strength: 0.28, maxOffset: 14 });
 
-  // Frame loop bridge + Autonomous Choreography Engine
+  // Frame loop bridge + Always-On Silky Autonomous Choreography
   let hudTick = 0;
   interaction.onUpdate((state, dt) => {
     scene.setScrollProgress(state.scroll);
-    sound.setPointerVelocity(state.pointerVelocity);
 
+    // Seamless blend between live cursor and idle Lissajous orbital attractor
     if (state.pointerVelocity > 0.015) {
       idlePointerTime = 0;
     } else {
       idlePointerTime += dt;
     }
+    const targetBlend = idlePointerTime > 1.2 && !modal?.classList.contains('open') ? 1.0 : 0.0;
+    autoPointerBlend += (targetBlend - autoPointerBlend) * (1 - Math.exp(-1.6 * dt));
 
-    let activePx = state.pointer.x;
-    let activePy = state.pointer.y;
-
-    // When AUTO is ON and cursor is idle, glide a luminous Lissajous attractor
-    // to create organic camera drift, particle repulsion, and mirror water ripples
-    if (isAuto && idlePointerTime > 1.4 && !modal?.classList.contains('open')) {
-      activePx = Math.sin(shaderPhase * 0.48) * 0.62;
-      activePy = Math.cos(shaderPhase * 0.34) * 0.38 - 0.12;
-    }
+    const lissX = Math.sin(shaderPhase * 0.42) * 0.58;
+    const lissY = Math.cos(shaderPhase * 0.29) * 0.34 - 0.1;
+    const activePx = state.pointer.x + (lissX - state.pointer.x) * autoPointerBlend;
+    const activePy = state.pointer.y + (lissY - state.pointer.y) * autoPointerBlend;
     scene.setPointer(activePx, activePy);
 
     if (hudScrollFill) {
       hudScrollFill.style.transform = `scaleX(${state.scroll.toFixed(4)})`;
     }
 
-    // Autonomous Choreography (4 Formations + Blueprint/Reality + Pulse + Shader Breathing)
-    if (isAuto && !modal?.classList.contains('open')) {
+    if (!modal?.classList.contains('open')) {
       shaderPhase += dt;
 
-      // 1. Cycle the 4 Aether particle formations
+      // 1. Silky continuous cycling across all 4 Aether formations
       formationTimer += dt;
       const formProgress = Math.min(1, formationTimer / FORMATION_INTERVAL);
       const activeDockBtn = formationBtns[activeFormation];
@@ -351,32 +292,32 @@ function boot() {
         activeDockBtn.style.setProperty('--dock-progress', formProgress.toFixed(3));
       }
       if (formationTimer >= FORMATION_INTERVAL) {
-        selectFormation((activeFormation + 1) % 4, true);
+        selectFormation((activeFormation + 1) % 4);
       }
 
-      // 2. Cycle Top-Right Blueprint <-> Reality
+      // 2. Silky continuous cycling between Obsidian Reality and Blueprint Wireframe
       blueprintTimer += dt;
       const bpHold = isBlueprint ? BLUEPRINT_HOLD : REALITY_HOLD;
       const bpProgress = Math.min(1, blueprintTimer / bpHold);
       btnBlueprint?.style.setProperty('--bp-progress', bpProgress.toFixed(3));
       if (blueprintTimer >= bpHold) {
-        setBlueprintState(!isBlueprint, { playSound: true, toast: false });
+        setBlueprintState(!isBlueprint);
       }
 
-      // 3. Rhythmic Radial Shockwave Pulse
+      // 3. Soft breathing radial wave pulse (decoupled from formation morph)
       pulseTimer += dt;
       if (pulseTimer >= PULSE_INTERVAL) {
         pulseTimer = 0;
-        firePulse(false, false);
+        firePulse();
       }
 
       // 4. Organic Shader Lab breathing (unless user recently dragged a slider)
       if (manualSliderHold > 0) {
         manualSliderHold = Math.max(0, manualSliderHold - dt);
       } else {
-        const autoTurb = 0.52 + Math.sin(shaderPhase * 0.42) * 0.34;
-        const autoIrid = 1.05 + Math.cos(shaderPhase * 0.31) * 0.52;
-        const autoRip = 1.1 + Math.sin(shaderPhase * 0.27 + 1.2) * 0.48;
+        const autoTurb = 0.52 + Math.sin(shaderPhase * 0.35) * 0.30;
+        const autoIrid = 1.05 + Math.cos(shaderPhase * 0.26) * 0.48;
+        const autoRip = 1.05 + Math.sin(shaderPhase * 0.22 + 1.2) * 0.42;
         scene.setParams({
           turbulence: autoTurb,
           iridescence: autoIrid,
@@ -397,9 +338,7 @@ function boot() {
     if (hudTick > 0.12) {
       hudTick = 0;
       if (hudCoords) {
-        const px = activePx.toFixed(2);
-        const py = activePy.toFixed(2);
-        hudCoords.textContent = `X ${px} · Y ${py}`;
+        hudCoords.textContent = `X ${activePx.toFixed(2)} · Y ${activePy.toFixed(2)}`;
       }
       if (hudFps) {
         hudFps.textContent = `${scene.getFps()} FPS`;
