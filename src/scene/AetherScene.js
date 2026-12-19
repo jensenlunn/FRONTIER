@@ -17,12 +17,11 @@ const CHUNK_SIZE = PARTICLE_COUNT / STAGE_FRAMES; // 31,000 / frame
 const MORPH_DURATION = 3.5;
 
 const DNA_TILT = 0.36;
+const RIPPLE_PITCH = 0.90;
 const GALAXY_PITCH = 0.56;
 const GALAXY_ROLL = -0.20;
-const SING_PITCH = 0.28;
-const SING_ROLL = -0.16;
 
-const DENSITY_ATTENS = [0.78, 0.84, 0.72, 0.76, 0.66, 0.62];
+const DENSITY_ATTENS = [0.78, 0.84, 0.82, 0.72, 0.76, 0.66];
 
 // ============================================================
 // 1. DETERMINISTIC VOLUMETRIC FORMATION GENERATORS
@@ -320,7 +319,54 @@ function sampleSiliconLifeform(rng, out) {
   out.wavePhase = wavePhase;
 }
 
-// ---- Formation 2: Monumental 3D Cosmic Magnetic Dipole ----
+// ---- Formation 2: Serene 3D Dark-Mirror Lake Concentric Ripples ----
+function sampleStoneRipple(rng, out) {
+  const tRoll = rng();
+  const cx = 0;
+  const cy = 1.85;
+  const cz = -0.8;
+  const maxR = 16.5;
+
+  const r = maxR * Math.sqrt(Math.min(0.999999, rng()));
+  const theta = rng() * Math.PI * 2.0;
+
+  let tier;
+  let yRest;
+  let role;
+  let accent;
+  if (tRoll < 0.16) {
+    tier = 0;
+    yRest = (rng() - 0.35) * 0.05;
+    role = 0.85;
+    accent = 0.65 + rng() * 0.35;
+  } else if (tRoll < 0.66) {
+    tier = 0;
+    yRest = (rng() - 0.50) * 0.08;
+    role = 0.45;
+    accent = 0.25 + rng() * 0.35;
+  } else {
+    tier = 1;
+    yRest = -0.06 - rng() * 0.12;
+    role = 0.05;
+    accent = rng() * 0.22;
+  }
+
+  const lx = r * Math.cos(theta);
+  const ly = yRest;
+  const lz = r * Math.sin(theta);
+
+  const p = rotX(lx, ly, lz, RIPPLE_PITCH);
+  out.x = cx + p[0];
+  out.y = Math.max(WATER_Y + 0.55, cy + p[1]);
+  out.z = cz + p[2];
+  out.tier = tier;
+  out.role = role;
+  out.phase = clamp(r / maxR, 0, 1);
+  out.accent = accent;
+  out.wavePhase = clamp(r / maxR, 0, 1);
+}
+
+// ---- Formation 3: Monumental 3D Cosmic Magnetic Dipole ----
 const DIPOLE_L_SHELLS = [4.6, 6.8, 9.2, 11.8, 14.4];
 const DIPOLE_R_CORE = 1.15;
 const DIPOLE_CENTER_Y = 2.05;
@@ -408,7 +454,7 @@ function sampleMagneticField(rng, out) {
   }
 }
 
-// ---- Formation 3: Organic Irregular 3D Neural Web ----
+// ---- Formation 4: Organic Irregular 3D Neural Web ----
 let _cachedNeuralWeb = null;
 function getNeuralWeb() {
   if (_cachedNeuralWeb) return _cachedNeuralWeb;
@@ -658,7 +704,7 @@ function sampleNeuralNetwork(rng, out) {
   out.wavePhase = wavePhase;
 }
 
-// ---- Formation 4: Milky Way Spiral Galaxy (Enlarged) ----
+// ---- Formation 5: Milky Way Spiral Galaxy (Enlarged) ----
 function sampleSpiralGalaxy(rng, out) {
   const u = rng();
   const cx = 0;
@@ -742,114 +788,13 @@ function sampleSpiralGalaxy(rng, out) {
   out.wavePhase = wavePhase;
 }
 
-// ---- Formation 5: Spacetime Singularity (Accretion Disk, Enlarged) ----
-function sampleSpacetimeWormhole(rng, out) {
-  const u = rng();
-  const cx = 0;
-  const cy = 2.25;
-  const cz = -1.0;
-  const rShadow = 2.60;
-  let lx;
-  let ly;
-  let lz;
-  let tier;
-  let role;
-  let accent;
-  let wavePhase;
-
-  if (u < 0.24) {
-    if (rng() < 0.46) {
-      const ang = rng() * Math.PI * 2;
-      const r = rShadow + Math.pow(rng(), 2.1) * 0.58;
-      const isCore = rng() < 0.78;
-      tier = isCore ? 0 : 1;
-      role = 0.0;
-      const sig = isCore ? 0.055 : 0.16;
-      lx = Math.cos(ang) * r + gauss(rng) * sig;
-      ly = Math.sin(ang) * r + gauss(rng) * sig;
-      lz = gauss(rng) * 0.22;
-      accent = 0.94 + rng() * 0.06;
-      wavePhase = 0.78;
-    } else {
-      const topOrBot = rng() < 0.5 ? 1 : -1;
-      const ang = rng() * Math.PI;
-      const r = rShadow + 0.14 + Math.pow(rng(), 1.35) * 2.50;
-      tier = rng() < 0.56 ? 0 : 1;
-      role = 0.0;
-      lx = Math.cos(ang) * r;
-      ly = topOrBot * Math.sin(ang) * r * (0.98 + 0.06 * Math.sin(ang));
-      lz = -0.40 - (r - rShadow) * 0.28 + gauss(rng) * (0.14 + (r - rShadow) * 0.14);
-      accent = clamp(0.95 - (r - rShadow) * 0.22, 0.38, 1.0);
-      wavePhase = 0.52;
-    }
-  } else if (u < 0.72) {
-    const r = 2.88 + Math.pow(rng(), 0.76) * 11.8;
-    const shear = 3.2 * Math.log(r / 2.4);
-    const armMod = (Math.floor(rng() * 3) * (Math.PI * 2)) / 3;
-    const theta =
-      rng() < 0.58 ? armMod + shear + gauss(rng) * (0.36 + r * 0.024) : rng() * Math.PI * 2;
-    const isCore = rng() < 0.56;
-    tier = isCore ? 0 : 1;
-    role = isCore ? 0.0 : 0.45;
-    const diskH = 0.14 + Math.pow((r - 2.8) / 12.0, 1.2) * 0.88;
-    lx = Math.cos(theta) * r;
-    lz = Math.sin(theta) * r;
-    ly = gauss(rng) * diskH * (isCore ? 0.55 : 1.25);
-    accent = clamp(1.0 - Math.pow((r - 2.88) / 12.0, 0.75) + (rng() - 0.5) * 0.08, 0, 1);
-    wavePhase = (isCore ? 0.52 : 0.25) * (1.0 - (r - 2.8) / 16.5);
-  } else if (u < 0.86) {
-    const pole = rng() < 0.5 ? 1 : -1;
-    const s = rng();
-    const funnelR = 0.36 + Math.pow(s, 1.35) * 2.35;
-    const ang = rng() * Math.PI * 2 + s * 4.5;
-    tier = rng() < 0.45 ? 1 : 2;
-    role = 0.60;
-    lx = Math.cos(ang) * funnelR + gauss(rng) * 0.18;
-    ly = pole * (rShadow * 0.96 + s * 3.60) + gauss(rng) * 0.14;
-    lz = Math.sin(ang) * funnelR + gauss(rng) * 0.18;
-    accent = 0.28 + (1 - s) * 0.55;
-    wavePhase = 0.28;
-  } else {
-    const r = rShadow + 1.9 + Math.pow(rng(), 0.72) * 11.2;
-    const ang = rng() * Math.PI * 2;
-    lx = Math.cos(ang) * r * 1.1;
-    ly = Math.sin(ang) * r * 0.48 + gauss(rng) * 0.65;
-    lz = gauss(rng) * 2.6 - 0.5;
-    tier = 2;
-    role = 0.92;
-    accent = rng() * 0.8;
-    wavePhase = 0.08;
-  }
-
-  let p = rotX(lx, ly, lz, SING_PITCH);
-  p = rotZ(p[0], p[1], p[2], SING_ROLL);
-  let rx = p[0];
-  let ry = p[1];
-  const rz = p[2];
-  const dCore = Math.hypot(rx, ry);
-  if (tier < 2 && dCore < rShadow * 0.94 && cz + rz > -1.55) {
-    const push = (rShadow * 0.99) / (dCore || 0.001);
-    rx *= push;
-    ry *= push;
-  }
-
-  out.x = cx + rx;
-  out.y = Math.max(WATER_Y + 0.45, cy + ry);
-  out.z = cz + rz;
-  out.tier = tier;
-  out.role = role;
-  out.phase = clamp((out.x + 15.0) / 30.0, 0, 1);
-  out.accent = accent;
-  out.wavePhase = wavePhase;
-}
-
 const SAMPLERS = [
   sampleDNAHelix,
   sampleSiliconLifeform,
+  sampleStoneRipple,
   sampleMagneticField,
   sampleNeuralNetwork,
   sampleSpiralGalaxy,
-  sampleSpacetimeWormhole,
 ];
 
 function buildFormationBanks() {
@@ -1027,7 +972,49 @@ const PARTICLE_VERT = /* glsl */ `
       rel *= 1.0 + pulse * 0.025;
       q = c + rel;
     } else if (fid < 2.5) {
-      // 2. Monumental 3D Magnetic Dipole Field
+      // 2. Serene 3D Dark-Mirror Lake: Radial Compression + Sculpted +Y Wave Crests
+      vec3 c = vec3(0.0, 1.85, -0.8);
+      vec3 rel = q - c;
+      rel.yz = rot2(${(-RIPPLE_PITCH).toFixed(4)}) * rel.yz;
+
+      float r = length(rel.xz);
+      vec2 radialDir = (r > 0.001) ? (rel.xz / r) : vec2(0.0);
+
+      const float WAVE_K   = 1.77;
+      const float WAVE_W   = 2.05;
+      const float AMP_Y    = 0.92;
+      const float COMP_AMP = 0.29;
+
+      float birthEnv  = smoothstep(0.0, 0.75, r);
+      float outerEnv  = 1.0 - smoothstep(10.5, 16.5, r) * 0.60;
+      float glowBirth = smoothstep(0.15, 1.15, r);
+      float env       = birthEnv * outerEnv;
+
+      float phase = r * WAVE_K - t * WAVE_W;
+      float cosP  = cos(phase);
+      float sinP  = sin(phase);
+
+      float c01   = 0.5 + 0.5 * cosP;
+      float c2    = c01 * c01;
+      float c3    = c2 * c01;
+      float c4    = c2 * c2;
+      float crest = mix(c3, c4, 0.45);
+
+      float sheetW = mix(0.42, 1.0, smoothstep(0.05, 0.50, meta.x));
+      float sparkW = smoothstep(0.70, 0.90, meta.x);
+
+      float dr = -COMP_AMP * sinP * env * mix(0.55, 1.0, sheetW);
+      rel.xz += radialDir * dr;
+
+      rel.y += AMP_Y * crest * env * (sheetW + sparkW * 0.16);
+      rel.y += sin(t * 1.4 + aSeed.w * 6.2831853) * 0.016 * crest * glowBirth;
+
+      outEnergy = clamp(crest * glowBirth * (1.0 - smoothstep(12.2, 16.5, r) * 0.45), 0.0, 1.0);
+
+      rel.yz = rot2(${RIPPLE_PITCH.toFixed(4)}) * rel.yz;
+      q = c + rel;
+    } else if (fid < 3.5) {
+      // 3. Monumental 3D Magnetic Dipole Field
       vec3 c = vec3(0.0, 2.05, -0.8);
       vec3 rel = q - c;
       rel.xz = rot2(t * 0.22) * rel.xz;
@@ -1063,8 +1050,8 @@ const PARTICLE_VERT = /* glsl */ `
         outEnergy = 0.45 + 0.45 * (0.5 + 0.5 * shim);
       }
       q = c + rel;
-    } else if (fid < 3.5) {
-      // 3. Organic Irregular 3D Neural Web — Directional Propagating Signal Cascade
+    } else if (fid < 4.5) {
+      // 4. Organic Irregular 3D Neural Web — Directional Propagating Signal Cascade
       vec3 c = vec3(0.0, 2.05, -0.7);
       vec3 rel = q - c;
       rel.xz = rot2(sin(t * 0.22) * 0.24) * rel.xz;
@@ -1109,8 +1096,8 @@ const PARTICLE_VERT = /* glsl */ `
         outEnergy = clamp(packet * boost, 0.0, 1.45);
       }
       q = c + rel;
-    } else if (fid < 4.5) {
-      // 4. Milky Way Spiral Galaxy (Enlarged)
+    } else {
+      // 5. Milky Way Spiral Galaxy (Enlarged)
       vec3 c = vec3(0.0, 2.5, -1.2);
       vec3 rel = q - c;
       rel.xy = rot2(${(-GALAXY_ROLL).toFixed(4)}) * rel.xy;
@@ -1120,18 +1107,6 @@ const PARTICLE_VERT = /* glsl */ `
       rel.xz = rot2(ang) * rel.xz;
       rel.yz = rot2(${GALAXY_PITCH.toFixed(4)}) * rel.yz;
       rel.xy = rot2(${GALAXY_ROLL.toFixed(4)}) * rel.xy;
-      q = c + rel;
-    } else {
-      // 5. Spacetime Singularity (Enlarged)
-      vec3 c = vec3(0.0, 2.25, -1.0);
-      vec3 rel = q - c;
-      rel.xy = rot2(${(-SING_ROLL).toFixed(4)}) * rel.xy;
-      rel.yz = rot2(${(-SING_PITCH).toFixed(4)}) * rel.yz;
-      float r = length(rel.xz);
-      float spin = t * (0.55 / max(r * 0.40, 0.85));
-      rel.xz = rot2(spin) * rel.xz;
-      rel.yz = rot2(${SING_PITCH.toFixed(4)}) * rel.yz;
-      rel.xy = rot2(${SING_ROLL.toFixed(4)}) * rel.xy;
       q = c + rel;
     }
     return q;
@@ -1244,10 +1219,13 @@ const PARTICLE_VERT = /* glsl */ `
 
     float twinkle = 0.86 + 0.14 * sin(uTime * (1.0 + aSeed.w * 1.4) + meta.z * 17.0);
     float transitGlow = vNorm * (0.40 + 0.40 * aSeed.y);
-    float neuralW = (abs(uFromId - 3.0) < 0.25 ? (1.0 - e) : 0.0)
-                  + (abs(uToId   - 3.0) < 0.25 ? e : 0.0);
+    float rippleW = (abs(uFromId - 2.0) < 0.25 ? (1.0 - e) : 0.0)
+                  + (abs(uToId   - 2.0) < 0.25 ? e : 0.0);
+    float rippleAlphaMod = mix(1.0, mix(0.20, 1.55, liveEnergy * liveEnergy), rippleW);
+    float neuralW = (abs(uFromId - 4.0) < 0.25 ? (1.0 - e) : 0.0)
+                  + (abs(uToId   - 4.0) < 0.25 ? e : 0.0);
     float neuralAlphaMod = mix(1.0, mix(0.42, 2.35, clamp(liveEnergy, 0.0, 1.25) / 1.25), neuralW);
-    alphaBase *= neuralAlphaMod * (visTier > 1.5 ? twinkle : 1.0)
+    alphaBase *= rippleAlphaMod * neuralAlphaMod * (visTier > 1.5 ? twinkle : 1.0)
                * (1.0 + transitGlow * 0.30 + liveEnergy * 0.95 + uPulse * 0.06 * meta.z);
 
     float maxPt = uIsReflection > 0.5 ? min(uMaxPointSize, 18.0) : min(uMaxPointSize, 42.0);
