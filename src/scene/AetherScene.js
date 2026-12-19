@@ -598,9 +598,6 @@ export class AetherScene {
 
     this._clock = new THREE.Clock();
     this._elapsed = 0;
-    this._fpsFrames = 0;
-    this._fpsAccumulator = 0;
-    this._fps = 60;
 
     this._materialize = 0.0;
     this._materializeFrom = 0.0;
@@ -1050,20 +1047,6 @@ export class AetherScene {
     this._pulseElapsed = 0.0;
   }
 
-  triggerWaterRipple(x, z, strength = 0.85) {
-    this._ripples[this._rippleCursor].set(
-      Number(x) || 0,
-      Number(z) || 0,
-      this._elapsed,
-      Math.max(0.1, Math.min(1.5, Number(strength) || 0.85))
-    );
-    this._rippleCursor = (this._rippleCursor + 1) % RIPPLE_SLOTS;
-  }
-
-  getFps() {
-    return this._fps;
-  }
-
   resize() {
     if (this._disposed || this._contextLost) return;
     const width = this.container.clientWidth || window.innerWidth;
@@ -1113,14 +1096,6 @@ export class AetherScene {
         : Math.min(0.05, this._clock.getDelta());
 
     this._elapsed += dt;
-
-    this._fpsFrames += 1;
-    this._fpsAccumulator += dt;
-    if (this._fpsAccumulator >= 0.5) {
-      this._fps = Math.round(this._fpsFrames / this._fpsAccumulator);
-      this._fpsFrames = 0;
-      this._fpsAccumulator = 0;
-    }
 
     // Silky quintic smootherstep materialization progression
     if (this._materializeProgress < 1.0) {
