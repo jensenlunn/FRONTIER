@@ -54,8 +54,6 @@ function boot() {
   let blueprintTimer = 0;
   let pulseTimer = 2.8;
   let shaderPhase = 0;
-  let idlePointerTime = 2.0;
-  let autoPointerBlend = 1.0;
   let lastScrollFill = -1;
 
   const hudScrollFill = document.getElementById('scroll-progress-fill');
@@ -237,20 +235,11 @@ function boot() {
 
     scene.setScrollProgress(state.scroll);
 
-    if (state.pointerVelocity > 0.015) {
-      idlePointerTime = 0;
-    } else {
-      idlePointerTime += dt;
-    }
-    const targetBlend = idlePointerTime > 1.2 ? 1.0 : 0.0;
-    autoPointerBlend += (targetBlend - autoPointerBlend) * (1 - Math.exp(-1.5 * dt));
-
     shaderPhase += dt;
-    const lissX = Math.sin(shaderPhase * 0.38) * 0.56;
-    const lissY = Math.cos(shaderPhase * 0.26) * 0.32 - 0.1;
-    const activePx = state.pointer.x + (lissX - state.pointer.x) * autoPointerBlend;
-    const activePy = state.pointer.y + (lissY - state.pointer.y) * autoPointerBlend;
-    scene.setPointer(activePx, activePy);
+
+    if (state.pointerVelocity > 0.004) {
+      scene.setPointer(state.pointer.x, state.pointer.y);
+    }
 
     // 1. Free-flowing 4-formation particle murmuration
     formationTimer += dt;
