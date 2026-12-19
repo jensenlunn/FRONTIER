@@ -166,10 +166,8 @@ export class InteractionEngine {
   }
 
   _loop(now) {
-    if (this._destroyed || this._paused) {
-      this._rafId = null;
-      return;
-    }
+    this._rafId = null;
+    if (this._destroyed || this._paused) return;
 
     const dt = Math.min(0.05, Math.max(0.001, (now - this._lastTime) / 1000));
     this._lastTime = now;
@@ -205,7 +203,9 @@ export class InteractionEngine {
     this._state.pointerVelocity = this._pointerVelocity;
 
     this._subscribers.forEach((cb) => cb(this._state, dt));
-    this._rafId = window.requestAnimationFrame(this._tick);
+    if (!this._destroyed && !this._paused) {
+      this._rafId = window.requestAnimationFrame(this._tick);
+    }
   }
 
   destroy() {

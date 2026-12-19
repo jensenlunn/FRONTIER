@@ -698,6 +698,7 @@ export class AetherScene {
     this._onContextLost = (event) => {
       event.preventDefault();
       this._contextLost = true;
+      domEl.style.visibility = 'hidden';
       if (this._rafId !== null) {
         window.cancelAnimationFrame(this._rafId);
         this._rafId = null;
@@ -709,6 +710,7 @@ export class AetherScene {
 
     this._onContextRestored = () => {
       this._contextLost = false;
+      domEl.style.visibility = '';
       this._clock.getDelta();
       this.resize();
       if (typeof this._onContextRestoredCallback === 'function') {

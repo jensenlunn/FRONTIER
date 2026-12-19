@@ -39,6 +39,7 @@ function boot() {
     } catch (err) {
       console.warn('[FRONTIER] WebGL initialization failed; degrading to static backdrop.', err);
       scene = null;
+      canvasHost.replaceChildren();
       applyWebGLFallback(true);
     }
   }
