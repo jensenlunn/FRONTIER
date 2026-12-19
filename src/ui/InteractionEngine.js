@@ -12,7 +12,6 @@ export class InteractionEngine {
 
     this._targetScroll = 0;
     this._smoothScroll = 0;
-    this._scrollVelocity = 0;
     this._targetPointerX = 0;
     this._targetPointerY = 0;
     this._smoothPointerX = 0;
@@ -25,14 +24,12 @@ export class InteractionEngine {
     this._vw = 1;
     this._vh = 1;
     this._subscribers = new Set();
-    this._magneticItems = new Map();
     this._ac = new AbortController();
 
     // Reusable frame-state container to avoid per-frame object allocation
     this._state = {
       scroll: 0,
       targetScroll: 0,
-      scrollVelocity: 0,
       pointer: { x: 0, y: 0 },
       pointerVelocity: 0,
     };
@@ -105,38 +102,6 @@ export class InteractionEngine {
     return () => this._subscribers.delete(cb);
   }
 
-  bindMagnetic(selector, options = {}) {
-    const strength = options.strength ?? 0.32;
-    const maxOffset = options.maxOffset ?? 18;
-    const damping = options.damping ?? 12;
-    const { signal } = this._ac;
-
-    document.querySelectorAll(selector).forEach((el) => {
-      const item = { el, strength, maxOffset, damping, tx: 0, ty: 0, cx: 0, cy: 0, active: false };
-      item.onMove = (e) => {
-        if (e.pointerType === 'touch') return;
-        const r = el.getBoundingClientRect();
-        item.tx = Math.max(
-          -maxOffset,
-          Math.min(maxOffset, (e.clientX - (r.left + r.width * 0.5)) * strength)
-        );
-        item.ty = Math.max(
-          -maxOffset,
-          Math.min(maxOffset, (e.clientY - (r.top + r.height * 0.5)) * strength)
-        );
-        item.active = true;
-      };
-      item.onLeave = () => {
-        item.tx = 0;
-        item.ty = 0;
-        item.active = false;
-      };
-      el.addEventListener('pointermove', item.onMove, { passive: true, signal });
-      el.addEventListener('pointerleave', item.onLeave, { passive: true, signal });
-      this._magneticItems.set(el, item);
-    });
-  }
-
   pause() {
     if (this._paused) return;
     this._paused = true;
@@ -172,32 +137,19 @@ export class InteractionEngine {
     const dt = Math.min(0.05, Math.max(0.001, (now - this._lastTime) / 1000));
     this._lastTime = now;
 
-    const prev = this._smoothScroll;
     this._smoothScroll +=
       (this._targetScroll - this._smoothScroll) * (1 - Math.exp(-this._scrollDamping * dt));
-    this._scrollVelocity = (this._smoothScroll - prev) / dt;
 
     const pa = 1 - Math.exp(-this._pointerDamping * dt);
     this._smoothPointerX += (this._targetPointerX - this._smoothPointerX) * pa;
     this._smoothPointerY += (this._targetPointerY - this._smoothPointerY) * pa;
 
     this._rawPointerSpeed *= Math.exp(-this._velocityDecay * dt);
-    this._pointerVelocity += (this._rawPointerSpeed - this._pointerVelocity) * (1 - Math.exp(-12 * dt));
-
-    this._magneticItems.forEach((item) => {
-      const ma = 1 - Math.exp(-item.damping * dt);
-      item.cx += (item.tx - item.cx) * ma;
-      item.cy += (item.ty - item.cy) * ma;
-      if (!item.active && Math.abs(item.cx) < 0.05 && Math.abs(item.cy) < 0.05) {
-        item.el.style.transform = '';
-      } else {
-        item.el.style.transform = `translate3d(${item.cx.toFixed(2)}px, ${item.cy.toFixed(2)}px, 0)`;
-      }
-    });
+    this._pointerVelocity +=
+      (this._rawPointerSpeed - this._pointerVelocity) * (1 - Math.exp(-12 * dt));
 
     this._state.scroll = this._smoothScroll;
     this._state.targetScroll = this._targetScroll;
-    this._state.scrollVelocity = this._scrollVelocity;
     this._state.pointer.x = this._smoothPointerX;
     this._state.pointer.y = this._smoothPointerY;
     this._state.pointerVelocity = this._pointerVelocity;
@@ -213,7 +165,6 @@ export class InteractionEngine {
     this.pause();
     this._ac.abort();
     this._subscribers.clear();
-    this._magneticItems.clear();
   }
 }
 
