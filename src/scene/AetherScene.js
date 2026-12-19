@@ -580,20 +580,24 @@ void main() {
 `;
 
 export class AetherScene {
-  constructor(container) {
+  constructor(
+    container,
+    { autoStart = true, onContextLost = null, onContextRestored = null } = {}
+  ) {
     if (!container) {
       throw new Error('AetherScene requires a valid DOM container element.');
     }
 
     this.container = container;
+    this._autoStart = autoStart;
+    this._onContextLostCallback = onContextLost;
+    this._onContextRestoredCallback = onContextRestored;
     this._disposed = false;
+    this._contextLost = false;
     this._rafId = null;
 
     this._clock = new THREE.Clock();
     this._elapsed = 0;
-    this._fpsFrames = 0;
-    this._fpsAccumulator = 0;
-    this._fps = 60;
 
     this._materialize = 0.0;
     this._materializeFrom = 0.0;
@@ -658,7 +662,9 @@ export class AetherScene {
 
     this.resize();
     this._animate = this._animate.bind(this);
-    this._rafId = window.requestAnimationFrame(this._animate);
+    if (this._autoStart) {
+      this._rafId = window.requestAnimationFrame(this._animate);
+    }
   }
 
   _initRenderer() {
@@ -681,10 +687,41 @@ export class AetherScene {
       this.renderer.outputEncoding = THREE.sRGBEncoding;
     }
 
-    this.renderer.domElement.style.display = 'block';
-    this.renderer.domElement.style.width = '100%';
-    this.renderer.domElement.style.height = '100%';
-    this.container.appendChild(this.renderer.domElement);
+    const domEl = this.renderer.domElement;
+    domEl.style.display = 'block';
+    domEl.style.width = '100%';
+    domEl.style.height = '100%';
+
+    this._onContextLost = (event) => {
+      event.preventDefault();
+      this._contextLost = true;
+      domEl.style.visibility = 'hidden';
+      if (this._rafId !== null) {
+        window.cancelAnimationFrame(this._rafId);
+        this._rafId = null;
+      }
+      if (typeof this._onContextLostCallback === 'function') {
+        this._onContextLostCallback();
+      }
+    };
+
+    this._onContextRestored = () => {
+      this._contextLost = false;
+      domEl.style.visibility = '';
+      this._clock.getDelta();
+      this.resize();
+      if (typeof this._onContextRestoredCallback === 'function') {
+        this._onContextRestoredCallback();
+      }
+      if (this._autoStart && !this._disposed && this._rafId === null) {
+        this._rafId = window.requestAnimationFrame(this._animate);
+      }
+    };
+
+    domEl.addEventListener('webglcontextlost', this._onContextLost, false);
+    domEl.addEventListener('webglcontextrestored', this._onContextRestored, false);
+
+    this.container.appendChild(domEl);
   }
 
   _initScene() {
@@ -1010,22 +1047,8 @@ export class AetherScene {
     this._pulseElapsed = 0.0;
   }
 
-  triggerWaterRipple(x, z, strength = 0.85) {
-    this._ripples[this._rippleCursor].set(
-      Number(x) || 0,
-      Number(z) || 0,
-      this._elapsed,
-      Math.max(0.1, Math.min(1.5, Number(strength) || 0.85))
-    );
-    this._rippleCursor = (this._rippleCursor + 1) % RIPPLE_SLOTS;
-  }
-
-  getFps() {
-    return this._fps;
-  }
-
   resize() {
-    if (this._disposed) return;
+    if (this._disposed || this._contextLost) return;
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -1063,27 +1086,27 @@ export class AetherScene {
     this.camera.lookAt(this._camLookScratch);
   }
 
-  _animate() {
-    if (this._disposed) return;
-    this._rafId = window.requestAnimationFrame(this._animate);
+  /** Advance simulation and render one frame (supports external unified RAF loop). */
+  render(rawDt) {
+    if (this._disposed || this._contextLost) return;
 
-    const dt = Math.min(0.05, this._clock.getDelta());
+    const dt =
+      typeof rawDt === 'number' && Number.isFinite(rawDt)
+        ? Math.min(0.05, Math.max(0.0001, rawDt))
+        : Math.min(0.05, this._clock.getDelta());
+
     this._elapsed += dt;
-
-    this._fpsFrames += 1;
-    this._fpsAccumulator += dt;
-    if (this._fpsAccumulator >= 0.5) {
-      this._fps = Math.round(this._fpsFrames / this._fpsAccumulator);
-      this._fpsFrames = 0;
-      this._fpsAccumulator = 0;
-    }
 
     // Silky quintic smootherstep materialization progression
     if (this._materializeProgress < 1.0) {
-      this._materializeProgress = Math.min(1.0, this._materializeProgress + dt / this._materializeDuration);
+      this._materializeProgress = Math.min(
+        1.0,
+        this._materializeProgress + dt / this._materializeDuration
+      );
       const u = this._materializeProgress;
       const ease = u * u * u * (u * (u * 6.0 - 15.0) + 10.0);
-      this._materialize = this._materializeFrom + (this._materializeTarget - this._materializeFrom) * ease;
+      this._materialize =
+        this._materializeFrom + (this._materializeTarget - this._materializeFrom) * ease;
     } else {
       this._materialize = this._materializeTarget;
     }
@@ -1114,7 +1137,8 @@ export class AetherScene {
     const monolithY = 1.45 + Math.sin(this._elapsed * 0.9) * 0.22;
     this._monolithMesh.position.y = monolithY;
     this._monolithMesh.rotation.y = this._elapsed * 0.18 + this._pointerSmooth.x * 0.25;
-    this._monolithMesh.rotation.x = Math.sin(this._elapsed * 0.45) * 0.12 - this._pointerSmooth.y * 0.15;
+    this._monolithMesh.rotation.x =
+      Math.sin(this._elapsed * 0.45) * 0.12 - this._pointerSmooth.y * 0.15;
 
     this._particles.rotation.y = this._elapsed * 0.06;
 
@@ -1148,6 +1172,15 @@ export class AetherScene {
     this.renderer.render(this.scene, this.camera);
   }
 
+  _animate() {
+    if (this._disposed || this._contextLost) {
+      this._rafId = null;
+      return;
+    }
+    this._rafId = window.requestAnimationFrame(this._animate);
+    this.render();
+  }
+
   dispose() {
     if (this._disposed) return;
     this._disposed = true;
@@ -1155,6 +1188,13 @@ export class AetherScene {
       window.cancelAnimationFrame(this._rafId);
       this._rafId = null;
     }
+
+    const domEl = this.renderer?.domElement;
+    if (domEl) {
+      domEl.removeEventListener('webglcontextlost', this._onContextLost, false);
+      domEl.removeEventListener('webglcontextrestored', this._onContextRestored, false);
+    }
+
     const disposedGeo = new Set();
     const disposedMat = new Set();
     this.scene.traverse((obj) => {
@@ -1173,8 +1213,8 @@ export class AetherScene {
       }
     });
     this.renderer.dispose();
-    if (this.renderer.domElement.parentNode === this.container) {
-      this.container.removeChild(this.renderer.domElement);
+    if (domEl && domEl.parentNode === this.container) {
+      this.container.removeChild(domEl);
     }
   }
 }

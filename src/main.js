@@ -11,6 +11,9 @@ const REALITY_HOLD = 11.5;
 const BLUEPRINT_HOLD = 7.4;
 const PULSE_INTERVAL = 6.8;
 
+const FALLBACK_BACKDROP =
+  'radial-gradient(ellipse 80% 60% at 50% 42%, rgba(20, 56, 86, 0.42) 0%, rgba(7, 16, 28, 0.88) 54%, #04070c 100%)';
+
 function smootherstep(x) {
   const t = Math.max(0, Math.min(1, x));
   return t * t * t * (t * (t * 6 - 15) + 10);
@@ -18,9 +21,29 @@ function smootherstep(x) {
 
 function boot() {
   const canvasHost = document.getElementById('webgl-canvas');
-  if (!canvasHost) return;
 
-  const scene = new AetherScene(canvasHost);
+  const applyWebGLFallback = (active) => {
+    if (!canvasHost) return;
+    canvasHost.classList.toggle('is-webgl-fallback', active);
+    canvasHost.style.background = active ? FALLBACK_BACKDROP : '';
+  };
+
+  let scene = null;
+  if (canvasHost) {
+    try {
+      scene = new AetherScene(canvasHost, {
+        autoStart: false,
+        onContextLost: () => applyWebGLFallback(true),
+        onContextRestored: () => applyWebGLFallback(false),
+      });
+    } catch (err) {
+      console.warn('[FRONTIER] WebGL initialization failed; degrading to static backdrop.', err);
+      scene = null;
+      canvasHost.replaceChildren();
+      applyWebGLFallback(true);
+    }
+  }
+
   const interaction = new InteractionEngine();
   const swarmText = new SwarmTextMorph(FLAGSHIP_MODELS);
   const magneticScroll = new MagneticScrollController();
@@ -33,42 +56,76 @@ function boot() {
   let shaderPhase = 0;
   let idlePointerTime = 2.0;
   let autoPointerBlend = 1.0;
+  let lastScrollFill = -1;
 
   const hudScrollFill = document.getElementById('scroll-progress-fill');
+  const reducedMotionMql = window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
 
   // Touch & click toggle support for the footer bottom-left BEYOND portal
   const beyondPortal = document.getElementById('beyond-portal');
   const beyondTrigger = document.getElementById('beyond-trigger');
+  const setBeyondOpen = (open) => {
+    if (!beyondPortal || !beyondTrigger) return;
+    beyondPortal.classList.toggle('is-open', open);
+    beyondTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+
   if (beyondPortal && beyondTrigger) {
-    const setOpen = (open) => {
-      beyondPortal.classList.toggle('is-open', open);
-      beyondTrigger.setAttribute('aria-expanded', open ? 'true' : 'false');
-    };
     beyondTrigger.addEventListener('click', (e) => {
       e.stopPropagation();
-      setOpen(!beyondPortal.classList.contains('is-open'));
+      setBeyondOpen(!beyondPortal.classList.contains('is-open'));
     });
     document.addEventListener('click', (e) => {
-      if (!beyondPortal.contains(e.target)) setOpen(false);
+      if (!beyondPortal.contains(e.target)) setBeyondOpen(false);
     });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') setBeyondOpen(false);
     });
   }
 
-  // Bidirectional scroll-linked fade-in / fade-out nodes (zero scroll-hijacking)
-  const fadeNodes = Array.from(document.querySelectorAll('[data-scroll-fade]')).map((el) => ({
-    el,
-    kind: el.dataset.scrollFade || 'item',
-    curO: el.dataset.scrollFade === 'hero' ? 1 : 0,
-    curY: el.dataset.scrollFade === 'hero' ? 0 : 24,
-    curBlur: el.dataset.scrollFade === 'hero' ? 0 : 4,
-  }));
+  // Bidirectional scroll-linked fade-in / fade-out nodes with cached document coordinates
+  // (eliminates per-frame getBoundingClientRect() layout thrashing)
+  const fadeNodes = Array.from(document.querySelectorAll('[data-scroll-fade]')).map((el) => {
+    const kind = el.dataset.scrollFade || 'item';
+    const isHero = kind === 'hero';
+    return {
+      el,
+      kind,
+      docCenterY: 0,
+      curO: isHero ? 1 : 0,
+      curY: isHero ? 0 : 24,
+      curBlur: isHero ? 0 : 4,
+      lastO: NaN,
+      lastY: NaN,
+      lastBlur: NaN,
+      isHidden: null,
+      filterCleared: false,
+    };
+  });
+
+  function measureFadeNodes() {
+    const sy = window.scrollY;
+    for (let i = 0; i < fadeNodes.length; i++) {
+      const node = fadeNodes[i];
+      if (node.kind === 'hero') continue;
+      const rect = node.el.getBoundingClientRect();
+      // Neutralize current translateY so cached document-space center stays jitter-free
+      node.docCenterY = rect.top - node.curY + sy + rect.height * 0.5;
+    }
+  }
+
+  measureFadeNodes();
+  document.fonts?.ready.then(measureFadeNodes);
+  if (typeof ResizeObserver !== 'undefined') {
+    const fadeRo = new ResizeObserver(measureFadeNodes);
+    fadeRo.observe(document.documentElement);
+  }
 
   function updateScrollFades(dt, scrollNorm) {
     const vh = Math.max(1, window.innerHeight);
     const sy = window.scrollY;
     const damp = 1 - Math.exp(-11.0 * dt);
+    const reduceMotion = Boolean(reducedMotionMql?.matches);
 
     for (let i = 0; i < fadeNodes.length; i++) {
       const node = fadeNodes[i];
@@ -80,37 +137,67 @@ function boot() {
         const p = Math.max(0, Math.min(1, sy / (vh * 0.52)));
         const easeOut = smootherstep(p);
         targetO = 1 - easeOut;
-        targetY = -easeOut * 34;
-        targetBlur = easeOut * 5.5;
+        targetY = reduceMotion ? 0 : -easeOut * 34;
+        targetBlur = reduceMotion ? 0 : easeOut * 5.5;
       } else {
-        const rect = node.el.getBoundingClientRect();
-        // Neutralize current transform offset so threshold math stays jitter-free
-        const cy = rect.top - node.curY + rect.height * 0.5;
+        const cy = node.docCenterY - sy;
         const ny = cy / vh;
 
         if (node.kind === 'footer') {
           const enter = smootherstep((1.06 - ny) / 0.22);
           targetO = scrollNorm > 0.96 ? 1 : enter;
-          targetY = (1 - targetO) * 20;
-          targetBlur = (1 - targetO) * 3.5;
+          targetY = reduceMotion ? 0 : (1 - targetO) * 20;
+          targetBlur = reduceMotion ? 0 : (1 - targetO) * 3.5;
         } else {
           // Crisp single-stage window: fade in (0.98 -> 0.72), fade out cleanly before top (0.28 -> 0.06)
           const enter = smootherstep((0.98 - ny) / 0.26);
           const exit = smootherstep((ny - 0.06) / 0.22);
           targetO = enter * exit;
-          targetY = ny > 0.5 ? (1 - enter) * 28 : -(1 - exit) * 22;
-          targetBlur = (1 - targetO) * 4.2;
+          targetY = reduceMotion ? 0 : ny > 0.5 ? (1 - enter) * 28 : -(1 - exit) * 22;
+          targetBlur = reduceMotion ? 0 : (1 - targetO) * 4.2;
         }
       }
 
-      node.curO += (targetO - node.curO) * damp;
-      node.curY += (targetY - node.curY) * damp;
-      node.curBlur += (targetBlur - node.curBlur) * damp;
+      const dO = targetO - node.curO;
+      const dY = targetY - node.curY;
+      const dB = targetBlur - node.curBlur;
 
-      node.el.style.setProperty('--scroll-o', node.curO.toFixed(3));
-      node.el.style.setProperty('--scroll-y', `${node.curY.toFixed(2)}px`);
-      node.el.style.setProperty('--scroll-blur', `${node.curBlur.toFixed(2)}px`);
-      node.el.classList.toggle('scroll-hidden', node.curO < 0.08);
+      node.curO = Math.abs(dO) < 0.001 ? targetO : node.curO + dO * damp;
+      node.curY = Math.abs(dY) < 0.02 ? targetY : node.curY + dY * damp;
+      node.curBlur = Math.abs(dB) < 0.02 ? targetBlur : node.curBlur + dB * damp;
+
+      if (Number.isNaN(node.lastO) || Math.abs(node.curO - node.lastO) >= 0.001) {
+        node.el.style.setProperty('--scroll-o', node.curO.toFixed(3));
+        node.lastO = node.curO;
+      }
+
+      if (Number.isNaN(node.lastY) || Math.abs(node.curY - node.lastY) >= 0.02) {
+        node.el.style.setProperty('--scroll-y', `${node.curY.toFixed(2)}px`);
+        node.lastY = node.curY;
+      }
+
+      if (node.curBlur < 0.05) {
+        if (!node.filterCleared) {
+          node.el.style.filter = 'none';
+          node.filterCleared = true;
+          node.lastBlur = 0;
+        }
+      } else {
+        if (node.filterCleared) {
+          node.el.style.filter = '';
+          node.filterCleared = false;
+        }
+        if (Number.isNaN(node.lastBlur) || Math.abs(node.curBlur - node.lastBlur) >= 0.02) {
+          node.el.style.setProperty('--scroll-blur', `${node.curBlur.toFixed(2)}px`);
+          node.lastBlur = node.curBlur;
+        }
+      }
+
+      const isHidden = node.curO < 0.08;
+      if (isHidden !== node.isHidden) {
+        node.el.classList.toggle('scroll-hidden', isHidden);
+        node.isHidden = isHidden;
+      }
     }
   }
 
@@ -121,29 +208,34 @@ function boot() {
       const targetId = anchor.getAttribute('href').slice(1);
       if (targetId in STAGE_ANCHOR_MAP) {
         e.preventDefault();
-        if (beyondPortal) beyondPortal.classList.remove('is-open');
+        setBeyondOpen(false);
         magneticScroll.glideToStage(STAGE_ANCHOR_MAP[targetId]);
         return;
       }
       const el = document.getElementById(targetId);
       if (el) {
         e.preventDefault();
-        if (beyondPortal) beyondPortal.classList.remove('is-open');
+        setBeyondOpen(false);
         el.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     });
   });
 
-  // Frame loop bridge — Pure, free-flowing autonomous 3D world + scroll choreography
+  // Unified single-RAF frame loop — synchronizes DOM, magnetic scroll, text swarm & WebGL
+  // (automatically pauses when tab is hidden via InteractionEngine's visibilitychange listener)
   interaction.onUpdate((state, dt) => {
     magneticScroll.tick(dt);
-    scene.setScrollProgress(state.scroll);
     updateScrollFades(dt, state.scroll);
     swarmText.update(dt);
 
-    if (hudScrollFill) {
+    if (hudScrollFill && Math.abs(state.scroll - lastScrollFill) > 0.0001) {
       hudScrollFill.style.transform = `scaleX(${state.scroll.toFixed(4)})`;
+      lastScrollFill = state.scroll;
     }
+
+    if (!scene) return;
+
+    scene.setScrollProgress(state.scroll);
 
     if (state.pointerVelocity > 0.015) {
       idlePointerTime = 0;
@@ -190,9 +282,18 @@ function boot() {
       iridescence: 1.05 + Math.cos(shaderPhase * 0.24) * 0.45,
       rippleStrength: 1.05 + Math.sin(shaderPhase * 0.20 + 1.2) * 0.38,
     });
+
+    scene.render(dt);
   });
 
-  window.addEventListener('resize', () => scene.resize());
+  window.addEventListener(
+    'resize',
+    () => {
+      scene?.resize();
+      measureFadeNodes();
+    },
+    { passive: true }
+  );
 }
 
 if (document.readyState === 'loading') {
