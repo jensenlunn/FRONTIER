@@ -4,54 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FRONTIER — AI Portal</title>
-  <meta name="description" content="FRONTIER — Zero-card transparent AI portal powered by an endless obsidian mirror sea, volumetric mist, iridescent liquid-glass monolith, and 28K GPU particle field." />
-  <meta name="theme-color" content="#04070c" />
-  <style id="critical-intro">
-    html, body { background: #04070c; color: #f4f7fc; margin: 0; }
-    html.is-intro #webgl-canvas,
-    html.is-intro .hud-top,
-    html.is-intro .scroll-rail,
-    html.is-intro .vista-corner > h1 {
-      opacity: 0;
-    }
-    html.is-intro .hud-top,
-    html.is-intro .scroll-rail,
-    html.is-intro .vista-corner > h1 {
-      pointer-events: none;
-    }
-  </style>
-  <script>
-    (function () {
-      var d = document.documentElement;
-      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        d.classList.add('is-intro-done');
-        return;
-      }
-      d.classList.add('is-intro');
-      window.__frontierIntroTimer = setTimeout(function () {
-        d.classList.remove('is-intro', 'is-intro-ready');
-        d.classList.add('is-intro-done');
-      }, 1600);
-    })();
-  </script>
-  <noscript>
-    <style>
-      html.is-intro #webgl-canvas,
-      html.is-intro .hud-top,
-      html.is-intro .scroll-rail,
-      html.is-intro .vista-corner > h1 {
-        opacity: 1 !important;
-        pointer-events: auto !important;
-      }
-    </style>
-  </noscript>
-  <meta property="og:title" content="FRONTIER — AI Portal" />
-  <meta property="og:description" content="Zero-card transparent futuristic AI portal set inside an unbounded real-time WebGL world." />
-  <meta property="og:type" content="website" />
-  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
 </head>
 <body>
   <div id="webgl-canvas" aria-hidden="true"></div>

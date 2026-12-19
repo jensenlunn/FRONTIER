@@ -50,7 +50,6 @@ export class MagneticScrollController {
   #lastScrollTime = 0;
   #quietMs = 0;
   #nativeScrollEnd = false;
-  #deferredScrollEnd = false;
   #lastInputSource = 'wheel'; // 'wheel' | 'touch' | 'key-step' | 'key-page' | 'scrollbar'
 
   // Contact & self-write guards
@@ -164,18 +163,9 @@ export class MagneticScrollController {
       this.#activeTouches > 0 || this.#isScrollbarDragging || this.#isKeyHeld;
 
     if (this.#state === State.USER_SCROLL) {
-      if (!contactHeld) {
+      if (!contactHeld && !this.#supportsScrollEnd) {
         const idleMs = performance.now() - this.#lastScrollTime;
-        if (!this.#supportsScrollEnd) {
-          if (Math.abs(this.#vEma) < 14 && idleMs >= 210) {
-            this.#state = State.SETTLE_WAIT;
-            this.#quietMs = 0;
-          }
-        } else if (Math.abs(this.#vEma) < 12 && idleMs >= 320) {
-          // Safety fallback when native scrollend fired during contact or was never emitted
-          // (e.g., touch-drag/scrollbar-drag held stationary before release).
-          this.#nativeScrollEnd = false;
-          this.#deferredScrollEnd = false;
+        if (Math.abs(this.#vEma) < 14 && idleMs >= 210) {
           this.#state = State.SETTLE_WAIT;
           this.#quietMs = 0;
         }
@@ -246,7 +236,6 @@ export class MagneticScrollController {
   pause() {
     this.#glide = null;
     this.#lastWrittenY = null;
-    this.#deferredScrollEnd = false;
     this.#state = State.SUSPENDED;
   }
 
@@ -255,10 +244,6 @@ export class MagneticScrollController {
     this.recomputeAnchors();
     this.#lastY = window.scrollY;
     this.#vEma = 0;
-    this.#activeTouches = 0;
-    this.#isScrollbarDragging = false;
-    this.#isKeyHeld = false;
-    this.#deferredScrollEnd = false;
     this.#state = State.IDLE;
   }
 
@@ -326,29 +311,11 @@ export class MagneticScrollController {
     this.#glide = null;
     this.#lastWrittenY = null;
     this.#nativeScrollEnd = false;
-    this.#deferredScrollEnd = false;
     this.#quietMs = 0;
     this.#lastInputSource = source;
     this.#lastScrollTime = performance.now();
     if (this.#state !== State.SUSPENDED) {
       this.#state = State.USER_SCROLL;
-    }
-  }
-
-  #onContactReleased() {
-    if (this.#state !== State.USER_SCROLL) return;
-    const contactHeld =
-      this.#activeTouches > 0 || this.#isScrollbarDragging || this.#isKeyHeld;
-    if (contactHeld) return;
-
-    this.#lastScrollTime = performance.now();
-    // If native scrollend already fired while contact was still held and momentum is settled,
-    // proceed directly into SETTLE_WAIT instead of stranding in USER_SCROLL.
-    if (this.#deferredScrollEnd && Math.abs(this.#vEma) < 14) {
-      this.#deferredScrollEnd = false;
-      this.#nativeScrollEnd = true;
-      this.#quietMs = 0;
-      this.#state = State.SETTLE_WAIT;
     }
   }
 
@@ -371,11 +338,7 @@ export class MagneticScrollController {
 
     const onTouchRelease = (e) => {
       this.#activeTouches = e.touches.length;
-      if (this.#activeTouches === 0) {
-        this.#onContactReleased();
-      } else {
-        this.#lastScrollTime = performance.now();
-      }
+      this.#lastScrollTime = performance.now();
     };
     window.addEventListener('touchend', onTouchRelease, passive);
     window.addEventListener('touchcancel', onTouchRelease, passive);
@@ -396,25 +359,11 @@ export class MagneticScrollController {
     );
 
     const clearDrag = () => {
-      if (!this.#isScrollbarDragging) return;
       this.#isScrollbarDragging = false;
-      this.#onContactReleased();
     };
     window.addEventListener('pointerup', clearDrag, passive);
     window.addEventListener('pointercancel', clearDrag, passive);
-
-    window.addEventListener(
-      'blur',
-      () => {
-        const hadContact =
-          this.#isScrollbarDragging || this.#isKeyHeld || this.#activeTouches > 0;
-        this.#isScrollbarDragging = false;
-        this.#isKeyHeld = false;
-        this.#activeTouches = 0;
-        if (hadContact) this.#onContactReleased();
-      },
-      { signal }
-    );
+    window.addEventListener('blur', clearDrag, { signal });
 
     window.addEventListener(
       'keydown',
@@ -431,10 +380,7 @@ export class MagneticScrollController {
     window.addEventListener(
       'keyup',
       (e) => {
-        if (SCROLL_KEYS.has(e.key) && this.#isKeyHeld) {
-          this.#isKeyHeld = false;
-          this.#onContactReleased();
-        }
+        if (SCROLL_KEYS.has(e.key)) this.#isKeyHeld = false;
       },
       { signal }
     );
@@ -476,12 +422,9 @@ export class MagneticScrollController {
           const contactHeld =
             this.#activeTouches > 0 || this.#isScrollbarDragging || this.#isKeyHeld;
           if (!contactHeld) {
-            this.#deferredScrollEnd = false;
             this.#nativeScrollEnd = true;
             this.#quietMs = 0;
             this.#state = State.SETTLE_WAIT;
-          } else {
-            this.#deferredScrollEnd = true;
           }
         },
         passive
