@@ -21,7 +21,8 @@ const RIPPLE_PITCH = 0.90;
 const GALAXY_PITCH = 0.56;
 const GALAXY_ROLL = -0.20;
 
-const DENSITY_ATTENS = [0.78, 0.84, 0.82, 0.72, 0.76, 0.66];
+const INTRO_DURATION = 1.15;
+const DENSITY_ATTENS = [0.76, 0.78, 0.84, 0.82, 0.72, 0.66];
 
 // ============================================================
 // 1. DETERMINISTIC VOLUMETRIC FORMATION GENERATORS
@@ -789,13 +790,14 @@ function sampleSpiralGalaxy(rng, out) {
 }
 
 const SAMPLERS = [
+  sampleNeuralNetwork,
   sampleDNAHelix,
   sampleSiliconLifeform,
   sampleStoneRipple,
   sampleMagneticField,
-  sampleNeuralNetwork,
   sampleSpiralGalaxy,
 ];
+const FORMATION_SEEDS = [4, 0, 1, 2, 3, 5].map((i) => 133742 + i * 9973);
 
 function buildFormationBanks() {
   const bankPos = [];
@@ -809,7 +811,7 @@ function buildFormationBanks() {
   const out = { x: 0, y: 0, z: 0, tier: 0, role: 0, phase: 0, accent: 0, wavePhase: 0 };
 
   for (let f = 0; f < NUM_FORMATIONS; f++) {
-    const rng = createRNG(133742 + f * 9973);
+    const rng = createRNG(FORMATION_SEEDS[f]);
     const sampler = SAMPLERS[f];
     counts.fill(0);
 
@@ -905,6 +907,7 @@ const PARTICLE_VERT = /* glsl */ `
   uniform float uPulse;
   uniform float uBlueprint;
   uniform float uDensityAtten;
+  uniform float uIntroProgress;
 
   // Exact original FRONTIER 3D focal-plane mouse repulsion uniforms
   uniform vec3 uMouseWorld;
@@ -955,103 +958,7 @@ const PARTICLE_VERT = /* glsl */ `
     outEnergy = 0.0;
 
     if (fid < 0.5) {
-      // 0. DNA Double Helix: continuous true-3D axial spin
-      vec3 c = vec3(0.0, 2.0, -0.6);
-      vec3 rel = q - c;
-      rel.xy = rot2(${(-DNA_TILT).toFixed(4)}) * rel.xy;
-      rel.yz = rot2(t * 0.56) * rel.yz;
-      rel.xy = rot2(${DNA_TILT.toFixed(4)}) * rel.xy;
-      q = c + rel;
-    } else if (fid < 1.5) {
-      // 1. Silicon-Based Crystalline Intelligence
-      vec3 c = vec3(0.0, 2.0, -0.6);
-      vec3 rel = q - c;
-      float r = length(rel);
-      float dir = r > 5.6 ? -0.16 : 0.24;
-      rel.xz = rot2(t * dir) * rel.xz;
-      rel *= 1.0 + pulse * 0.025;
-      q = c + rel;
-    } else if (fid < 2.5) {
-      // 2. Serene 3D Dark-Mirror Lake: Radial Compression + Sculpted +Y Wave Crests
-      vec3 c = vec3(0.0, 1.85, -0.8);
-      vec3 rel = q - c;
-      rel.yz = rot2(${(-RIPPLE_PITCH).toFixed(4)}) * rel.yz;
-
-      float r = length(rel.xz);
-      vec2 radialDir = (r > 0.001) ? (rel.xz / r) : vec2(0.0);
-
-      const float WAVE_K   = 1.77;
-      const float WAVE_W   = 2.05;
-      const float AMP_Y    = 0.92;
-      const float COMP_AMP = 0.29;
-
-      float birthEnv  = smoothstep(0.0, 0.75, r);
-      float outerEnv  = 1.0 - smoothstep(10.5, 16.5, r) * 0.60;
-      float glowBirth = smoothstep(0.15, 1.15, r);
-      float env       = birthEnv * outerEnv;
-
-      float phase = r * WAVE_K - t * WAVE_W;
-      float cosP  = cos(phase);
-      float sinP  = sin(phase);
-
-      float c01   = 0.5 + 0.5 * cosP;
-      float c2    = c01 * c01;
-      float c3    = c2 * c01;
-      float c4    = c2 * c2;
-      float crest = mix(c3, c4, 0.45);
-
-      float sheetW = mix(0.42, 1.0, smoothstep(0.05, 0.50, meta.x));
-      float sparkW = smoothstep(0.70, 0.90, meta.x);
-
-      float dr = -COMP_AMP * sinP * env * mix(0.55, 1.0, sheetW);
-      rel.xz += radialDir * dr;
-
-      rel.y += AMP_Y * crest * env * (sheetW + sparkW * 0.16);
-      rel.y += sin(t * 1.4 + aSeed.w * 6.2831853) * 0.016 * crest * glowBirth;
-
-      outEnergy = clamp(crest * glowBirth * (1.0 - smoothstep(12.2, 16.5, r) * 0.45), 0.0, 1.0);
-
-      rel.yz = rot2(${RIPPLE_PITCH.toFixed(4)}) * rel.yz;
-      q = c + rel;
-    } else if (fid < 3.5) {
-      // 3. Monumental 3D Magnetic Dipole Field
-      vec3 c = vec3(0.0, 2.05, -0.8);
-      vec3 rel = q - c;
-      rel.xz = rot2(t * 0.22) * rel.xz;
-      float relLen = length(rel);
-      vec3 radial = relLen > 0.001 ? (rel / relLen) : vec3(0.0, 1.0, 0.0);
-      float tPole = clamp(meta.y, 0.0, 1.0);
-      float eqEnv = sin(tPole * 3.14159265);
-      eqEnv = eqEnv * eqEnv;
-
-      if (meta.x < 0.30) {
-        float waveArg = tPole * 8.0 - t * 2.6 + meta.w * 6.2831853;
-        float swayRad = sin(waveArg) * (0.48 + 0.42 * meta.z) * eqEnv;
-        float swayTw  = cos(waveArg * 0.85 + aSeed.w * 3.14159) * 0.34 * eqEnv;
-        vec3 tang = cross(vec3(0.0, 1.0, 0.0), radial);
-        float tLen = length(tang);
-        tang = tLen > 0.001 ? (tang / tLen) : vec3(1.0, 0.0, 0.0);
-        rel += radial * swayRad + tang * swayTw;
-
-        float head1 = fract(t * 0.46 + meta.w);
-        float dAhead1 = fract(head1 - tPole);
-        float dBehind1 = fract(tPole - head1);
-        float p1 = max(exp(-dBehind1 * dBehind1 * 160.0), exp(-dAhead1 * 5.5) * step(dAhead1, 0.55));
-
-        float head2 = fract(t * 0.46 + meta.w + 0.5);
-        float dAhead2 = fract(head2 - tPole);
-        float dBehind2 = fract(tPole - head2);
-        float p2 = 0.75 * max(exp(-dBehind2 * dBehind2 * 160.0), exp(-dAhead2 * 6.5) * step(dAhead2, 0.48));
-        outEnergy = clamp(max(p1, p2) * 1.10, 0.0, 1.15);
-      } else if (meta.x < 0.75) {
-        float shim = sin(t * 3.2 - tPole * 8.0 + meta.w * 6.2831853);
-        rel.x += radial.x * shim * 0.18;
-        rel.z += radial.z * shim * 0.18;
-        outEnergy = 0.45 + 0.45 * (0.5 + 0.5 * shim);
-      }
-      q = c + rel;
-    } else if (fid < 4.5) {
-      // 4. Organic Irregular 3D Neural Web — Directional Propagating Signal Cascade
+      // 0. Organic Irregular 3D Neural Web — Directional Propagating Signal Cascade
       vec3 c = vec3(0.0, 2.05, -0.7);
       vec3 rel = q - c;
       rel.xz = rot2(sin(t * 0.22) * 0.24) * rel.xz;
@@ -1094,6 +1001,102 @@ const PARTICLE_VERT = /* glsl */ `
       } else if (meta.x < 0.75) {
         float boost = meta.x > 0.45 ? 1.45 : 1.10;
         outEnergy = clamp(packet * boost, 0.0, 1.45);
+      }
+      q = c + rel;
+    } else if (fid < 1.5) {
+      // 1. DNA Double Helix: continuous true-3D axial spin
+      vec3 c = vec3(0.0, 2.0, -0.6);
+      vec3 rel = q - c;
+      rel.xy = rot2(${(-DNA_TILT).toFixed(4)}) * rel.xy;
+      rel.yz = rot2(t * 0.56) * rel.yz;
+      rel.xy = rot2(${DNA_TILT.toFixed(4)}) * rel.xy;
+      q = c + rel;
+    } else if (fid < 2.5) {
+      // 2. Silicon-Based Crystalline Intelligence
+      vec3 c = vec3(0.0, 2.0, -0.6);
+      vec3 rel = q - c;
+      float r = length(rel);
+      float dir = r > 5.6 ? -0.16 : 0.24;
+      rel.xz = rot2(t * dir) * rel.xz;
+      rel *= 1.0 + pulse * 0.025;
+      q = c + rel;
+    } else if (fid < 3.5) {
+      // 3. Serene 3D Dark-Mirror Lake: Radial Compression + Sculpted +Y Wave Crests
+      vec3 c = vec3(0.0, 1.85, -0.8);
+      vec3 rel = q - c;
+      rel.yz = rot2(${(-RIPPLE_PITCH).toFixed(4)}) * rel.yz;
+
+      float r = length(rel.xz);
+      vec2 radialDir = (r > 0.001) ? (rel.xz / r) : vec2(0.0);
+
+      const float WAVE_K   = 1.77;
+      const float WAVE_W   = 2.05;
+      const float AMP_Y    = 0.92;
+      const float COMP_AMP = 0.29;
+
+      float birthEnv  = smoothstep(0.0, 0.75, r);
+      float outerEnv  = 1.0 - smoothstep(10.5, 16.5, r) * 0.60;
+      float glowBirth = smoothstep(0.15, 1.15, r);
+      float env       = birthEnv * outerEnv;
+
+      float phase = r * WAVE_K - t * WAVE_W;
+      float cosP  = cos(phase);
+      float sinP  = sin(phase);
+
+      float c01   = 0.5 + 0.5 * cosP;
+      float c2    = c01 * c01;
+      float c3    = c2 * c01;
+      float c4    = c2 * c2;
+      float crest = mix(c3, c4, 0.45);
+
+      float sheetW = mix(0.42, 1.0, smoothstep(0.05, 0.50, meta.x));
+      float sparkW = smoothstep(0.70, 0.90, meta.x);
+
+      float dr = -COMP_AMP * sinP * env * mix(0.55, 1.0, sheetW);
+      rel.xz += radialDir * dr;
+
+      rel.y += AMP_Y * crest * env * (sheetW + sparkW * 0.16);
+      rel.y += sin(t * 1.4 + aSeed.w * 6.2831853) * 0.016 * crest * glowBirth;
+
+      outEnergy = clamp(crest * glowBirth * (1.0 - smoothstep(12.2, 16.5, r) * 0.45), 0.0, 1.0);
+
+      rel.yz = rot2(${RIPPLE_PITCH.toFixed(4)}) * rel.yz;
+      q = c + rel;
+    } else if (fid < 4.5) {
+      // 4. Monumental 3D Magnetic Dipole Field
+      vec3 c = vec3(0.0, 2.05, -0.8);
+      vec3 rel = q - c;
+      rel.xz = rot2(t * 0.22) * rel.xz;
+      float relLen = length(rel);
+      vec3 radial = relLen > 0.001 ? (rel / relLen) : vec3(0.0, 1.0, 0.0);
+      float tPole = clamp(meta.y, 0.0, 1.0);
+      float eqEnv = sin(tPole * 3.14159265);
+      eqEnv = eqEnv * eqEnv;
+
+      if (meta.x < 0.30) {
+        float waveArg = tPole * 8.0 - t * 2.6 + meta.w * 6.2831853;
+        float swayRad = sin(waveArg) * (0.48 + 0.42 * meta.z) * eqEnv;
+        float swayTw  = cos(waveArg * 0.85 + aSeed.w * 3.14159) * 0.34 * eqEnv;
+        vec3 tang = cross(vec3(0.0, 1.0, 0.0), radial);
+        float tLen = length(tang);
+        tang = tLen > 0.001 ? (tang / tLen) : vec3(1.0, 0.0, 0.0);
+        rel += radial * swayRad + tang * swayTw;
+
+        float head1 = fract(t * 0.46 + meta.w);
+        float dAhead1 = fract(head1 - tPole);
+        float dBehind1 = fract(tPole - head1);
+        float p1 = max(exp(-dBehind1 * dBehind1 * 160.0), exp(-dAhead1 * 5.5) * step(dAhead1, 0.55));
+
+        float head2 = fract(t * 0.46 + meta.w + 0.5);
+        float dAhead2 = fract(head2 - tPole);
+        float dBehind2 = fract(tPole - head2);
+        float p2 = 0.75 * max(exp(-dBehind2 * dBehind2 * 160.0), exp(-dAhead2 * 6.5) * step(dAhead2, 0.48));
+        outEnergy = clamp(max(p1, p2) * 1.10, 0.0, 1.15);
+      } else if (meta.x < 0.75) {
+        float shim = sin(t * 3.2 - tPole * 8.0 + meta.w * 6.2831853);
+        rel.x += radial.x * shim * 0.18;
+        rel.z += radial.z * shim * 0.18;
+        outEnergy = 0.45 + 0.45 * (0.5 + 0.5 * shim);
       }
       q = c + rel;
     } else {
@@ -1144,6 +1147,29 @@ const PARTICLE_VERT = /* glsl */ `
     float driftP = aSeed.w * 6.2831853 + uTime * 0.40;
     worldPos.x += sin(driftP + worldPos.y * 0.35) * 0.018 * (0.35 + 0.65 * aSeed.y);
     worldPos.y += cos(driftP * 0.8 + worldPos.x * 0.32) * 0.015;
+
+    // Silky entrance coalescence: particles gather from cosmic mist into Neural Web
+    float introAlpha = 1.0;
+    float introIgnite = 0.0;
+    if (uIntroProgress < 0.9999) {
+      float introDelay = clamp(aMetaFrom.y * 0.12 + aSeed.y * 0.06, 0.0, 0.18);
+      float introU = clamp((uIntroProgress - introDelay) / 0.82, 0.0, 1.0);
+      float invU = 1.0 - introU;
+      float introEase = 1.0 - invU * invU * invU * invU; // quartic ease-out
+      float introScatter = 1.0 - introEase;
+
+      vec3 introCenter = vec3(0.0, 2.05, -0.7);
+      vec3 relIntro = worldPos - introCenter;
+      float expand = 1.0 + introScatter * (0.42 + 0.26 * aSeed.x);
+      relIntro *= expand;
+      relIntro.xz = rot2(introScatter * 0.42 * aSeed.z) * relIntro.xz;
+      vec3 driftVec = vec3(aSeed.x - 0.5, aSeed.y - 0.5, aSeed.w - 0.5);
+      relIntro += driftVec * (introScatter * 3.8);
+      worldPos = introCenter + relIntro;
+
+      introAlpha = smoothstep(0.0, 0.36, introU);
+      introIgnite = smoothstep(0.55, 0.84, introU) * (1.0 - smoothstep(0.84, 1.0, introU));
+    }
 
     float hAbove = max(worldPos.y - uWaterY, 0.0);
     vec3 origPos = worldPos;
@@ -1219,11 +1245,11 @@ const PARTICLE_VERT = /* glsl */ `
 
     float twinkle = 0.86 + 0.14 * sin(uTime * (1.0 + aSeed.w * 1.4) + meta.z * 17.0);
     float transitGlow = vNorm * (0.40 + 0.40 * aSeed.y);
-    float rippleW = (abs(uFromId - 2.0) < 0.25 ? (1.0 - e) : 0.0)
-                  + (abs(uToId   - 2.0) < 0.25 ? e : 0.0);
+    float rippleW = (abs(uFromId - 3.0) < 0.25 ? (1.0 - e) : 0.0)
+                  + (abs(uToId   - 3.0) < 0.25 ? e : 0.0);
     float rippleAlphaMod = mix(1.0, mix(0.20, 1.55, liveEnergy * liveEnergy), rippleW);
-    float neuralW = (abs(uFromId - 4.0) < 0.25 ? (1.0 - e) : 0.0)
-                  + (abs(uToId   - 4.0) < 0.25 ? e : 0.0);
+    float neuralW = (abs(uFromId - 0.0) < 0.25 ? (1.0 - e) : 0.0)
+                  + (abs(uToId   - 0.0) < 0.25 ? e : 0.0);
     float neuralAlphaMod = mix(1.0, mix(0.42, 2.35, clamp(liveEnergy, 0.0, 1.25) / 1.25), neuralW);
     alphaBase *= rippleAlphaMod * neuralAlphaMod * (visTier > 1.5 ? twinkle : 1.0)
                * (1.0 + transitGlow * 0.30 + liveEnergy * 0.95 + uPulse * 0.06 * meta.z);
@@ -1261,6 +1287,10 @@ const PARTICLE_VERT = /* glsl */ `
       col *= vec3(0.26, 0.38, 0.54) * refFade;
       alpha *= 0.44 * fresnel * refFade;
     }
+
+    float lockPulse = introIgnite * neuralW;
+    col += toLinear(vec3(0.42, 0.90, 1.00)) * (lockPulse * 0.65);
+    alpha *= introAlpha * (1.0 + lockPulse * 0.38);
 
     gl_PointSize = finalSize;
     vColor = col;
@@ -1724,6 +1754,14 @@ export class AetherScene {
     // Radial breathing pulse state
     this._pulseActive = false;
     this._pulseElapsed = 0.0;
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this._prefersReducedMotion = prefersReducedMotion;
+    this._introProgress = prefersReducedMotion ? 1.0 : 0.0;
+    this._introActive = !prefersReducedMotion;
+    this._introExternalDrive = false;
 
     // 6-formation ping-pong & staged upload state
     const { bankPos, bankMeta, seedArray } = buildFormationBanks();
@@ -1756,6 +1794,11 @@ export class AetherScene {
     this._handleContextRestored = (e) => {
       this._contextLost = false;
       this.resize();
+      if (this._prefersReducedMotion || this._introProgress >= 0.999) {
+        this.setIntroProgress(1.0);
+      } else if (this._sharedUniforms?.uIntroProgress) {
+        this._sharedUniforms.uIntroProgress.value = this._introProgress;
+      }
       if (this._onContextRestored) this._onContextRestored(e);
     };
     this.renderer.domElement.addEventListener('webglcontextlost', this._handleContextLost, false);
@@ -1959,6 +2002,7 @@ export class AetherScene {
       uPixelRatio: { value: this._currentDpr },
       uMaxPointSize: { value: this._maxHardwarePt },
       uFromId: { value: 0.0 },
+      uIntroProgress: { value: this._introProgress },
       uToId: { value: 1.0 },
       uMorph: { value: 0.0 },
       uMorphDir: { value: 1.0 },
@@ -2072,6 +2116,20 @@ export class AetherScene {
 
   // ---- Public API (100% compatible with src/main.js) ----
 
+  get formationCount() {
+    return NUM_FORMATIONS;
+  }
+
+  setIntroProgress(p) {
+    const clamped = clamp(Number(p) || 0, 0, 1);
+    this._introExternalDrive = true;
+    this._introProgress = clamped;
+    this._introActive = clamped < 1.0;
+    if (this._sharedUniforms?.uIntroProgress) {
+      this._sharedUniforms.uIntroProgress.value = clamped;
+    }
+  }
+
   setScrollProgress(p) {
     this._scrollTarget = clamp(Number(p) || 0, 0, 1);
   }
@@ -2156,6 +2214,11 @@ export class AetherScene {
         : Math.min(0.05, Math.max(0.0001, this._clock.getDelta()));
 
     this._elapsedTime += dt;
+    if (this._introActive && !this._introExternalDrive) {
+      this._introProgress = Math.min(1.0, this._introProgress + dt / INTRO_DURATION);
+      if (this._introProgress >= 1.0) this._introActive = false;
+      this._sharedUniforms.uIntroProgress.value = this._introProgress;
+    }
 
     // Adaptive DPR safeguard for lower-end GPUs
     this._dtAccum += dt;

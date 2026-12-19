@@ -10,6 +10,8 @@ const FORMATION_INTERVAL = 8.2;
 const REALITY_HOLD = 11.5;
 const BLUEPRINT_HOLD = 7.4;
 const PULSE_INTERVAL = 6.8;
+const FORMATION_COUNT = 6;
+const INTRO_DURATION = 1.15;
 
 const FALLBACK_BACKDROP =
   'radial-gradient(ellipse 80% 60% at 50% 42%, rgba(20, 56, 86, 0.42) 0%, rgba(7, 16, 28, 0.88) 54%, #04070c 100%)';
@@ -58,6 +60,60 @@ function boot() {
 
   const hudScrollFill = document.getElementById('scroll-progress-fill');
   const reducedMotionMql = window.matchMedia?.('(prefers-reduced-motion: reduce)') ?? null;
+
+  // Unified entrance choreography synced to the first rendered frame
+  const docEl = document.documentElement;
+  const skipIntro = Boolean(reducedMotionMql?.matches) || window.scrollY > 24;
+  let introStarted = false;
+  let introDomTriggered = false;
+  let introFinished = skipIntro;
+  let introElapsed = skipIntro ? INTRO_DURATION : 0;
+  let introFinishTimer = 0;
+
+  const finishDomIntro = () => {
+    clearTimeout(window.__frontierIntroTimer);
+    clearTimeout(introFinishTimer);
+    docEl.classList.remove('is-intro', 'is-intro-ready');
+    docEl.classList.add('is-intro-done');
+  };
+
+  const finishIntro = () => {
+    if (introFinished) return;
+    introFinished = true;
+    introElapsed = INTRO_DURATION;
+    finishDomIntro();
+    scene?.setIntroProgress?.(1);
+  };
+
+  const triggerDomIntro = () => {
+    if (introDomTriggered || introFinished) return;
+    introDomTriggered = true;
+    if (reducedMotionMql?.matches || window.scrollY > 24) {
+      finishIntro();
+      return;
+    }
+    requestAnimationFrame(() => {
+      if (introFinished) return;
+      docEl.classList.remove('is-intro');
+      docEl.classList.add('is-intro-ready');
+      introFinishTimer = window.setTimeout(finishDomIntro, 1050);
+    });
+  };
+
+  if (skipIntro) {
+    finishDomIntro();
+    scene?.setIntroProgress?.(1);
+  } else {
+    scene?.setIntroProgress?.(0);
+  }
+
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (!introFinished && window.scrollY > 12) finishDomIntro();
+    },
+    { passive: true, once: true }
+  );
 
   // Touch & click toggle support for the footer bottom-left BEYOND portal
   const beyondPortal = document.getElementById('beyond-portal');
@@ -222,6 +278,20 @@ function boot() {
   // Unified single-RAF frame loop — synchronizes DOM, magnetic scroll, text swarm & WebGL
   // (automatically pauses when tab is hidden via InteractionEngine's visibilitychange listener)
   interaction.onUpdate((state, dt) => {
+    if (!introFinished) {
+      if (!introStarted) {
+        introStarted = true;
+        scene?.setIntroProgress?.(0);
+      } else {
+        introElapsed = Math.min(INTRO_DURATION, introElapsed + dt);
+        scene?.setIntroProgress?.(introElapsed / INTRO_DURATION);
+        if (introElapsed >= INTRO_DURATION) {
+          introFinished = true;
+        }
+      }
+      triggerDomIntro();
+    }
+
     magneticScroll.tick(dt);
     updateScrollFades(dt, state.scroll);
     swarmText.update(dt);
@@ -241,11 +311,12 @@ function boot() {
       scene.setPointer(state.pointer.x, state.pointer.y);
     }
 
-    // 1. Free-flowing 4-formation particle murmuration
+    // 1. Free-flowing 6-formation particle murmuration
     formationTimer += dt;
     if (formationTimer >= FORMATION_INTERVAL) {
       formationTimer = 0;
-      activeFormation = (activeFormation + 1) % 4;
+      const count = scene.formationCount || FORMATION_COUNT;
+      activeFormation = (activeFormation + 1) % count;
       scene.setFormation(activeFormation);
     }
 
