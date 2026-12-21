@@ -1,0 +1,501 @@
+{
+  "updatedAt": "2026-12-21",
+  "sources": [
+    "LMArena",
+    "Artificial Analysis",
+    "SWE-bench Verified",
+    "LiveCodeBench",
+    "GPQA Diamond",
+    "Official Model Cards"
+  ],
+  "models": [
+    {
+      "id": 1,
+      "lab": "OpenAI",
+      "model": "GPT-6.3 Astra",
+      "stage": 1,
+      "url": "https://openai.com",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1050000,
+        "modalities": [
+          "text",
+          "vision",
+          "audio",
+          "video"
+        ],
+        "pricePer1M": 16.0,
+        "outputTokPerSec": 56
+      },
+      "scores": {
+        "coding": 97.5,
+        "agents": 94.5,
+        "reasoning": 96.5,
+        "math": 95.5,
+        "vision": 95.0,
+        "longContext": 94.0,
+        "chinese": 88.5,
+        "creative": 95.0,
+        "speed": 74.0,
+        "value": 72.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": 1550,
+        "lmArenaCodingElo": 1581,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 96.5,
+        "artificialAnalysisIndex": 61
+      },
+      "strengths": [
+        "coding",
+        "native multimodal",
+        "long-horizon agents",
+        "science & reasoning",
+        "visual design"
+      ],
+      "summary": "Ranks #1 on LMArena Text (1550) and Coding (1581) and #2 on AA Index v5.1 (61) with 96.5% GPQA Diamond and native text/vision/audio/video perception.",
+      "notes": "Blended $16.00/1M ($8/$40) with long-context surcharge above 272K input; slower throughput (56 tok/s) and high max-effort TTFA (158s)."
+    },
+    {
+      "id": 2,
+      "lab": "Anthropic",
+      "model": "Claude Fable 5.2",
+      "stage": 1,
+      "url": "https://anthropic.com",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 16.0,
+        "outputTokPerSec": 110
+      },
+      "scores": {
+        "coding": 96.0,
+        "agents": 97.5,
+        "reasoning": 97.0,
+        "math": 94.0,
+        "vision": 90.0,
+        "longContext": 93.5,
+        "chinese": 87.5,
+        "creative": 93.5,
+        "speed": 87.0,
+        "value": 68.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": 1507,
+        "lmArenaCodingElo": 1533,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 93.9,
+        "artificialAnalysisIndex": 62
+      },
+      "strengths": [
+        "agentic software engineering",
+        "deep reasoning",
+        "scientific research",
+        "long-horizon agents",
+        "enterprise analysis"
+      ],
+      "summary": "Leads AA Intelligence Index v5.1 (#1 at 62) and Agent Arena coding workflows with 110 tok/s output speed and 1M context.",
+      "notes": "Blended $16.00/1M ($8/$40; $0.20 cached); highest max-effort task cost ($32.63/task on AA) and 239s TTFA."
+    },
+    {
+      "id": 3,
+      "lab": "DeepMind",
+      "model": "Gemini 4 Carbon",
+      "stage": 1,
+      "url": "https://deepmind.google",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1048576,
+        "modalities": [
+          "text",
+          "vision",
+          "audio",
+          "video"
+        ],
+        "pricePer1M": 8.0,
+        "outputTokPerSec": 93
+      },
+      "scores": {
+        "coding": 95.5,
+        "agents": 93.0,
+        "reasoning": 95.5,
+        "math": 95.5,
+        "vision": 96.5,
+        "longContext": 95.5,
+        "chinese": 89.0,
+        "creative": 92.5,
+        "speed": 83.0,
+        "value": 84.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": 1527,
+        "lmArenaCodingElo": 1557,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 96.5,
+        "artificialAnalysisIndex": 55
+      },
+      "strengths": [
+        "natively multimodal",
+        "long-horizon projects",
+        "scientific reasoning",
+        "enterprise analysis",
+        "deep synthesis"
+      ],
+      "summary": "Ranks #2 on LMArena Text (1527) and #3 on Coding (1557) with 96.5% GPQA Diamond, full native multimodal input, and half the list price of GPT-6.3 Astra and Claude Fable 5.2.",
+      "notes": "Blended $8.00/1M ($4/$20; $0.20 cached); note that newer sibling Gemini 4 Neon ($6/1M blended, 59 AA Index) handles faster mid-tier workloads."
+    },
+    {
+      "id": 4,
+      "lab": "xAI",
+      "model": "Grok 4.7",
+      "stage": 1,
+      "url": "https://grok.com",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 500000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 3.0,
+        "outputTokPerSec": 83
+      },
+      "scores": {
+        "coding": 84.0,
+        "agents": 82.0,
+        "reasoning": 81.5,
+        "math": 80.5,
+        "vision": 81.0,
+        "longContext": 76.0,
+        "chinese": 77.0,
+        "creative": 80.0,
+        "speed": 81.0,
+        "value": 82.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": 1442,
+        "lmArenaCodingElo": 1492,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 92.7,
+        "artificialAnalysisIndex": 34
+      },
+      "strengths": [
+        "coding",
+        "agentic tool calling",
+        "configurable reasoning",
+        "real-time knowledge",
+        "low hallucination"
+      ],
+      "summary": "Offers configurable reasoning effort, strong coding/tool-calling reliability, and 92.7% GPQA Diamond at a lower $3.00/1M blended standard rate.",
+      "notes": "500K max context (2x surcharge above 200K/256K); trails late-2026 frontier peers on AA Index v5.1 (34) and LMArena Text (1442)."
+    },
+    {
+      "id": 5,
+      "lab": "Mistral",
+      "model": "Mistral 5 Flash",
+      "stage": 1,
+      "url": "https://mistral.ai",
+      "meta": {
+        "region": "Global",
+        "openWeight": true,
+        "license": "Mistral Ecosystem Open-Weight 5",
+        "contextWindow": 1048576,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 0.308,
+        "outputTokPerSec": 175
+      },
+      "scores": {
+        "coding": 86.5,
+        "agents": 84.0,
+        "reasoning": 83.5,
+        "math": 83.0,
+        "vision": 84.0,
+        "longContext": 90.0,
+        "chinese": 78.0,
+        "creative": 81.0,
+        "speed": 94.0,
+        "value": 97.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 93.6,
+        "artificialAnalysisIndex": 37
+      },
+      "strengths": [
+        "open-weight",
+        "extreme cost efficiency",
+        "high throughput",
+        "1M context",
+        "sovereign self-hosting"
+      ],
+      "summary": "Open-weight 422B MoE (24B active) preview flagship delivering 93.6% GPQA Diamond, 175 tok/s throughput, and 1M context at $0.308/1M blended.",
+      "notes": "Preview release; LMArena Text/Coding Elo not yet listed. Separate commercial terms apply for MaaS or companies over $1B revenue."
+    },
+    {
+      "id": 6,
+      "lab": "DeepSeek",
+      "model": "DeepSeek-V4.1-Flash",
+      "stage": 2,
+      "url": "https://www.deepseek.com",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 0.525,
+        "outputTokPerSec": 246
+      },
+      "scores": {
+        "coding": 87.0,
+        "agents": 87.5,
+        "reasoning": 84.0,
+        "math": 85.0,
+        "vision": 86.0,
+        "longContext": 89.5,
+        "chinese": 91.5,
+        "creative": 81.5,
+        "speed": 98.0,
+        "value": 97.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 38
+      },
+      "strengths": [
+        "open-weight MIT",
+        "fastest output speed",
+        "extreme cost efficiency",
+        "computer use & agents",
+        "native vision"
+      ],
+      "summary": "Permissive MIT open-weight flagship (latest snapshot -1214) combining 246 tok/s speed, native vision, and strong agentic computer use at $0.525/1M peak ($0.2625 off-peak).",
+      "notes": "Snapshot -1214 is pending Epoch AI GPQA Diamond (prior 1017 build scored 93.2%) and LMArena Text/Coding Elo listings."
+    },
+    {
+      "id": 7,
+      "lab": "Qwen",
+      "model": "Qwen4-Max",
+      "stage": 2,
+      "url": "https://chat.qwen.ai",
+      "meta": {
+        "region": "China",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision",
+          "video"
+        ],
+        "pricePer1M": 2.12,
+        "outputTokPerSec": 86
+      },
+      "scores": {
+        "coding": 89.5,
+        "agents": 88.5,
+        "reasoning": 87.5,
+        "math": 87.0,
+        "vision": 91.5,
+        "longContext": 92.0,
+        "chinese": 95.5,
+        "creative": 87.0,
+        "speed": 81.5,
+        "value": 85.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 94.0,
+        "artificialAnalysisIndex": 39
+      },
+      "strengths": [
+        "bilingual Chinese & English",
+        "native vision & video",
+        "1M context",
+        "enterprise tools",
+        "WebDev coding"
+      ],
+      "summary": "Alibaba 2.4T sparse MoE flagship with 94.0% GPQA Diamond, native image/video input, 1M context, and leading bilingual Chinese/English fluency.",
+      "notes": "Proprietary API-only ($2.12/1M blended intl, $2.25/1M cloud list); not yet listed on LMArena Text/Coding Elo (WebDev Arena 1738)."
+    },
+    {
+      "id": 8,
+      "lab": "Kimi",
+      "model": "Kimi K3.1 Pro",
+      "stage": 2,
+      "url": "https://kimi.moonshot.cn",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Kimi K3.1-Pro License",
+        "contextWindow": 1048576,
+        "modalities": [
+          "text",
+          "vision",
+          "video"
+        ],
+        "pricePer1M": 4.0,
+        "outputTokPerSec": 37
+      },
+      "scores": {
+        "coding": 90.5,
+        "agents": 91.0,
+        "reasoning": 91.0,
+        "math": 89.0,
+        "vision": 90.5,
+        "longContext": 94.0,
+        "chinese": 94.5,
+        "creative": 89.0,
+        "speed": 68.0,
+        "value": 80.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": 1485,
+        "lmArenaCodingElo": 1535,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 94.2,
+        "artificialAnalysisIndex": 43
+      },
+      "strengths": [
+        "2.8T open-weight",
+        "1M context",
+        "long-horizon agents",
+        "science & reasoning",
+        "Chinese & financial research"
+      ],
+      "summary": "Highest-ranked large open-weight model on AA Index v5.1 (43) with 94.2% GPQA Diamond, 1485 LMArena Text, and 1535 LMArena Coding.",
+      "notes": "Native API throughput is slow (37 tok/s, 145s TTFA) and priced at $4.00/1M blended; third-party hosts serve faster."
+    },
+    {
+      "id": 9,
+      "lab": "Zhipu",
+      "model": "GLM-5.4",
+      "stage": 2,
+      "url": "https://chatglm.cn",
+      "meta": {
+        "region": "China",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision",
+          "video"
+        ],
+        "pricePer1M": 2.15,
+        "outputTokPerSec": 100
+      },
+      "scores": {
+        "coding": 86.0,
+        "agents": 85.0,
+        "reasoning": 83.5,
+        "math": 82.0,
+        "vision": 87.0,
+        "longContext": 91.0,
+        "chinese": 92.5,
+        "creative": 86.5,
+        "speed": 86.0,
+        "value": 83.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 90.5,
+        "artificialAnalysisIndex": 37
+      },
+      "strengths": [
+        "Loop Transformer efficiency",
+        "generalized coding",
+        "native multimodal",
+        "1M context",
+        "fast output"
+      ],
+      "summary": "Loop Transformer flagship achieving 100 tok/s average throughput, native text/vision/video input, and 90.5% GPQA Diamond at $2.15/1M blended.",
+      "notes": "Open weights announced as pending safety hardening; not yet listed on LMArena Text/Coding Elo. High AA per-task cost ($6.62/task)."
+    },
+    {
+      "id": 10,
+      "lab": "MiniMax",
+      "model": "MiniMax M4",
+      "stage": 2,
+      "url": "https://www.minimaxi.com",
+      "meta": {
+        "region": "China",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision",
+          "video"
+        ],
+        "pricePer1M": 1.38,
+        "outputTokPerSec": 84
+      },
+      "scores": {
+        "coding": 88.5,
+        "agents": 89.0,
+        "reasoning": 88.5,
+        "math": 86.5,
+        "vision": 90.0,
+        "longContext": 92.5,
+        "chinese": 93.0,
+        "creative": 87.5,
+        "speed": 80.5,
+        "value": 91.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": 1458,
+        "lmArenaCodingElo": 1515,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 43
+      },
+      "strengths": [
+        "strong value ratio",
+        "native multimodal",
+        "long-horizon coding",
+        "finance & engineering",
+        "1M context"
+      ],
+      "summary": "Ties Kimi K3.1 Pro for highest AA Index v5.1 among Chinese flagships (43) with 1515 LMArena Coding and 1M context at $1.38/1M blended.",
+      "notes": "Open weights pending safety evaluations; GPQA Diamond not yet listed. High verbosity on reasoning evals (115s TTFA, 34.7 min/task)."
+    }
+  ]
+}
