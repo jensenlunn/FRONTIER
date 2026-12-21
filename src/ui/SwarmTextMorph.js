@@ -5,6 +5,10 @@
  * portal link text elements. Uses persistent pre-rendered high-DPI glyph sprites
  * (zero DOM<->Canvas handoff after font load, zero per-frame shadowBlur/fillText),
  * in-flight particle culling (zero additive overexposure), and 3-bucket batched paths.
+ *
+ * Also coordinates cross-page Oracle spotlight linkage: dims sibling labs,
+ * illuminates the targeted lab with a luminous arrival beam + ORACLE telemetry tag,
+ * and seamlessly hands control back on user pointer hover.
  */
 
 function smootherstep(x) {
@@ -29,12 +33,14 @@ const BUCKET_FILL = [
 ];
 
 class MorphInstance {
-  constructor(linkEl, nameEl, targetText, alignRight) {
+  constructor(linkEl, nameEl, targetText, alignRight, onUserInteract) {
     this.linkEl = linkEl;
     this.nameEl = nameEl;
+    this.zoneEl = linkEl.closest('.portal-zone');
     this.sourceText = nameEl.textContent.trim();
     this.targetText = targetText;
     this.alignRight = alignRight;
+    this.onUserInteract = onUserInteract;
 
     this.padX = 68;
     this.padY = 44;
@@ -43,6 +49,7 @@ class MorphInstance {
     this.progress = 0; // 0 = source lab name, 1 = target flagship model
     this.targetProgress = 0;
     this.isHovered = false;
+    this.isOracleFocused = false;
     this.isActive = false;
     this.isCanvasReady = false;
     this.time = Math.random() * 100;
@@ -105,14 +112,26 @@ class MorphInstance {
     this.nameEl.appendChild(canvas);
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: true });
+
+    // Whisper-light Oracle arrival lock tag (visible only during cross-page focus)
+    const tag = document.createElement('span');
+    tag.className = 'oracle-lock-tag';
+    tag.setAttribute('aria-hidden', 'true');
+    tag.innerHTML = '<span class="oracle-lock-dot"></span><span>ORACLE</span>';
+    if (this.alignRight) {
+      this.linkEl.insertBefore(tag, this.linkEl.firstChild);
+    } else {
+      this.linkEl.appendChild(tag);
+    }
+    this.lockTagEl = tag;
   }
 
   _bindEvents() {
     this._onEnter = () => {
-      if (this._focusTimer) {
-        clearTimeout(this._focusTimer);
-        this._focusTimer = null;
+      if (typeof this.onUserInteract === 'function') {
+        this.onUserInteract(this);
       }
+      this.clearOracleFocus({ resetMorph: false });
       this.isHovered = true;
       this.targetProgress = 1;
       if (this.reducedMotion) {
@@ -142,11 +161,43 @@ class MorphInstance {
     this.linkEl.addEventListener('blur', this._onLeave);
   }
 
-  pulseFocus(durationMs = 4600) {
+  clearOracleFocus({ resetMorph = true } = {}) {
     if (this._focusTimer) {
       clearTimeout(this._focusTimer);
       this._focusTimer = null;
     }
+    if (this.isOracleFocused) {
+      this.isOracleFocused = false;
+      this.linkEl.classList.remove('is-oracle-focused');
+      if (this.zoneEl) {
+        this.zoneEl.classList.remove('has-oracle-focus');
+      }
+    }
+    if (resetMorph && !this.isHovered) {
+      this.targetProgress = 0;
+      if (this.reducedMotion) {
+        this.labelEl.textContent = this.sourceText;
+      } else {
+        this._syncWidth(false);
+      }
+    }
+  }
+
+  pulseFocus(durationMs = 6200) {
+    if (this._focusTimer) {
+      clearTimeout(this._focusTimer);
+      this._focusTimer = null;
+    }
+
+    this.isOracleFocused = true;
+    // Restart arrival sweep keyframe cleanly on repeated jumps to the same lab
+    this.linkEl.classList.remove('is-oracle-focused');
+    void this.linkEl.offsetWidth;
+    this.linkEl.classList.add('is-oracle-focused');
+    if (this.zoneEl) {
+      this.zoneEl.classList.add('has-oracle-focus');
+    }
+
     this.targetProgress = 1;
     if (this.reducedMotion) {
       this.labelEl.textContent = this.targetText;
@@ -158,14 +209,7 @@ class MorphInstance {
 
     this._focusTimer = setTimeout(() => {
       this._focusTimer = null;
-      if (!this.isHovered) {
-        this.targetProgress = 0;
-        if (this.reducedMotion) {
-          this.labelEl.textContent = this.sourceText;
-        } else {
-          this._syncWidth(false);
-        }
-      }
+      this.clearOracleFocus({ resetMorph: true });
     }, durationMs);
   }
 
@@ -595,14 +639,14 @@ class MorphInstance {
   }
 
   destroy() {
-    if (this._focusTimer) {
-      clearTimeout(this._focusTimer);
-      this._focusTimer = null;
-    }
+    this.clearOracleFocus({ resetMorph: false });
     this.linkEl.removeEventListener('pointerenter', this._onEnter);
     this.linkEl.removeEventListener('pointerleave', this._onLeave);
     this.linkEl.removeEventListener('focus', this._onEnter);
     this.linkEl.removeEventListener('blur', this._onLeave);
+    if (this.lockTagEl && this.lockTagEl.parentNode) {
+      this.lockTagEl.parentNode.removeChild(this.lockTagEl);
+    }
     this.nameEl.classList.remove('is-canvas-ready', 'has-swarm');
     this.isCanvasReady = false;
     this.isActive = false;
@@ -615,6 +659,15 @@ export class SwarmTextMorph {
     this.instances = [];
     this._resizeTimer = null;
 
+    const handleUserInteract = (activeInst) => {
+      for (let i = 0; i < this.instances.length; i++) {
+        const inst = this.instances[i];
+        if (inst !== activeInst && inst.isOracleFocused) {
+          inst.clearOracleFocus({ resetMorph: true });
+        }
+      }
+    };
+
     const links = document.querySelectorAll(selector);
     links.forEach((linkEl) => {
       const nameEl = linkEl.querySelector('.link-name');
@@ -625,7 +678,7 @@ export class SwarmTextMorph {
       if (!targetModel) return;
 
       const alignRight = Boolean(linkEl.closest('.zone-right'));
-      this.instances.push(new MorphInstance(linkEl, nameEl, targetModel, alignRight));
+      this.instances.push(new MorphInstance(linkEl, nameEl, targetModel, alignRight, handleUserInteract));
     });
 
     const sampleAll = () => {
@@ -647,11 +700,25 @@ export class SwarmTextMorph {
     window.addEventListener('resize', this._onResize, { passive: true });
   }
 
-  focusLab(labName, durationMs = 4600) {
+  clearFocus() {
+    for (let i = 0; i < this.instances.length; i++) {
+      this.instances[i].clearOracleFocus({ resetMorph: true });
+    }
+  }
+
+  focusLab(labName, durationMs = 6200) {
     if (!labName) return false;
     const target = String(labName).trim().toLowerCase();
     const match = this.instances.find((inst) => inst.sourceText.toLowerCase() === target);
     if (!match) return false;
+
+    for (let i = 0; i < this.instances.length; i++) {
+      const inst = this.instances[i];
+      if (inst !== match && inst.isOracleFocused) {
+        inst.clearOracleFocus({ resetMorph: true });
+      }
+    }
+
     match.pulseFocus(durationMs);
     return true;
   }

@@ -25,16 +25,23 @@ function boot() {
   const interaction = new InteractionEngine();
   const swarmText = new SwarmTextMorph(FLAGSHIP_MODELS);
   const magneticScroll = new MagneticScrollController();
+  let locateTimer = null;
 
   // Zero-card Frontier Oracle (Cloudflare Workers AI + Qdrant Cloud)
   new OracleCommand({
     onLocate: ({ lab, stage }) => {
+      if (locateTimer) {
+        clearTimeout(locateTimer);
+        locateTimer = null;
+      }
       const targetStage = stage === 2 ? 2 : 1;
       magneticScroll.glideToStage(targetStage);
       scene.triggerPulse();
-      setTimeout(() => {
-        swarmText.focusLab(lab, 4800);
-      }, 320);
+      locateTimer = setTimeout(() => {
+        locateTimer = null;
+        scene.triggerPulse();
+        swarmText.focusLab(lab, 6200);
+      }, 380);
     },
   });
 

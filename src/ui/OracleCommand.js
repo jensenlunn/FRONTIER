@@ -2,8 +2,9 @@
  * OracleCommand — Zero-Card Atmospheric Streaming Command Line for FRONTIER
  *
  * Opens via the top-right ORACLE trigger or '/' shortcut.
- * Streams real-time SSE tokens from /api/ask (Cloudflare Workers AI + Qdrant Cloud),
- * visualizes live vector-match signals, and links recommendations directly to
+ * Streams real-time SSE tokens from /api/ask (Cloudflare Workers AI + Qdrant Cloud)
+ * with live thinking telemetry (THINKING 0.0s), kinetic luminous token condensation,
+ * clickable vector-match signals, and cross-page spotlight linkage to
  * MagneticScrollController + SwarmTextMorph.
  */
 
@@ -21,6 +22,12 @@ export class OracleCommand {
     this.isStreaming = false;
     this.abortController = null;
 
+    this._thinkStartMs = 0;
+    this._thinkElapsedSec = 0;
+    this._thinkRaf = null;
+    this._hasFirstToken = false;
+    this._streamOrbEl = null;
+
     this.triggerEl = document.getElementById('oracle-trigger');
     this.veilEl = document.getElementById('oracle-veil');
     this.formEl = document.getElementById('oracle-form');
@@ -28,6 +35,9 @@ export class OracleCommand {
     this.closeEl = document.getElementById('oracle-close');
     this.presetsEl = document.getElementById('oracle-presets');
     this.resultEl = document.getElementById('oracle-result');
+    this.thinkingEl = document.getElementById('oracle-thinking');
+    this.thinkLabelEl = document.getElementById('oracle-think-label');
+    this.thinkTimeEl = document.getElementById('oracle-think-time');
     this.signalsEl = document.getElementById('oracle-signals');
     this.answerEl = document.getElementById('oracle-answer');
     this.metaEl = document.getElementById('oracle-meta');
@@ -113,7 +123,9 @@ export class OracleCommand {
       this.abortController.abort();
       this.abortController = null;
     }
+    this._stopThinkingTimer();
     this._setStreamingState(false);
+    this._removeStreamOrb();
   }
 
   toggle() {
@@ -127,15 +139,156 @@ export class OracleCommand {
     this.resultEl.classList.toggle('is-streaming', active);
   }
 
+  _startThinkingTimer(label = 'THINKING') {
+    this._stopThinkingTimer();
+    this._thinkStartMs = performance.now();
+    this._thinkElapsedSec = 0;
+    this._hasFirstToken = false;
+
+    if (!this.thinkingEl) return;
+    this.thinkingEl.setAttribute('aria-hidden', 'false');
+    this.thinkingEl.classList.remove('is-settled');
+    this.thinkingEl.classList.add('is-active');
+    if (this.thinkLabelEl) this.thinkLabelEl.textContent = label;
+    if (this.thinkTimeEl) this.thinkTimeEl.textContent = '0.0s';
+
+    const tick = () => {
+      if (this._hasFirstToken || !this.isStreaming) {
+        this._thinkRaf = null;
+        return;
+      }
+      this._thinkElapsedSec = Math.max(0, (performance.now() - this._thinkStartMs) / 1000);
+      if (this.thinkTimeEl) {
+        this.thinkTimeEl.textContent = `${this._thinkElapsedSec.toFixed(1)}s`;
+      }
+      this._thinkRaf = requestAnimationFrame(tick);
+    };
+    this._thinkRaf = requestAnimationFrame(tick);
+  }
+
+  _setThinkingPhase(label) {
+    if (!this._hasFirstToken && this.thinkLabelEl) {
+      this.thinkLabelEl.textContent = label;
+    }
+  }
+
+  _finishThinkingPhase() {
+    if (this._hasFirstToken) return;
+    this._hasFirstToken = true;
+    this._thinkElapsedSec = Math.max(0.1, (performance.now() - this._thinkStartMs) / 1000);
+    this._stopThinkingTimer();
+
+    if (!this.thinkingEl) return;
+    this.thinkingEl.classList.remove('is-active');
+    this.thinkingEl.classList.add('is-settled');
+    if (this.thinkLabelEl) this.thinkLabelEl.textContent = 'THOUGHT FOR';
+    if (this.thinkTimeEl) this.thinkTimeEl.textContent = `${this._thinkElapsedSec.toFixed(1)}s`;
+  }
+
+  _hideThinkingBar() {
+    this._stopThinkingTimer();
+    if (!this.thinkingEl) return;
+    this.thinkingEl.classList.remove('is-active', 'is-settled');
+    this.thinkingEl.setAttribute('aria-hidden', 'true');
+  }
+
+  _stopThinkingTimer() {
+    if (this._thinkRaf !== null) {
+      cancelAnimationFrame(this._thinkRaf);
+      this._thinkRaf = null;
+    }
+  }
+
+  _resetAnswerStream() {
+    this.answerEl.innerHTML = '';
+    this._streamOrbEl = null;
+  }
+
+  _ensureStreamOrb() {
+    if (!this._streamOrbEl) {
+      const orb = document.createElement('span');
+      orb.className = 'oracle-stream-orb';
+      orb.setAttribute('aria-hidden', 'true');
+      this._streamOrbEl = orb;
+    }
+    this.answerEl.appendChild(this._streamOrbEl);
+  }
+
+  _removeStreamOrb() {
+    if (this._streamOrbEl && this._streamOrbEl.parentNode) {
+      this._streamOrbEl.parentNode.removeChild(this._streamOrbEl);
+    }
+    this._streamOrbEl = null;
+  }
+
+  _appendStreamDelta(chunk) {
+    if (!chunk) return;
+    if (!this._hasFirstToken) {
+      this._finishThinkingPhase();
+    }
+
+    // Split into word + whitespace pieces so each freshly arrived token blooms smoothly
+    const pieces = chunk.match(/\S+|\s+/g) || [chunk];
+    const frag = document.createDocumentFragment();
+    for (const piece of pieces) {
+      if (/^\s+$/.test(piece)) {
+        frag.appendChild(document.createTextNode(piece));
+      } else {
+        const span = document.createElement('span');
+        span.className = 'oracle-token';
+        span.textContent = piece;
+        frag.appendChild(span);
+      }
+    }
+
+    if (this._streamOrbEl && this._streamOrbEl.parentNode === this.answerEl) {
+      this.answerEl.insertBefore(frag, this._streamOrbEl);
+    } else {
+      this.answerEl.appendChild(frag);
+      this._ensureStreamOrb();
+    }
+  }
+
+  _finalizeAnswer(finalText, streamedText) {
+    this._finishThinkingPhase();
+    this._removeStreamOrb();
+
+    const cleanFinal = String(finalText || '').trim();
+    const cleanStreamed = String(streamedText || '').trim();
+
+    // Avoid re-rendering DOM if streamed tokens already match the settled answer
+    if (cleanStreamed && cleanFinal === cleanStreamed) {
+      return;
+    }
+
+    this.answerEl.innerHTML = '';
+    if (!cleanFinal) return;
+
+    const pieces = cleanFinal.match(/\S+|\s+/g) || [cleanFinal];
+    const frag = document.createDocumentFragment();
+    for (const piece of pieces) {
+      if (/^\s+$/.test(piece)) {
+        frag.appendChild(document.createTextNode(piece));
+      } else {
+        const span = document.createElement('span');
+        span.className = 'oracle-token is-static';
+        span.textContent = piece;
+        frag.appendChild(span);
+      }
+    }
+    this.answerEl.appendChild(frag);
+  }
+
   _renderSignals(matches = [], activeLab = null) {
     if (!this.signalsEl) return;
     this.signalsEl.innerHTML = '';
     if (!matches.length) return;
 
-    for (const m of matches) {
+    matches.forEach((m, index) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'oracle-signal';
+      btn.style.setProperty('--sig-i', String(index));
       if (activeLab && m.lab.toLowerCase() === activeLab.toLowerCase()) {
         btn.classList.add('is-primary');
       }
@@ -165,17 +318,7 @@ export class OracleCommand {
       });
 
       this.signalsEl.appendChild(btn);
-    }
-  }
-
-  _renderAnswerWithCaret(text, showCaret) {
-    this.answerEl.textContent = text;
-    if (showCaret) {
-      const caret = document.createElement('span');
-      caret.className = 'oracle-caret';
-      caret.setAttribute('aria-hidden', 'true');
-      this.answerEl.appendChild(caret);
-    }
+    });
   }
 
   async submit(query) {
@@ -186,10 +329,11 @@ export class OracleCommand {
 
     this.resultEl.classList.add('is-visible');
     this._setStreamingState(true);
+    this._resetAnswerStream();
     if (this.signalsEl) this.signalsEl.innerHTML = '';
     this.actionsEl.innerHTML = '';
-    this.metaEl.textContent = 'VECTORIZING · QDRANT SEARCH';
-    this._renderAnswerWithCaret('', true);
+    this.metaEl.textContent = 'EMBEDDING QUERY · QDRANT SEARCH';
+    this._startThinkingTimer('THINKING');
 
     try {
       const res = await fetch('/api/ask', {
@@ -212,7 +356,7 @@ export class OracleCommand {
         const data = await res.json();
         this._setStreamingState(false);
         this._renderSignals(data.matches || [], data.recommendedLab);
-        this._renderAnswerWithCaret(data.answer || 'No recommendation returned.', false);
+        this._finalizeAnswer(data.answer || 'No recommendation returned.', '');
         this._updateMeta(data);
         this._renderActions(data);
         return;
@@ -257,15 +401,19 @@ export class OracleCommand {
           if (eventName === 'meta') {
             latestMatches = payload.matches || [];
             this._renderSignals(latestMatches, null);
+            this._setThinkingPhase('SYNTHESIZING');
             const src = payload.source === 'qdrant' ? 'QDRANT VECTOR' : 'REGISTRY';
-            this.metaEl.textContent = `${src} · STREAMING WORKERS AI`;
+            this.metaEl.textContent = `${src} · SYNTHESIZING`;
           } else if (eventName === 'delta') {
-            streamedText += payload.text || '';
-            this._renderAnswerWithCaret(streamedText, true);
+            const delta = payload.text || '';
+            if (delta) {
+              streamedText += delta;
+              this._appendStreamDelta(delta);
+            }
           } else if (eventName === 'done') {
             this._setStreamingState(false);
             const finalText = payload.answer || streamedText || 'No recommendation returned.';
-            this._renderAnswerWithCaret(finalText, false);
+            this._finalizeAnswer(finalText, streamedText);
             this._renderSignals(payload.matches || latestMatches, payload.recommendedLab);
             this._updateMeta(payload);
             this._renderActions(payload);
@@ -275,12 +423,14 @@ export class OracleCommand {
 
       if (this.isStreaming) {
         this._setStreamingState(false);
-        this._renderAnswerWithCaret(streamedText, false);
+        this._finalizeAnswer(streamedText, streamedText);
       }
     } catch (err) {
       if (err.name === 'AbortError') return;
+      this._hideThinkingBar();
       this._setStreamingState(false);
-      this._renderAnswerWithCaret(`Oracle offline: ${err.message}`, false);
+      this._removeStreamOrb();
+      this.answerEl.textContent = `Oracle offline: ${err.message}`;
       this.metaEl.textContent = 'CHECK WORKER AI & QDRANT SECRETS';
     } finally {
       this.abortController = null;
