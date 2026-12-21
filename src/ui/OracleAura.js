@@ -6,8 +6,8 @@
  *
  * States:
  *  - 'idle'    : Oracle closed — fades smoothly to transparent and pauses RAF.
- *  - 'ambient' : Oracle open (before asking & after answering) — whisper-quiet silk glow (~17–22px).
- *  - 'active'  : Query submitted through full answer completion — vivid surging edge glow (~34–45px).
+ *  - 'ambient' : Oracle open (before asking & after answering) — whisper-quiet silk glow (~19–24px).
+ *  - 'active'  : Query submitted through full answer completion — vivid surging edge glow (~36–48px).
  */
 
 const VERTEX_SHADER_SRC = `
@@ -30,7 +30,7 @@ uniform vec2  uResolution;  // Drawing buffer size in device pixels (width, heig
 uniform float uDpr;         // Canvas DPR (capped <= 1.5)
 uniform float uIntensity;   // [0.0..1.0] — 0.0 ambient, 1.0 active/generating
 uniform float uVisibility;  // [0.0..1.0] — 0.0 closed/transparent, 1.0 open
-uniform float uOpenWave;    // [0.0..1.0] — decaying pulse: 1.0 on open -> 0.0 over 850ms
+uniform float uOpenWave;    // [0.0..1.0] — decaying pulse: 1.0 on open -> 0.0 over 1250ms
 uniform vec2  uOrigin;      // Trigger center in CSS px (DOM top-left coordinates)
 
 // Smooth 6-stop Apple Intelligence Siri pastel-luminous palette
@@ -105,9 +105,9 @@ void main() {
   float h2 = sin(-qDir.x * 1.0 + qDir.y * 2.0 + t * 0.85 + 1.3);
   float breath = 1.0 + 0.24 * (0.60 * h1 + 0.40 * h2);
 
-  // CSS-pixel calibrated edge glow widths (ambient: ~17-22px | active: ~34-45px)
-  float wc = mix(10.0, 19.0, inten) * scale * breath;
-  float wb = mix(16.0, 29.0, inten) * scale * breath;
+  // CSS-pixel calibrated edge glow widths (ambient: ~19-24px | active: ~36-48px)
+  float wc = mix(11.0, 20.0, inten) * scale * breath;
+  float wb = mix(18.0, 31.0, inten) * scale * breath;
 
   float coreGlow  = edgeFalloff(dPerimPx, wc);
   float bloomGlow = edgeFalloff(dPerimPx, wb);
@@ -123,18 +123,20 @@ void main() {
   vec3 cBloom = siriPalette(huePhase + 0.14);
   vec3 baseCol = mix(cBloom, cEdge, coreGlow * 0.65 + 0.35);
 
-  // Restrained luminous silk intensity (ambient: 0.40 | active: 0.84)
-  float peakAlpha = mix(0.40, 0.84, inten);
+  // Luminous silk intensity (ambient: 0.46 | active: 0.88)
+  float peakAlpha = mix(0.46, 0.88, inten);
   float alpha = edgeMask * peakAlpha;
   vec3 col = baseCol * (0.94 + 0.10 * coreGlow) * alpha;
 
-  // Origin-anchored outward radial light bloom (uOpenWave: 1.0 -> 0.0 over 850ms)
+  // Origin-anchored outward radial light bloom (uOpenWave: 1.0 -> 0.0 over 1250ms)
   if (openW > 0.001) {
     float prog = clamp(1.0 - openW, 0.0, 1.0);
     float rem = max(1.0 - prog, 0.0);
 
-    // Strictly monotonic cubic ease-out (0.0 -> 1.0, purely outward — never reverses)
-    float easeOut = 1.0 - rem * rem * rem;
+    // Strictly monotonic graceful ease-out (0.0 -> 1.0, purely outward — never reverses)
+    float quadOut = 1.0 - rem * rem;
+    float sCurve = prog * prog * (3.0 - 2.0 * prog);
+    float easeOut = mix(sCurve, quadOut, 0.58);
 
     // Convert DOM top-left CSS px uOrigin into WebGL bottom-left CSS px space
     vec2 originCss = vec2(uOrigin.x, resCss.y - uOrigin.y);
@@ -143,37 +145,37 @@ void main() {
     float dOrig = length(fragCss - originCss);
 
     // Expand smoothly from trigger origin past the farthest viewport corner
-    float waveR = easeOut * maxDist * 1.18;
-    float waveW = max(mix(0.14, 0.28, easeOut) * maxDist, 1.0);
+    float waveR = easeOut * maxDist * 1.20;
+    float waveW = max(mix(0.15, 0.30, easeOut) * maxDist, 1.0);
 
-    // Wide feathery Gaussian wavefront (optical light sweep, zero hard ring)
+    // Wide feathery Gaussian wavefront (rich optical light sweep, zero hard ring)
     float sFront = (dOrig - waveR) / waveW;
-    float frontGlow = exp(-sFront * sFront * 1.65);
+    float frontGlow = exp(-sFront * sFront * 1.50);
 
     // Soft iridescent optical wash behind the crest (dissolves cleanly from center)
-    float washMask = 1.0 - smoothstep(waveR - waveW * 0.55, waveR + waveW * 0.50, dOrig);
-    float fadeIn = smoothstep(0.0, 0.12, prog);
-    float washEnv = fadeIn * pow(max(rem, 0.0001), 1.75) * step(0.0005, rem);
-    float frontEnv = fadeIn * pow(max(rem, 0.0001), 1.35) * step(0.0005, rem);
+    float washMask = 1.0 - smoothstep(waveR - waveW * 0.58, waveR + waveW * 0.52, dOrig);
+    float fadeIn = smoothstep(0.0, 0.09, prog);
+    float washEnv = fadeIn * pow(max(rem, 0.0001), 1.55) * step(0.0005, rem);
+    float frontEnv = fadeIn * pow(max(rem, 0.0001), 1.15) * step(0.0005, rem);
 
     // Wake baseline perimeter glow organically as the radial bloom reaches each edge
-    float edgeArrival = smoothstep(dOrig - waveW * 1.10, dOrig + waveW * 0.35, waveR);
-    float edgeWake = mix(0.22, 1.0, edgeArrival);
+    float edgeArrival = smoothstep(dOrig - waveW * 1.15, dOrig + waveW * 0.35, waveR);
+    float edgeWake = mix(0.15, 1.0, edgeArrival);
     alpha *= edgeWake;
     col *= edgeWake;
 
     // Seamless perimeter handoff glow settling into ambient edge aura
-    float igniteEnv = edgeArrival * pow(max(rem, 0.0001), 1.45) * step(0.0005, rem);
-    float igniteAlpha = edgeFalloff(dPerimPx, 28.0 * scale) * igniteEnv * 0.30;
+    float igniteEnv = edgeArrival * pow(max(rem, 0.0001), 1.30) * step(0.0005, rem);
+    float igniteAlpha = edgeFalloff(dPerimPx, 34.0 * scale) * igniteEnv * 0.46;
 
     float radNorm = dOrig / maxDist;
-    vec3 cBloomWave = siriPalette(huePhase + 0.18 * prog + 0.32 * radNorm);
-    vec3 cWash = siriPalette(huePhase + 0.08 + 0.22 * radNorm);
+    vec3 cBloomWave = siriPalette(huePhase + 0.20 * prog + 0.34 * radNorm);
+    vec3 cWash = siriPalette(huePhase + 0.08 + 0.24 * radNorm);
 
-    float waveAlpha = frontGlow * frontEnv * 0.16;
-    float washAlpha = washMask * washEnv * 0.11;
+    float waveAlpha = frontGlow * frontEnv * 0.36;
+    float washAlpha = washMask * washEnv * 0.20;
 
-    col += cBloomWave * waveAlpha + cWash * washAlpha + baseCol * igniteAlpha;
+    col += min(cBloomWave * 1.12, vec3(1.0)) * waveAlpha + cWash * washAlpha + baseCol * igniteAlpha;
     alpha += waveAlpha + washAlpha + igniteAlpha;
   }
 
@@ -187,7 +189,7 @@ void main() {
 
 const AMBIENT_INTENSITY = 0.0;
 const ACTIVE_INTENSITY = 1.0;
-const OPEN_WAVE_DURATION_MS = 850;
+const OPEN_WAVE_DURATION_MS = 1250;
 const PHASE_WRAP = 628.3185307;
 
 export class OracleAura {
@@ -413,18 +415,18 @@ export class OracleAura {
     this._lastMs = nowMs;
 
     // Smooth exponential damping for visibility and intensity
-    const visRate = this._targetVisibility > this._curVisibility ? 7.0 : 4.2;
+    const visRate = this._targetVisibility > this._curVisibility ? 11.0 : 4.2;
     const intRate = this._targetIntensity > this._curIntensity ? 6.0 : 3.2;
     this._curVisibility += (this._targetVisibility - this._curVisibility) * (1.0 - Math.exp(-visRate * dt));
     this._curIntensity += (this._targetIntensity - this._curIntensity) * (1.0 - Math.exp(-intRate * dt));
 
-    // Integrate laminar glide phase smoothly on CPU (calm 0.22 -> alive 0.62 rad/s)
+    // Integrate laminar glide phase smoothly on CPU (unhurried 0.16 -> alive 0.44 rad/s)
     if (!this._reducedMotion) {
-      const flowSpeed = 0.22 + 0.40 * this._curIntensity;
+      const flowSpeed = 0.16 + 0.28 * this._curIntensity;
       this._phase = (this._phase + dt * flowSpeed) % PHASE_WRAP;
     }
 
-    // Decaying opening activation pulse (1.0 -> 0.0 over 850ms)
+    // Decaying opening activation pulse (1.0 -> 0.0 over 1250ms)
     let openWave = 0.0;
     if (!this._reducedMotion && this._openWaveStartMs >= 0) {
       const elapsed = nowMs - this._openWaveStartMs;
@@ -437,14 +439,14 @@ export class OracleAura {
 
     const gl = this.gl;
     const u = this.uniforms;
-    const cssW = this.canvas.width / Math.max(this._dpr, 1.0);
-    const cssH = this.canvas.height / Math.max(this._dpr, 1.0);
-    const ox = this._originX >= 0 ? this._originX : cssW * 0.5;
-    const oy = this._originY >= 0 ? this._originY : cssH * 0.5;
     gl.uniform1f(u.uTime, this._phase);
     gl.uniform2f(u.uResolution, this.canvas.width, this.canvas.height);
     gl.uniform1f(u.uDpr, this._dpr);
     gl.uniform1f(u.uIntensity, this._curIntensity);
+    const cssW = this.canvas.width / Math.max(this._dpr, 1.0);
+    const cssH = this.canvas.height / Math.max(this._dpr, 1.0);
+    const ox = this._originX >= 0 ? this._originX : cssW * 0.5;
+    const oy = this._originY >= 0 ? this._originY : cssH * 0.5;
     gl.uniform1f(u.uVisibility, this._curVisibility);
     gl.uniform1f(u.uOpenWave, openWave);
     gl.uniform2f(u.uOrigin, ox, oy);
