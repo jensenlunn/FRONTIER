@@ -122,6 +122,23 @@ export class OracleCommand {
     this._setAuraState(this.isOpen ? 'ambient' : 'idle');
   }
 
+  _getTriggerOrigin() {
+    const el = this.triggerEl || document.getElementById('oracle-trigger');
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) {
+        return {
+          x: rect.left + rect.width * 0.5,
+          y: rect.top + rect.height * 0.5,
+        };
+      }
+    }
+    return {
+      x: window.innerWidth * 0.5,
+      y: window.innerHeight * 0.5,
+    };
+  }
+
   open() {
     if (this.isOpen) return;
     this.isOpen = true;
@@ -129,7 +146,7 @@ export class OracleCommand {
     this.veilEl.setAttribute('aria-hidden', 'false');
     if (this.triggerEl) this.triggerEl.setAttribute('aria-expanded', 'true');
     this._setAuraState('ambient');
-    if (this.aura) this.aura.triggerActivationWave();
+    if (this.aura) this.aura.triggerActivationWave(this._getTriggerOrigin());
     requestAnimationFrame(() => {
       this.inputEl.focus();
       this.inputEl.select();

@@ -30,7 +30,8 @@ uniform vec2  uResolution;  // Drawing buffer size in device pixels (width, heig
 uniform float uDpr;         // Canvas DPR (capped <= 1.5)
 uniform float uIntensity;   // [0.0..1.0] — 0.0 ambient, 1.0 active/generating
 uniform float uVisibility;  // [0.0..1.0] — 0.0 closed/transparent, 1.0 open
-uniform float uOpenWave;    // [0.0..1.0] — decaying pulse: 1.0 on open -> 0.0 over 750ms
+uniform float uOpenWave;    // [0.0..1.0] — decaying pulse: 1.0 on open -> 0.0 over 850ms
+uniform vec2  uOrigin;      // Trigger center in CSS px (DOM top-left coordinates)
 
 // Smooth 6-stop Apple Intelligence Siri pastel-luminous palette
 vec3 siriPalette(float t) {
@@ -127,30 +128,53 @@ void main() {
   float alpha = edgeMask * peakAlpha;
   vec3 col = baseCol * (0.94 + 0.10 * coreGlow) * alpha;
 
-  // Refined Apple-style opening activation pulse (uOpenWave: 1.0 -> 0.0 over 750ms)
+  // Origin-anchored outward radial light bloom (uOpenWave: 1.0 -> 0.0 over 850ms)
   if (openW > 0.001) {
-    float prog = 1.0 - openW;
-    float sinProg = clamp(sin(clamp(prog, 0.0, 1.0) * 3.14159265), 0.0, 1.0);
-    float env = pow(max(sinProg, 0.0001), 1.35) * step(0.0005, sinProg);
-
-    // Delicate borderless silk shimmer reaching max ~16% inward, capped <= 0.08 alpha
-    float dNorm = dPerimPx / max(minDimCss, 1.0);
-    float front = 0.02 + 0.14 * sinProg;
-    float bandW = mix(0.045, 0.075, env);
-    float sBand = (dNorm - front) / bandW;
-    float shimmerBand = exp(-sBand * sBand * 2.2) * (1.0 - smoothstep(0.14, 0.24, dNorm));
-    float shimmerAlpha = shimmerBand * env * 0.08;
-
-    // Brief silk perimeter ignition that settles crisply into ambient edge glow
+    float prog = clamp(1.0 - openW, 0.0, 1.0);
     float rem = max(1.0 - prog, 0.0);
-    float igniteEnv = (prog < 0.18)
-      ? sin((prog / 0.18) * 1.5707963)
-      : pow(max(rem, 0.0001), 1.6) * step(0.0005, rem);
-    float igniteAlpha = edgeFalloff(dPerimPx, 24.0 * scale) * igniteEnv * 0.28;
 
-    vec3 cPulse = siriPalette(huePhase + 0.20 * prog + dNorm * 1.2);
-    col += cPulse * shimmerAlpha + baseCol * igniteAlpha;
-    alpha += shimmerAlpha + igniteAlpha;
+    // Strictly monotonic cubic ease-out (0.0 -> 1.0, purely outward — never reverses)
+    float easeOut = 1.0 - rem * rem * rem;
+
+    // Convert DOM top-left CSS px uOrigin into WebGL bottom-left CSS px space
+    vec2 originCss = vec2(uOrigin.x, resCss.y - uOrigin.y);
+    vec2 farCorner = max(abs(originCss), abs(resCss - originCss));
+    float maxDist = max(length(farCorner), 1.0);
+    float dOrig = length(fragCss - originCss);
+
+    // Expand smoothly from trigger origin past the farthest viewport corner
+    float waveR = easeOut * maxDist * 1.18;
+    float waveW = max(mix(0.14, 0.28, easeOut) * maxDist, 1.0);
+
+    // Wide feathery Gaussian wavefront (optical light sweep, zero hard ring)
+    float sFront = (dOrig - waveR) / waveW;
+    float frontGlow = exp(-sFront * sFront * 1.65);
+
+    // Soft iridescent optical wash behind the crest (dissolves cleanly from center)
+    float washMask = 1.0 - smoothstep(waveR - waveW * 0.55, waveR + waveW * 0.50, dOrig);
+    float fadeIn = smoothstep(0.0, 0.12, prog);
+    float washEnv = fadeIn * pow(max(rem, 0.0001), 1.75) * step(0.0005, rem);
+    float frontEnv = fadeIn * pow(max(rem, 0.0001), 1.35) * step(0.0005, rem);
+
+    // Wake baseline perimeter glow organically as the radial bloom reaches each edge
+    float edgeArrival = smoothstep(dOrig - waveW * 1.10, dOrig + waveW * 0.35, waveR);
+    float edgeWake = mix(0.22, 1.0, edgeArrival);
+    alpha *= edgeWake;
+    col *= edgeWake;
+
+    // Seamless perimeter handoff glow settling into ambient edge aura
+    float igniteEnv = edgeArrival * pow(max(rem, 0.0001), 1.45) * step(0.0005, rem);
+    float igniteAlpha = edgeFalloff(dPerimPx, 28.0 * scale) * igniteEnv * 0.30;
+
+    float radNorm = dOrig / maxDist;
+    vec3 cBloomWave = siriPalette(huePhase + 0.18 * prog + 0.32 * radNorm);
+    vec3 cWash = siriPalette(huePhase + 0.08 + 0.22 * radNorm);
+
+    float waveAlpha = frontGlow * frontEnv * 0.16;
+    float washAlpha = washMask * washEnv * 0.11;
+
+    col += cBloomWave * waveAlpha + cWash * washAlpha + baseCol * igniteAlpha;
+    alpha += waveAlpha + washAlpha + igniteAlpha;
   }
 
   // Strict premultiplied-alpha invariant (rgb <= alpha)
@@ -163,7 +187,7 @@ void main() {
 
 const AMBIENT_INTENSITY = 0.0;
 const ACTIVE_INTENSITY = 1.0;
-const OPEN_WAVE_DURATION_MS = 750;
+const OPEN_WAVE_DURATION_MS = 850;
 const PHASE_WRAP = 628.3185307;
 
 export class OracleAura {
@@ -182,6 +206,8 @@ export class OracleAura {
     this._phase = 0.0;
     this._dpr = 1.0;
     this._openWaveStartMs = -1;
+    this._originX = -1;
+    this._originY = -1;
 
     this._rafId = 0;
     this._lastMs = 0;
@@ -261,6 +287,7 @@ export class OracleAura {
       uIntensity: gl.getUniformLocation(program, 'uIntensity'),
       uVisibility: gl.getUniformLocation(program, 'uVisibility'),
       uOpenWave: gl.getUniformLocation(program, 'uOpenWave'),
+      uOrigin: gl.getUniformLocation(program, 'uOrigin'),
     };
 
     gl.disable(gl.DEPTH_TEST);
@@ -348,8 +375,16 @@ export class OracleAura {
     }
   }
 
-  triggerActivationWave() {
+  triggerActivationWave(origin) {
     if (this._reducedMotion) return;
+    const rect = this.canvas.getBoundingClientRect();
+    if (origin && Number.isFinite(origin.x) && Number.isFinite(origin.y)) {
+      this._originX = origin.x - rect.left;
+      this._originY = origin.y - rect.top;
+    } else {
+      this._originX = (rect.width || window.innerWidth || 1) * 0.5;
+      this._originY = (rect.height || window.innerHeight || 1) * 0.5;
+    }
     this._openWaveStartMs = performance.now();
     if (this.gl && !this._contextLost) {
       this._resize();
@@ -389,7 +424,7 @@ export class OracleAura {
       this._phase = (this._phase + dt * flowSpeed) % PHASE_WRAP;
     }
 
-    // Decaying opening activation pulse (1.0 -> 0.0 over 750ms)
+    // Decaying opening activation pulse (1.0 -> 0.0 over 850ms)
     let openWave = 0.0;
     if (!this._reducedMotion && this._openWaveStartMs >= 0) {
       const elapsed = nowMs - this._openWaveStartMs;
@@ -402,12 +437,17 @@ export class OracleAura {
 
     const gl = this.gl;
     const u = this.uniforms;
+    const cssW = this.canvas.width / Math.max(this._dpr, 1.0);
+    const cssH = this.canvas.height / Math.max(this._dpr, 1.0);
+    const ox = this._originX >= 0 ? this._originX : cssW * 0.5;
+    const oy = this._originY >= 0 ? this._originY : cssH * 0.5;
     gl.uniform1f(u.uTime, this._phase);
     gl.uniform2f(u.uResolution, this.canvas.width, this.canvas.height);
     gl.uniform1f(u.uDpr, this._dpr);
     gl.uniform1f(u.uIntensity, this._curIntensity);
     gl.uniform1f(u.uVisibility, this._curVisibility);
     gl.uniform1f(u.uOpenWave, openWave);
+    gl.uniform2f(u.uOrigin, ox, oy);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     if (this._curVisibility > 0.002 || this._targetVisibility > 0.0) {
