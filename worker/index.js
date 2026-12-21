@@ -8,8 +8,46 @@ const FALLBACK_CHAT_MODELS = [
   '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
 ];
 const MAX_QUERY_LENGTH = 400;
+const QDRANT_MIN_TOP_SCORE = 0.54;
+const QDRANT_SIGNAL_FLOOR = 0.47;
 
 const ALLOWED_HOST_SUFFIXES = ['loop.gv.uy', '.workers.dev', 'localhost', '127.0.0.1'];
+
+const FRONTIER_SITE_FACTS = [
+  'FRONTIER (loop.gv.uy) is an interactive 3D AI Flagship Model Hub & Portal with a zero-card minimalist design.',
+  `It tracks daily-verified flagship models (last verified ${LAST_CHECKED}) across 10 leading labs: 5 Global labs (OpenAI, Anthropic, DeepMind, xAI, Mistral) and 5 China labs (DeepSeek, Qwen, Kimi, Zhipu, MiniMax).`,
+  'Hovering any lab name triggers a real-time quantum particle morph into its current flagship model; the final stage links to open model hubs (Hugging Face, ModelScope, Ollama, Civitai) and the Briarhold 3D game world under BEYOND.',
+  'FRONTIER Oracle is the built-in semantic model advisor powered by Cloudflare Workers AI and Qdrant Cloud vector search, helping users compare flagship models and jump directly to the recommended lab.',
+].join(' ');
+
+const SITE_META_REGEX = new RegExp(
+  [
+    // Chinese site/portal questions
+    '(这个|这|本|当前)(网站|站点|网页|页面|项目|门户|平台|系统|工具)',
+    '(网站|站点|网页|frontier|oracle).{0,10}(干什么|做什么|干嘛|有什么用|是啥|是什么|怎么用|介绍|用途|功能)',
+    '(你是谁|你能干什么|你能做什么|你可以做什么|你怎么用|有什么功能)',
+    // English site/portal questions
+    '\\bwhat\\s+is\\s+(this\\s+)?(site|website|page|portal|app|project|frontier|oracle)\\b',
+    '\\bwhat\\s+(does|can)\\s+(this\\s+)?(site|website|portal|frontier|oracle)\\s+do\\b',
+    '\\b(about|explain|describe)\\s+(this\\s+)?(site|website|portal|frontier)\\b',
+    '\\bwho\\s+(made|built|created)\\s+(this|frontier)\\b',
+    '\\bhow\\s+does\\s+(this|frontier|oracle)\\s+work\\b',
+    '\\bbriarhold\\b',
+  ].join('|'),
+  'i'
+);
+
+const AI_DOMAIN_REGEX = new RegExp(
+  [
+    // Lab & model names
+    '\\b(openai|gpt|anthropic|claude|deepmind|gemini|xai|grok|mistral|deepseek|qwen|kimi|moonshot|zhipu|glm|minimax|llama|hugging\\s*face|modelscope|ollama|civitai)\\b',
+    // English AI / task keywords
+    '\\b(model|models|llm|llms|ai|agent|agents|agentic|coding|code|coder|programming|software|frontend|backend|webgl|three\\.?js|3d|game\\s*dev|vision|multimodal|context|window|token|tokens|open[-\\s]?weight|open[-\\s]?source|self[-\\s]?host|local|reasoning|math|science|research|benchmark|flagship|api|cost|cheap|fast|latency|video|audio|image|translation|writing|summarize|compare|recommend|best|strongest|top)\\b',
+    // Chinese AI / task keywords
+    '(模型|大模型|旗舰|实验室|开源|闭源|本地部署|私有化|推理|深度思考|写代码|代码|编程|开发|前端|后端|软件工程|长程|智能体|代理|上下文|多模态|视觉|识图|视频|音频|语音|写作|翻译|总结|数学|科研|科学|金融|性价比|便宜|速度快|推荐|对比|比较|最强|最好|哪个强|哪个好|用哪个|选哪个|适合|通义|千问|智谱|月之暗面|深度求索)',
+  ].join('|'),
+  'i'
+);
 
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -72,6 +110,20 @@ function sanitizeOutputText(text) {
     .replace(/^\s*#+\s*\d*\.?\s*/u, '')
     .replace(/\*\*/g, '')
     .trim();
+}
+
+function classifyPreIntent(query) {
+  const q = String(query || '').trim();
+  const isSiteMeta = SITE_META_REGEX.test(q);
+  const hasAiDomain = AI_DOMAIN_REGEX.test(q);
+
+  if (isSiteMeta && !hasAiDomain) {
+    return { mode: 'site_info', hasAiDomain: false };
+  }
+  if (isSiteMeta && /(这个|这|本)(网站|站点|网页|页面)|what\s+is\s+(this\s+)?(site|website|page|portal|frontier)/i.test(q)) {
+    return { mode: 'site_info', hasAiDomain };
+  }
+  return { mode: 'check_rag', hasAiDomain };
 }
 
 async function embedTexts(env, texts) {
@@ -151,8 +203,10 @@ function lexicalFallback(query, limit = 4) {
 /**
  * Pick the lab/model mentioned EARLIEST in the generated answer so the
  * primary recommendation (not a runner-up mentioned later) drives the MORPH action.
+ * Returns null if the answer did not actually recommend any lab/model.
  */
 function detectRecommendedLab(answerText, matches) {
+  if (!Array.isArray(matches) || matches.length === 0) return null;
   const lower = String(answerText || '').toLowerCase();
   let best = null;
   let earliestIdx = Infinity;
@@ -170,10 +224,41 @@ function detectRecommendedLab(answerText, matches) {
     }
   }
 
-  return best || matches[0] || null;
+  return best;
 }
 
-function buildMessages(query, matches) {
+function buildMessages(query, mode, matches) {
+  if (mode === 'site_info') {
+    const systemPrompt = [
+      'You are FRONTIER Oracle, the built-in semantic guide for the FRONTIER AI Portal.',
+      `Portal Facts: ${FRONTIER_SITE_FACTS}`,
+      'Answer the user question about this website directly, accurately, and concisely in 2 to 3 crisp sentences (under 90 words) in the exact same language as the user question.',
+      'Do NOT recommend a specific AI model unless the user asked for one.',
+      'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists.',
+    ].join(' ');
+
+    return [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: query },
+    ];
+  }
+
+  if (mode === 'off_topic') {
+    const systemPrompt = [
+      'You are FRONTIER Oracle, a specialized semantic model advisor embedded in the FRONTIER AI Portal.',
+      `Portal Facts: ${FRONTIER_SITE_FACTS}`,
+      'The user asked a question that appears unrelated to comparing or choosing flagship AI models.',
+      'Politely and concisely clarify in 1 to 2 crisp sentences (under 65 words), in the exact same language as the user question, that FRONTIER Oracle specializes in comparing and recommending flagship AI models tracked on this portal, and invite them to ask about a task such as coding, long-horizon agents, 3D/WebGL, open-weight deployment, or long-context reasoning.',
+      'Do NOT recommend any specific AI lab or model name.',
+      'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists.',
+    ].join(' ');
+
+    return [
+      { role: 'system', content: systemPrompt },
+      { role: 'user', content: query },
+    ];
+  }
+
   const contextBlock = matches
     .map(
       (m, i) =>
@@ -183,10 +268,12 @@ function buildMessages(query, matches) {
 
   const systemPrompt = [
     'You are FRONTIER Oracle, a concise editorial AI model advisor embedded in the FRONTIER portal.',
+    `Portal Facts: ${FRONTIER_SITE_FACTS}`,
     `Registry verified date: ${LAST_CHECKED}.`,
-    'Answer strictly using the provided Frontier flagship profiles.',
     'Reply in the exact same language as the user question in 2 to 3 crisp sentences (under 100 words).',
-    'Start immediately with the top recommended lab and exact flagship model name, explain why it fits, and optionally note one runner-up.',
+    'If the user asks about the FRONTIER website itself, answer using Portal Facts and do not recommend a model.',
+    'If the user question is unrelated to AI models, labs, or technical/creative tasks (such as weather, cooking, sports, or random small talk), politely explain that FRONTIER Oracle focuses on flagship AI model selection and do NOT force a model recommendation.',
+    'Otherwise, answer strictly using the retrieved Frontier flagship profiles: start immediately with the top recommended lab and exact flagship model name, explain why it fits, and optionally note one runner-up.',
     'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, numbered lists, or greetings.',
   ].join(' ');
 
@@ -213,7 +300,7 @@ async function runChatWithFallback(env, messages) {
       const res = await env.AI.run(model, {
         messages,
         max_tokens: 260,
-        temperature: 0.3,
+        temperature: 0.25,
       });
       const text = sanitizeOutputText(extractChatText(res));
       if (text) {
@@ -236,7 +323,7 @@ async function openChatStreamWithFallback(env, messages) {
       const stream = await env.AI.run(model, {
         messages,
         max_tokens: 260,
-        temperature: 0.3,
+        temperature: 0.25,
         stream: true,
       });
       if (stream && typeof stream.getReader === 'function') {
@@ -397,40 +484,69 @@ async function handleAsk(request, env) {
     body?.stream === true ||
     (request.headers.get('accept') || '').includes('text/event-stream');
 
-  let matches = null;
-  let source = 'registry-fallback';
+  const preIntent = classifyPreIntent(query);
+  let mode = preIntent.mode;
+  let matches = [];
+  let source = 'frontier-meta';
 
-  if (normalizeQdrantUrl(env.QDRANT_URL) && env.QDRANT_API_KEY) {
-    try {
-      const embedRes = await env.AI.run(env.EMBED_MODEL || DEFAULT_EMBED_MODEL, {
-        text: [query],
-      });
-      const vector = extractEmbeddingVector(embedRes);
-      if (vector) {
-        const qdrantHits = await searchQdrant(env, vector, 4);
-        if (qdrantHits && qdrantHits.length > 0) {
-          matches = qdrantHits;
-          source = 'qdrant';
+  if (mode === 'check_rag') {
+    let qdrantHits = null;
+
+    if (normalizeQdrantUrl(env.QDRANT_URL) && env.QDRANT_API_KEY) {
+      try {
+        const embedRes = await env.AI.run(env.EMBED_MODEL || DEFAULT_EMBED_MODEL, {
+          text: [query],
+        });
+        const vector = extractEmbeddingVector(embedRes);
+        if (vector) {
+          qdrantHits = await searchQdrant(env, vector, 4);
         }
+      } catch {
+        // Fall back gracefully if Qdrant is temporarily unreachable
       }
-    } catch {
-      // Fall back gracefully if Qdrant is temporarily unreachable or unseeded
+    }
+
+    if (qdrantHits && qdrantHits.length > 0) {
+      const topScore = typeof qdrantHits[0].score === 'number' ? qdrantHits[0].score : 0;
+      if (!preIntent.hasAiDomain && topScore < QDRANT_MIN_TOP_SCORE) {
+        mode = 'off_topic';
+        source = 'frontier-guard';
+        matches = [];
+      } else {
+        mode = 'model_advisor';
+        source = 'qdrant';
+        matches = qdrantHits;
+      }
+    } else {
+      const lexHits = lexicalFallback(query, 4);
+      const bestLex = lexHits[0]?.score || 0;
+      if (!preIntent.hasAiDomain && bestLex === 0) {
+        mode = 'off_topic';
+        source = 'frontier-guard';
+        matches = [];
+      } else {
+        mode = 'model_advisor';
+        source = 'registry-fallback';
+        matches = lexHits;
+      }
     }
   }
 
-  if (!matches) {
-    matches = lexicalFallback(query, 4);
-  }
-
-  const messages = buildMessages(query, matches);
-  const compactMatches = matches.slice(0, 3).map((m) => ({
-    lab: m.lab,
-    model: m.model,
-    region: m.region,
-    stage: m.stage,
-    url: m.url,
-    score: m.score ?? null,
-  }));
+  const messages = buildMessages(query, mode, matches);
+  const compactMatches =
+    mode === 'model_advisor'
+      ? matches
+          .filter((m, idx) => idx === 0 || m.score === null || m.score > 1 || m.score >= QDRANT_SIGNAL_FLOOR)
+          .slice(0, 3)
+          .map((m) => ({
+            lab: m.lab,
+            model: m.model,
+            region: m.region,
+            stage: m.stage,
+            url: m.url,
+            score: m.score ?? null,
+          }))
+      : [];
 
   if (wantsStream) {
     const encoder = new TextEncoder();
@@ -446,6 +562,7 @@ async function handleAsk(request, env) {
 
         try {
           sendEvent('meta', {
+            mode,
             source,
             matches: compactMatches,
             lastChecked: LAST_CHECKED,
@@ -499,32 +616,36 @@ async function handleAsk(request, env) {
           }
 
           const cleanFinal = sanitizeOutputText(fullText);
-          const topMatch = detectRecommendedLab(cleanFinal, matches);
+          const topMatch = mode === 'model_advisor' ? detectRecommendedLab(cleanFinal, matches) : null;
+          const finalMatches = topMatch ? compactMatches : [];
 
           sendEvent('done', {
+            mode: topMatch ? mode : mode === 'model_advisor' ? 'off_topic' : mode,
             answer: cleanFinal,
             recommendedLab: topMatch?.lab || null,
             recommendedModel: topMatch?.model || null,
             recommendedStage: topMatch?.stage ?? null,
             recommendedUrl: topMatch?.url || null,
-            matches: compactMatches,
-            source,
+            matches: finalMatches,
+            source: topMatch ? source : 'frontier-meta',
             chatModel: usedModel,
             lastChecked: LAST_CHECKED,
           });
         } catch (err) {
-          const top = matches[0];
-          const fallbackText = top
-            ? `${top.lab}'s ${top.model} is the closest match: ${top.summary}`
-            : `Oracle stream interrupted: ${err?.message || 'unknown error'}`;
+          const fallbackText =
+            mode === 'model_advisor' && matches[0]
+              ? `${matches[0].lab}'s ${matches[0].model} is the closest match: ${matches[0].summary}`
+              : `Oracle stream interrupted: ${err?.message || 'unknown error'}`;
+          const top = mode === 'model_advisor' ? matches[0] || null : null;
           sendEvent('delta', { text: fallbackText });
           sendEvent('done', {
+            mode,
             answer: fallbackText,
             recommendedLab: top?.lab || null,
             recommendedModel: top?.model || null,
             recommendedStage: top?.stage ?? null,
             recommendedUrl: top?.url || null,
-            matches: compactMatches,
+            matches: top ? compactMatches : [],
             source,
             lastChecked: LAST_CHECKED,
           });
@@ -552,7 +673,7 @@ async function handleAsk(request, env) {
     answer = result.text;
     usedModel = result.model;
   } catch (err) {
-    const top = matches[0];
+    const top = mode === 'model_advisor' ? matches[0] : null;
     if (top) {
       answer = `${top.lab}'s ${top.model}: ${top.summary}`;
     } else {
@@ -560,16 +681,17 @@ async function handleAsk(request, env) {
     }
   }
 
-  const topMatch = detectRecommendedLab(answer, matches);
+  const topMatch = mode === 'model_advisor' ? detectRecommendedLab(answer, matches) : null;
 
   return json({
+    mode: topMatch ? mode : mode === 'model_advisor' ? 'off_topic' : mode,
     answer,
     recommendedLab: topMatch?.lab || null,
     recommendedModel: topMatch?.model || null,
     recommendedStage: topMatch?.stage ?? null,
     recommendedUrl: topMatch?.url || null,
-    matches: compactMatches,
-    source,
+    matches: topMatch ? compactMatches : [],
+    source: topMatch ? source : 'frontier-meta',
     chatModel: usedModel,
     lastChecked: LAST_CHECKED,
   });
@@ -604,7 +726,12 @@ export default {
 
       return new Response('Not Found', { status: 404 });
     } catch (err) {
-      return json({ error: err?.message || 'Internal Worker error' }, 500);
+      return json(
+        {
+          error: err?.message || 'Internal Worker error',
+        },
+        500
+      );
     }
   },
 };

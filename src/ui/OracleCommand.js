@@ -227,7 +227,6 @@ export class OracleCommand {
       this._finishThinkingPhase();
     }
 
-    // Split into word + whitespace pieces so each freshly arrived token blooms smoothly
     const pieces = chunk.match(/\S+|\s+/g) || [chunk];
     const frag = document.createDocumentFragment();
     for (const piece of pieces) {
@@ -256,7 +255,6 @@ export class OracleCommand {
     const cleanFinal = String(finalText || '').trim();
     const cleanStreamed = String(streamedText || '').trim();
 
-    // Avoid re-rendering DOM if streamed tokens already match the settled answer
     if (cleanStreamed && cleanFinal === cleanStreamed) {
       return;
     }
@@ -282,7 +280,7 @@ export class OracleCommand {
   _renderSignals(matches = [], activeLab = null) {
     if (!this.signalsEl) return;
     this.signalsEl.innerHTML = '';
-    if (!matches.length) return;
+    if (!matches || !matches.length) return;
 
     matches.forEach((m, index) => {
       const btn = document.createElement('button');
@@ -332,7 +330,7 @@ export class OracleCommand {
     this._resetAnswerStream();
     if (this.signalsEl) this.signalsEl.innerHTML = '';
     this.actionsEl.innerHTML = '';
-    this.metaEl.textContent = 'EMBEDDING QUERY · QDRANT SEARCH';
+    this.metaEl.textContent = 'ANALYZING QUERY · FRONTIER ORACLE';
     this._startThinkingTimer('THINKING');
 
     try {
@@ -367,7 +365,6 @@ export class OracleCommand {
       let buffer = '';
       let currentEvent = 'message';
       let streamedText = '';
-      let latestMatches = [];
 
       while (true) {
         const { done, value } = await reader.read();
@@ -399,11 +396,16 @@ export class OracleCommand {
           }
 
           if (eventName === 'meta') {
-            latestMatches = payload.matches || [];
-            this._renderSignals(latestMatches, null);
+            this._renderSignals(payload.matches || [], null);
             this._setThinkingPhase('SYNTHESIZING');
-            const src = payload.source === 'qdrant' ? 'QDRANT VECTOR' : 'REGISTRY';
-            this.metaEl.textContent = `${src} · SYNTHESIZING`;
+            if (payload.mode === 'site_info') {
+              this.metaEl.textContent = 'FRONTIER PORTAL · SYNTHESIZING';
+            } else if (payload.mode === 'off_topic') {
+              this.metaEl.textContent = 'FRONTIER ORACLE · SYNTHESIZING';
+            } else {
+              const src = payload.source === 'qdrant' ? 'QDRANT VECTOR' : 'REGISTRY';
+              this.metaEl.textContent = `${src} · SYNTHESIZING`;
+            }
           } else if (eventName === 'delta') {
             const delta = payload.text || '';
             if (delta) {
@@ -414,7 +416,7 @@ export class OracleCommand {
             this._setStreamingState(false);
             const finalText = payload.answer || streamedText || 'No recommendation returned.';
             this._finalizeAnswer(finalText, streamedText);
-            this._renderSignals(payload.matches || latestMatches, payload.recommendedLab);
+            this._renderSignals(payload.matches || [], payload.recommendedLab);
             this._updateMeta(payload);
             this._renderActions(payload);
           }
@@ -438,7 +440,14 @@ export class OracleCommand {
   }
 
   _updateMeta(data) {
-    const sourceLabel = data.source === 'qdrant' ? 'QDRANT VECTOR · WORKERS AI' : 'REGISTRY · WORKERS AI';
+    let sourceLabel = 'FRONTIER ORACLE · WORKERS AI';
+    if (data.source === 'qdrant' && data.mode === 'model_advisor') {
+      sourceLabel = 'QDRANT VECTOR · WORKERS AI';
+    } else if (data.source === 'registry-fallback' && data.mode === 'model_advisor') {
+      sourceLabel = 'REGISTRY · WORKERS AI';
+    } else if (data.mode === 'site_info') {
+      sourceLabel = 'FRONTIER PORTAL · WORKERS AI';
+    }
     const dateLabel = String(data.lastChecked || '').replace(/-/g, '.');
     this.metaEl.textContent = dateLabel ? `${sourceLabel} · ${dateLabel}` : sourceLabel;
   }
