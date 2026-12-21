@@ -34,7 +34,7 @@ uniform float uOpenWave;        // [0.0..1.0] — decaying pulse: 1.0 on open ->
 uniform float uCloseWave;       // [0.0..1.0] — decaying pulse: 1.0 on close -> 0.0 over 920ms
 uniform float uSubmitWave;      // [0.0..1.0] — decaying pulse: 1.0 on submit -> 0.0 over 1150ms
 uniform vec2  uOrigin;          // Trigger center in CSS px (DOM top-left coordinates)
-uniform vec3  uSubmitOrigin;    // Input baseline (centerX, baselineY, halfWidth) in CSS px
+uniform vec2  uSubmitOrigin;    // Live text caret (caretX, caretY) in DOM top-left CSS px
 uniform float uSubmitBaseInten; // Intensity snapshot at submit time for causal edge surge
 
 // Smooth 6-stop Apple Intelligence Siri pastel-luminous palette
@@ -120,11 +120,11 @@ void main() {
   float submitW = clamp(uSubmitWave, 0.0, 1.0);
   float t = uTime;
 
-  // Pre-evaluate input-line capsule wavefront so perimeter edges surge ONLY as the wave arrives
+  // Pre-evaluate caret point-source wavefront so perimeter edges surge ONLY as the wave arrives
   float effInten = inten;
   float subProg = 0.0;
   float subRem = 0.0;
-  float subDSeg = 0.0;
+  float subDOrig = 0.0;
   float subMaxDist = 1.0;
   float subWaveR = 0.0;
   float subWaveW = 1.0;
@@ -140,22 +140,18 @@ void main() {
     float sCurve = subProg * subProg * (3.0 - 2.0 * subProg);
     float easeSubmit = mix(sCurve, cubicOut, 0.65);
 
-    // Input-baseline horizontal capsule (stadium) SDF in WebGL bottom-left CSS px
-    vec2 baseCss = vec2(uSubmitOrigin.x, resCss.y - uSubmitOrigin.y);
-    float hw = max(uSubmitOrigin.z, 24.0);
-    float dx = max(abs(fragCss.x - baseCss.x) - hw, 0.0);
-    float dy = fragCss.y - baseCss.y;
-    subDSeg = length(vec2(dx, dy));
-
-    float farDx = max(max(baseCss.x - hw, resCss.x - (baseCss.x + hw)), 0.0);
-    float farDy = max(baseCss.y, resCss.y - baseCss.y);
-    subMaxDist = max(length(vec2(farDx, farDy)), 1.0);
+    // Convert DOM top-left CSS px uSubmitOrigin into WebGL bottom-left CSS px space
+    vec2 caretCss = vec2(uSubmitOrigin.x, resCss.y - uSubmitOrigin.y);
+    vec2 farCorner = max(abs(caretCss), abs(resCss - caretCss));
+    subMaxDist = max(length(farCorner), 1.0);
+    subDOrig = length(fragCss - caretCss);
 
     subWaveR = easeSubmit * subMaxDist * 1.18;
-    subWaveW = max(mix(0.11, 0.27, easeSubmit) * subMaxDist, 1.0);
+    subWaveW = max(mix(0.08, 0.27, easeSubmit) * subMaxDist, 1.0);
 
-    // Physical causality: each edge pixel stays at pre-submit intensity until kissed by the wave
-    subEdgeSurge = smoothstep(subDSeg - subWaveW * 1.10, subDSeg + subWaveW * 0.35, subWaveR);
+    // Physical causality: gate t=0 to prevent near-edge bleed on narrow mobile viewports
+    float edgeArrival = smoothstep(subDOrig - subWaveW * 1.10, subDOrig + subWaveW * 0.35, subWaveR);
+    subEdgeSurge = edgeArrival * smoothstep(0.0, 0.04, subProg);
     effInten = mix(clamp(uSubmitBaseInten, 0.0, 1.0), inten, subEdgeSurge);
   }
 
@@ -291,23 +287,33 @@ void main() {
     col += min(cCloseWave * 1.12, vec3(1.0)) * waveAlpha + cCloseWash * washAlpha + cOrbPulse * orbAbsorb;
     alpha += waveAlpha + washAlpha + orbAbsorb;
   } else if (hasSubmitWave) {
-    // Input-baseline outward optical shockwave (uSubmitWave: 1.0 -> 0.0 over 1150ms)
+    // Single-point radial shockwave from exact live caret (uSubmitWave: 1.0 -> 0.0 over 1150ms)
     // Departs in Proposal A Warm-Key (#fb923c / #f3e6d6), cools through Glacial Ice,
     // and locks seamlessly into the active perimeter answering aura on impact.
-    float sFront = (subDSeg - subWaveR) / subWaveW;
+    float sFront = (subDOrig - subWaveR) / subWaveW;
     float frontGlow = exp(-sFront * sFront * 1.55);
 
     // Restrained inner wash dissolves quickly so center typography stays razor-crisp
-    float washMask = 1.0 - smoothstep(subWaveR - subWaveW * 0.55, subWaveR + subWaveW * 0.48, subDSeg);
+    float washMask = 1.0 - smoothstep(subWaveR - subWaveW * 0.55, subWaveR + subWaveW * 0.48, subDOrig);
     float fadeIn = smoothstep(0.0, 0.07, subProg);
     float frontEnv = fadeIn * pow(max(subRem, 0.0001), 1.15) * step(0.0005, subRem);
     float washEnv = fadeIn * pow(max(subRem, 0.0001), 1.65) * step(0.0005, subRem);
 
-    // Subtle perimeter impact bloom (0.24 cap avoids double-flash over ambient 0.46)
+    // Subtle perimeter impact bloom (0.24 cap avoids double-flash over active 0.88)
     float igniteEnv = subEdgeSurge * pow(max(subRem, 0.0001), 1.35) * step(0.0005, subRem);
     float igniteAlpha = edgeFalloff(dPerimPx, 32.0 * scale) * igniteEnv * 0.24;
 
-    float radNorm = clamp(subDSeg / subMaxDist, 0.0, 1.0);
+    // Brief Caret Ignition Pinpoint Halo (0–180ms out of 1150ms => subProg in [0.0, 0.1565])
+    float sparkNorm = clamp(subProg / 0.1565, 0.0, 1.0);
+    float sparkEnv = smoothstep(0.0, 0.18, sparkNorm) * (1.0 - smoothstep(0.28, 1.0, sparkNorm));
+    float sparkR = mix(14.0, 34.0, sparkNorm) * scale;
+    float sSpark = subDOrig / max(sparkR, 1.0);
+    float sparkAlpha = exp(-sSpark * sSpark * 1.65) * sparkEnv * 0.48;
+    const vec3 cSparkAmber = vec3(0.9843, 0.5725, 0.2353); // #fb923c Fresnel Amber
+    const vec3 cSparkIvory = vec3(0.9529, 0.9020, 0.8392); // #f3e6d6 Warm Ivory
+    vec3 cSpark = mix(cSparkIvory, cSparkAmber, smoothstep(0.0, 0.72, sSpark));
+
+    float radNorm = clamp(subDOrig / subMaxDist, 0.0, 1.0);
     float chromaU = clamp(0.58 * radNorm + 0.42 * subProg, 0.0, 1.0);
     vec3 cWarmCold = warmKeyColdEcho(chromaU);
     vec3 cSiriWave = siriPalette(huePhase + 0.16 * subProg + 0.28 * radNorm);
@@ -317,8 +323,11 @@ void main() {
     float waveAlpha = frontGlow * frontEnv * 0.34;
     float washAlpha = washMask * washEnv * 0.11;
 
-    col += min(cWave * 1.08, vec3(1.0)) * waveAlpha + cWash * washAlpha + baseCol * igniteAlpha;
-    alpha += waveAlpha + washAlpha + igniteAlpha;
+    col += min(cWave * 1.08, vec3(1.0)) * waveAlpha
+         + cWash * washAlpha
+         + baseCol * igniteAlpha
+         + cSpark * sparkAlpha;
+    alpha += waveAlpha + washAlpha + igniteAlpha + sparkAlpha;
   }
 
   // Strict premultiplied-alpha invariant (rgb <= alpha)
@@ -359,7 +368,6 @@ export class OracleAura {
     this._originY = -1;
     this._submitOriginX = -1;
     this._submitOriginY = -1;
-    this._submitHalfW = 180;
     this._submitBaseInten = AMBIENT_INTENSITY;
 
     this._rafId = 0;
@@ -534,13 +542,9 @@ export class OracleAura {
     if (origin && Number.isFinite(origin.x) && Number.isFinite(origin.y)) {
       this._submitOriginX = origin.x - rect.left;
       this._submitOriginY = origin.y - rect.top;
-      this._submitHalfW = Number.isFinite(origin.halfWidth)
-        ? Math.max(24, origin.halfWidth)
-        : Math.min(340, cssW * 0.32);
     } else {
       this._submitOriginX = cssW * 0.5;
       this._submitOriginY = cssH * 0.45;
-      this._submitHalfW = Math.min(340, cssW * 0.32);
     }
   }
 
@@ -674,7 +678,7 @@ export class OracleAura {
       }
     }
 
-    // Decaying input-baseline submit shockwave (1.0 -> 0.0 over 1150ms)
+    // Decaying caret point-source submit shockwave (1.0 -> 0.0 over 1150ms)
     let submitWave = 0.0;
     if (!this._reducedMotion && this._submitWaveStartMs >= 0) {
       const elapsed = nowMs - this._submitWaveStartMs;
@@ -702,7 +706,7 @@ export class OracleAura {
     gl.uniform1f(u.uCloseWave, closeWave);
     gl.uniform1f(u.uSubmitWave, submitWave);
     gl.uniform2f(u.uOrigin, ox, oy);
-    gl.uniform3f(u.uSubmitOrigin, sx, sy, this._submitHalfW);
+    gl.uniform2f(u.uSubmitOrigin, sx, sy);
     gl.uniform1f(u.uSubmitBaseInten, this._submitBaseInten);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 

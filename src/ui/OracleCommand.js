@@ -18,6 +18,134 @@ const PRESET_PROMPTS = [
   { label: '1M Context', query: 'Which flagship models combine a 1M context window with native vision?' },
 ];
 
+const MIRROR_TYPOGRAPHY_PROPS = [
+  'direction',
+  'unicodeBidi',
+  'fontFamily',
+  'fontSize',
+  'fontStyle',
+  'fontVariant',
+  'fontWeight',
+  'fontStretch',
+  'fontKerning',
+  'fontFeatureSettings',
+  'fontVariationSettings',
+  'fontSizeAdjust',
+  'letterSpacing',
+  'wordSpacing',
+  'textTransform',
+  'textIndent',
+  'textRendering',
+  'lineHeight',
+  'tabSize',
+];
+
+let _caretMirror = null;
+
+function ensureCaretMirror() {
+  if (_caretMirror && _caretMirror.el.isConnected) return _caretMirror;
+
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = [
+    'position:fixed',
+    'top:-9999px',
+    'left:-9999px',
+    'visibility:hidden',
+    'pointer-events:none',
+    'white-space:pre',
+    'margin:0',
+    'padding:0',
+    'border:0',
+    'box-sizing:content-box',
+    'overflow:visible',
+    'width:auto',
+    'height:auto',
+    'contain:layout style',
+  ].join(';');
+
+  const beforeNode = document.createTextNode('');
+  const markerEl = document.createElement('span');
+  markerEl.textContent = '\u200b';
+  markerEl.style.cssText = 'display:inline;padding:0;margin:0;border:0;';
+  const afterNode = document.createTextNode('');
+
+  el.appendChild(beforeNode);
+  el.appendChild(markerEl);
+  el.appendChild(afterNode);
+  document.body.appendChild(el);
+
+  _caretMirror = { el, beforeNode, markerEl, afterNode, styleSig: '' };
+  return _caretMirror;
+}
+
+function getInputCaretViewportPoint(inputEl, { preferEnd = false } = {}) {
+  const rect = inputEl.getBoundingClientRect();
+  const cs = window.getComputedStyle(inputEl);
+
+  const borderL = parseFloat(cs.borderLeftWidth) || 0;
+  const borderR = parseFloat(cs.borderRightWidth) || 0;
+  const borderT = parseFloat(cs.borderTopWidth) || 0;
+  const borderB = parseFloat(cs.borderBottomWidth) || 0;
+
+  const padL = parseFloat(cs.paddingLeft) || 0;
+  const padR = parseFloat(cs.paddingRight) || 0;
+  const padT = parseFloat(cs.paddingTop) || 0;
+  const padB = parseFloat(cs.paddingBottom) || 0;
+
+  const contentLeft = rect.left + borderL + padL;
+  const contentRight = Math.max(contentLeft, rect.right - borderR - padR);
+  const contentTop = rect.top + borderT + padT;
+  const contentHeight = Math.max(0, rect.height - borderT - borderB - padT - padB);
+  const y = contentTop + contentHeight * 0.5;
+
+  const value = inputEl.value ?? '';
+  let caretIndex = value.length;
+  if (!preferEnd) {
+    const start = inputEl.selectionStart;
+    const end = inputEl.selectionEnd;
+    const isFocused = document.activeElement === inputEl;
+    if (typeof start === 'number' && typeof end === 'number') {
+      caretIndex = isFocused && inputEl.selectionDirection === 'backward' ? start : end;
+    } else if (typeof end === 'number') {
+      caretIndex = end;
+    } else if (typeof start === 'number') {
+      caretIndex = start;
+    }
+    caretIndex = Math.max(0, Math.min(value.length, caretIndex));
+  }
+
+  let rawX;
+  if (value.length === 0) {
+    rawX = cs.direction === 'rtl' ? contentRight : contentLeft;
+  } else {
+    const mirror = ensureCaretMirror();
+    let sig = '';
+    for (let i = 0; i < MIRROR_TYPOGRAPHY_PROPS.length; i += 1) {
+      sig += `${cs[MIRROR_TYPOGRAPHY_PROPS[i]]}|`;
+    }
+    if (mirror.styleSig !== sig) {
+      const targetStyle = mirror.el.style;
+      for (let i = 0; i < MIRROR_TYPOGRAPHY_PROPS.length; i += 1) {
+        const prop = MIRROR_TYPOGRAPHY_PROPS[i];
+        targetStyle[prop] = cs[prop];
+      }
+      mirror.styleSig = sig;
+    }
+
+    mirror.beforeNode.nodeValue = value.slice(0, caretIndex);
+    mirror.afterNode.nodeValue = value.slice(caretIndex);
+
+    const mirrorRect = mirror.el.getBoundingClientRect();
+    const markerRect = mirror.markerEl.getBoundingClientRect();
+    const markerX = markerRect.left - mirrorRect.left;
+    rawX = contentLeft + markerX - (inputEl.scrollLeft || 0);
+  }
+
+  const x = Math.min(Math.max(rawX, contentLeft), contentRight);
+  return { x, y };
+}
+
 export class OracleCommand {
   constructor({ onLocate } = {}) {
     this.onLocate = onLocate;
@@ -73,7 +201,7 @@ export class OracleCommand {
       btn.textContent = preset.label;
       btn.addEventListener('click', () => {
         this.inputEl.value = preset.query;
-        this.submit(preset.query);
+        this.submit(preset.query, { fromPreset: true });
       });
       this.presetsEl.appendChild(btn);
     }
@@ -167,22 +295,25 @@ export class OracleCommand {
     }, 960);
   }
 
-  _getSubmitOrigin() {
-    const el = this.formEl || this.inputEl;
-    if (el) {
-      const rect = el.getBoundingClientRect();
+  _getSubmitOrigin({ fromPreset = false } = {}) {
+    if (this.inputEl) {
+      const rect = this.inputEl.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) {
+        return getInputCaretViewportPoint(this.inputEl, { preferEnd: fromPreset });
+      }
+    }
+    if (this.formEl) {
+      const rect = this.formEl.getBoundingClientRect();
       if (rect.width > 0 || rect.height > 0) {
         return {
           x: rect.left + rect.width * 0.5,
-          y: rect.bottom,
-          halfWidth: rect.width * 0.5,
+          y: rect.top + rect.height * 0.5,
         };
       }
     }
     return {
       x: window.innerWidth * 0.5,
       y: window.innerHeight * 0.45,
-      halfWidth: Math.min(340, window.innerWidth * 0.32),
     };
   }
 
@@ -196,9 +327,16 @@ export class OracleCommand {
     }
   }
 
-  _triggerSubmitFlash() {
+  _triggerSubmitFlash(origin) {
     if (!this.formEl) return;
     this._clearSubmitFlash();
+    if (origin && Number.isFinite(origin.x)) {
+      const formRect = this.formEl.getBoundingClientRect();
+      if (formRect.width > 0) {
+        const relX = Math.min(Math.max(origin.x - formRect.left, 0), formRect.width);
+        this.formEl.style.setProperty('--submit-caret-x', `${relX.toFixed(1)}px`);
+      }
+    }
     // Restart baseline ignition keyframe cleanly on rapid consecutive submits
     void this.formEl.offsetWidth;
     this.formEl.classList.add('is-submitting');
@@ -392,7 +530,7 @@ export class OracleCommand {
     });
   }
 
-  async submit(query) {
+  async submit(query, { fromPreset = false } = {}) {
     const cleanQuery = String(query || '').trim();
     if (!cleanQuery) return;
     query = cleanQuery;
@@ -403,12 +541,13 @@ export class OracleCommand {
     const controller = new AbortController();
     this.abortController = controller;
 
+    const caretOrigin = this._getSubmitOrigin({ fromPreset });
     this.resultEl.classList.add('is-visible');
-    this._triggerSubmitFlash();
+    this._triggerSubmitFlash(caretOrigin);
     this._setStreamingState(true);
-    // Launch input-baseline shockwave before switching aura target to 'active'
-    // so the shader snapshots pre-submit intensity and ignites edges on wave arrival
-    if (this.aura) this.aura.triggerSubmitWave(this._getSubmitOrigin());
+    // Launch single-point radial shockwave from exact live caret before switching aura
+    // target to 'active' so the shader snapshots pre-submit intensity and ignites edges on arrival
+    if (this.aura) this.aura.triggerSubmitWave(caretOrigin);
     this._setAuraState('active');
     this.particleStream.startStreaming();
     if (this.signalsEl) this.signalsEl.innerHTML = '';

@@ -1162,8 +1162,9 @@ h1 {
   animation: oracle-beam 1.6s linear infinite;
 }
 
-/* Synchronized Warm-Key Fresnel Amber ignition -> Cold-Echo streaming handoff on submit */
+/* Synchronized Warm-Key Fresnel Amber ignition radiating from live caret X -> Cold-Echo streaming */
 .oracle-form.is-submitting::after {
+  transform-origin: var(--submit-caret-x, 50%) center;
   animation:
     oracle-submit-baseline 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards,
     oracle-beam 1.6s linear 240ms infinite;
@@ -1185,14 +1186,23 @@ h1 {
 @keyframes oracle-submit-baseline {
   0% {
     transform: scaleX(1) scaleY(1);
+    background-image:
+      radial-gradient(28px 10px at var(--submit-caret-x, 50%) 50%, rgba(243, 230, 214, 0.0), rgba(251, 146, 60, 0.0) 100%),
+      linear-gradient(90deg, rgba(251, 146, 60, 0.78), rgba(243, 230, 214, 0.88), rgba(56, 189, 248, 0.78));
     box-shadow: 0 0 0 rgba(251, 146, 60, 0);
   }
   12% {
     transform: scaleX(1) scaleY(1.7);
+    background-image:
+      radial-gradient(72px 14px at var(--submit-caret-x, 50%) 50%, rgba(243, 230, 214, 0.96), rgba(251, 146, 60, 0.82) 45%, rgba(251, 146, 60, 0.0) 100%),
+      linear-gradient(90deg, rgba(251, 146, 60, 0.78), rgba(243, 230, 214, 0.88), rgba(56, 189, 248, 0.78));
     box-shadow: 0 0 18px rgba(251, 146, 60, 0.66), 0 0 6px rgba(243, 230, 214, 0.58);
   }
   55% {
     transform: scaleX(1) scaleY(1.15);
+    background-image:
+      radial-gradient(260px 14px at var(--submit-caret-x, 50%) 50%, rgba(124, 200, 240, 0.42), rgba(56, 189, 248, 0.0) 100%),
+      linear-gradient(90deg, rgba(251, 146, 60, 0.78), rgba(243, 230, 214, 0.88), rgba(56, 189, 248, 0.78));
     box-shadow: 0 0 16px rgba(124, 200, 240, 0.54);
   }
   100% {
