@@ -14,10 +14,10 @@ const QDRANT_SIGNAL_FLOOR = 0.47;
 const ALLOWED_HOST_SUFFIXES = ['loop.gv.uy', '.workers.dev', 'localhost', '127.0.0.1'];
 
 const FRONTIER_SITE_FACTS = [
-  'FRONTIER (loop.gv.uy) is an interactive 3D AI Flagship Model Hub & Portal with a zero-card minimalist design.',
-  `It tracks daily-verified flagship models (last verified ${LAST_CHECKED}) across 10 leading labs: 5 Global labs (OpenAI, Anthropic, DeepMind, xAI, Mistral) and 5 China labs (DeepSeek, Qwen, Kimi, Zhipu, MiniMax).`,
-  'Hovering any lab name triggers a real-time quantum particle morph into its current flagship model; the final stage links to open model hubs (Hugging Face, ModelScope, Ollama, Civitai) and the Briarhold 3D game world under BEYOND.',
-  'FRONTIER Oracle is the built-in semantic model advisor powered by Cloudflare Workers AI and Qdrant Cloud vector search, helping users compare flagship models and jump directly to the recommended lab.',
+  'FRONTIER is an interactive 3D portal and daily-verified flagship AI model index.',
+  `It curates the latest flagship models (verified ${LAST_CHECKED}) across 10 leading global and Chinese AI labs: OpenAI, Anthropic, DeepMind, xAI, Mistral, DeepSeek, Qwen, Kimi, Zhipu, and MiniMax.`,
+  'Hovering any lab name reveals its current flagship model, and the portal also connects to open model hubs (Hugging Face, ModelScope, Ollama, Civitai) and the Briarhold 3D game world under BEYOND.',
+  'FRONTIER Oracle is the built-in AI model advisor that helps visitors compare flagship models for specific tasks and jump straight to the matching lab.',
 ].join(' ');
 
 const SITE_META_REGEX = new RegExp(
@@ -234,6 +234,7 @@ function buildMessages(query, mode, matches) {
       `Portal Facts: ${FRONTIER_SITE_FACTS}`,
       'Answer the user question about this website directly, accurately, and concisely in 2 to 3 crisp sentences (under 90 words) in the exact same language as the user question.',
       'Do NOT recommend a specific AI model unless the user asked for one.',
+      'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
       'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists.',
     ].join(' ');
 
@@ -250,6 +251,7 @@ function buildMessages(query, mode, matches) {
       'The user asked a question that appears unrelated to comparing or choosing flagship AI models.',
       'Politely and concisely clarify in 1 to 2 crisp sentences (under 65 words), in the exact same language as the user question, that FRONTIER Oracle specializes in comparing and recommending flagship AI models tracked on this portal, and invite them to ask about a task such as coding, long-horizon agents, 3D/WebGL, open-weight deployment, or long-context reasoning.',
       'Do NOT recommend any specific AI lab or model name.',
+      'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
       'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists.',
     ].join(' ');
 
@@ -274,6 +276,7 @@ function buildMessages(query, mode, matches) {
     'If the user asks about the FRONTIER website itself, answer using Portal Facts and do not recommend a model.',
     'If the user question is unrelated to AI models, labs, or technical/creative tasks (such as weather, cooking, sports, or random small talk), politely explain that FRONTIER Oracle focuses on flagship AI model selection and do NOT force a model recommendation.',
     'Otherwise, answer strictly using the retrieved Frontier flagship profiles: start immediately with the top recommended lab and exact flagship model name, explain why it fits, and optionally note one runner-up.',
+    'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
     'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, numbered lists, or greetings.',
   ].join(' ');
 
@@ -462,7 +465,7 @@ async function handleAsk(request, env) {
   }
 
   if (!env.AI) {
-    return json({ error: 'Workers AI binding is not configured.' }, 503);
+    return json({ error: 'Oracle service is temporarily unavailable.' }, 503);
   }
 
   let body;
@@ -514,7 +517,7 @@ async function handleAsk(request, env) {
         matches = [];
       } else {
         mode = 'model_advisor';
-        source = 'qdrant';
+        source = 'frontier-index';
         matches = qdrantHits;
       }
     } else {
@@ -526,7 +529,7 @@ async function handleAsk(request, env) {
         matches = [];
       } else {
         mode = 'model_advisor';
-        source = 'registry-fallback';
+        source = 'frontier-index';
         matches = lexHits;
       }
     }
@@ -628,14 +631,13 @@ async function handleAsk(request, env) {
             recommendedUrl: topMatch?.url || null,
             matches: finalMatches,
             source: topMatch ? source : 'frontier-meta',
-            chatModel: usedModel,
             lastChecked: LAST_CHECKED,
           });
         } catch (err) {
           const fallbackText =
             mode === 'model_advisor' && matches[0]
               ? `${matches[0].lab}'s ${matches[0].model} is the closest match: ${matches[0].summary}`
-              : `Oracle stream interrupted: ${err?.message || 'unknown error'}`;
+              : 'Oracle is temporarily unavailable. Please try again in a moment.';
           const top = mode === 'model_advisor' ? matches[0] || null : null;
           sendEvent('delta', { text: fallbackText });
           sendEvent('done', {
@@ -677,7 +679,7 @@ async function handleAsk(request, env) {
     if (top) {
       answer = `${top.lab}'s ${top.model}: ${top.summary}`;
     } else {
-      return json({ error: `AI generation failed: ${err?.message || 'unknown error'}` }, 502);
+      return json({ error: 'Oracle is temporarily unavailable.' }, 502);
     }
   }
 
@@ -692,7 +694,6 @@ async function handleAsk(request, env) {
     recommendedUrl: topMatch?.url || null,
     matches: topMatch ? compactMatches : [],
     source: topMatch ? source : 'frontier-meta',
-    chatModel: usedModel,
     lastChecked: LAST_CHECKED,
   });
 }
@@ -728,7 +729,7 @@ export default {
     } catch (err) {
       return json(
         {
-          error: err?.message || 'Internal Worker error',
+          error: 'Service temporarily unavailable',
         },
         500
       );

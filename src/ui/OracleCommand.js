@@ -2,10 +2,10 @@
  * OracleCommand — Zero-Card Atmospheric Streaming Command Line for FRONTIER
  *
  * Opens via the top-right ORACLE trigger or '/' shortcut.
- * Streams real-time SSE tokens from /api/ask (Cloudflare Workers AI + Qdrant Cloud)
- * with live thinking telemetry (THINKING 0.0s), quantum particle-to-glyph streaming
- * condensation (ParticleTextStream), clickable vector-match signals, and cross-page
- * spotlight linkage to MagneticScrollController + SwarmTextMorph.
+ * Streams real-time SSE tokens from /api/ask with live thinking telemetry
+ * (THINKING 0.0s), quantum particle-to-glyph streaming condensation
+ * (ParticleTextStream), clickable match signals, and cross-page spotlight
+ * linkage to MagneticScrollController + SwarmTextMorph.
  */
 
 import { ParticleTextStream } from './ParticleTextStream.js';
@@ -358,12 +358,11 @@ export class OracleCommand {
             this._renderSignals(payload.matches || [], null);
             this._setThinkingPhase('SYNTHESIZING');
             if (payload.mode === 'site_info') {
-              this.metaEl.textContent = 'FRONTIER PORTAL · SYNTHESIZING';
+              this.metaEl.textContent = 'FRONTIER · SYNTHESIZING';
             } else if (payload.mode === 'off_topic') {
               this.metaEl.textContent = 'FRONTIER ORACLE · SYNTHESIZING';
             } else {
-              const src = payload.source === 'qdrant' ? 'QDRANT VECTOR' : 'REGISTRY';
-              this.metaEl.textContent = `${src} · SYNTHESIZING`;
+              this.metaEl.textContent = 'FRONTIER ORACLE · SYNTHESIZING';
             }
           } else if (eventName === 'delta') {
             const delta = payload.text || '';
@@ -391,20 +390,18 @@ export class OracleCommand {
       this._hideThinkingBar();
       this._setStreamingState(false);
       this.particleStream.setStatic(`Oracle offline: ${err.message}`);
-      this.metaEl.textContent = 'CHECK WORKER AI & QDRANT SECRETS';
+      this.metaEl.textContent = 'ORACLE TEMPORARILY UNAVAILABLE';
     } finally {
       this.abortController = null;
     }
   }
 
   _updateMeta(data) {
-    let sourceLabel = 'FRONTIER ORACLE · WORKERS AI';
-    if (data.source === 'qdrant' && data.mode === 'model_advisor') {
-      sourceLabel = 'QDRANT VECTOR · WORKERS AI';
-    } else if (data.source === 'registry-fallback' && data.mode === 'model_advisor') {
-      sourceLabel = 'REGISTRY · WORKERS AI';
-    } else if (data.mode === 'site_info') {
-      sourceLabel = 'FRONTIER PORTAL · WORKERS AI';
+    let sourceLabel = 'FRONTIER ORACLE';
+    if (data.mode === 'site_info') {
+      sourceLabel = 'FRONTIER PORTAL';
+    } else if (data.mode === 'model_advisor') {
+      sourceLabel = 'FRONTIER ORACLE · VERIFIED';
     }
     const dateLabel = String(data.lastChecked || '').replace(/-/g, '.');
     this.metaEl.textContent = dateLabel ? `${sourceLabel} · ${dateLabel}` : sourceLabel;
