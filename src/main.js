@@ -3,7 +3,7 @@ import { AetherScene } from './scene/AetherScene.js';
 import { InteractionEngine } from './ui/InteractionEngine.js';
 import { SwarmTextMorph } from './ui/SwarmTextMorph.js';
 import { MagneticScrollController } from './ui/MagneticScrollController.js';
-import { FLAGSHIP_MODELS } from './data/flagshipModels.js';
+import { FLAGSHIP_MODELS, LAST_CHECKED } from './data/flagshipModels.js';
 
 // Free-flowing, unhurried autonomous rhythms (seconds)
 const FORMATION_INTERVAL = 8.2;
@@ -35,6 +35,21 @@ function boot() {
   let autoPointerBlend = 1.0;
 
   const hudScrollFill = document.getElementById('scroll-progress-fill');
+
+  // Hydrate bottom horizon footer with daily verified date from flagshipModels.js
+  const checkedDateEl = document.getElementById('registry-checked-date');
+  const registryStampEl = document.getElementById('registry-stamp');
+  if (checkedDateEl && LAST_CHECKED) {
+    const iso = String(LAST_CHECKED).trim();
+    checkedDateEl.setAttribute('datetime', iso);
+    checkedDateEl.textContent = iso.replace(/-/g, '.');
+    if (registryStampEl) {
+      registryStampEl.title = `Flagship models verified on ${iso}`;
+      const now = new Date();
+      const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      registryStampEl.classList.toggle('is-today', iso === localToday);
+    }
+  }
 
   // Touch & click toggle support for the footer bottom-left BEYOND portal
   const beyondPortal = document.getElementById('beyond-portal');

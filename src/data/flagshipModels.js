@@ -4,8 +4,11 @@
  * Edit any model name below to update the hover particle-swarm morph target.
  * The SwarmTextMorph engine automatically re-samples glyph geometry and adapts width.
  *
- * Last verified: 2026-12-18
+ * Update `LAST_CHECKED` (YYYY-MM-DD) each day after verifying flagship releases;
+ * it is displayed automatically in the bottom horizon footer bar.
  */
+export const LAST_CHECKED = '2026-12-20';
+
 export const FLAGSHIP_MODELS = {
   // Section 2 — Global AI Labs (Left Wing)
   OpenAI: 'GPT-6.3 Astra',
