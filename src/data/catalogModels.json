@@ -1,0 +1,1228 @@
+{
+  "updatedAt": "2026-12-21",
+  "description": "Extended catalog of non-flagship, sibling, and previous-generation AI models for FRONTIER AI semantic search (Qdrant). Kept separate from benchmarks.json so daily flagship updates remain untouched.",
+  "models": [
+    {
+      "id": 101,
+      "lab": "Zhipu",
+      "model": "GLM-5.1",
+      "aliases": ["glm5.1", "glm-5.1", "glm 5.1", "zhipu glm-5.1", "智谱5.1"],
+      "releaseDate": "2026-04-07",
+      "stage": 2,
+      "url": "https://z.ai/blog/glm-5.1",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 203000,
+        "modalities": ["text"],
+        "pricePer1M": 2.15,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 84.5,
+        "agents": 84.0,
+        "reasoning": 81.5,
+        "math": 82.0,
+        "vision": 0,
+        "longContext": 72.0,
+        "chinese": 90.0,
+        "creative": 82.0,
+        "speed": 78.0,
+        "value": 81.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 86.2,
+        "artificialAnalysisIndex": null
+      },
+      "strengths": [
+        "long-horizon agentic coding",
+        "SWE-Bench Pro (58.4%)",
+        "Terminal-Bench 2.0 (63.5%-69.0%)",
+        "MIT open-weight 754B MoE",
+        "cybersecurity (CyberGym 68.7%)"
+      ],
+      "summary": "Zhipu's April 2026 MIT-licensed 754B MoE (~40B active) upgrade to GLM-5, reaching 58.4% on SWE-Bench Pro, 63.5% on Terminal-Bench 2.0 (Terminus-2), 68.7% on CyberGym, and 86.2% on GPQA Diamond at $2.15/1M blended.",
+      "notes": "Text-only with a ~203K context window and official API pricing of $1.40/$4.40 per 1M tokens; superseded in 1M context, native vision/video, and frontier intelligence by later GLM-5.3 and flagship GLM-5.4."
+    },
+    {
+      "id": 102,
+      "lab": "Zhipu",
+      "model": "GLM-5",
+      "aliases": ["glm5", "glm-5", "glm 5", "zhipu glm-5", "智谱5"],
+      "releaseDate": "2026-02-11",
+      "stage": 2,
+      "url": "https://z.ai/blog/glm-5",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 200000,
+        "modalities": ["text"],
+        "pricePer1M": 1.55,
+        "outputTokPerSec": 84
+      },
+      "scores": {
+        "coding": 81.5,
+        "agents": 80.5,
+        "reasoning": 79.5,
+        "math": 80.5,
+        "vision": 0,
+        "longContext": 71.0,
+        "chinese": 89.0,
+        "creative": 80.5,
+        "speed": 81.0,
+        "value": 85.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": 77.8,
+        "liveCodeBench": null,
+        "gpqaDiamond": 86.0,
+        "artificialAnalysisIndex": 28
+      },
+      "strengths": [
+        "MIT open-weight 744B MoE",
+        "SWE-bench Verified 77.8%",
+        "agentic engineering baseline",
+        "84 tok/s output speed",
+        "lower launch price than GLM-5.1"
+      ],
+      "summary": "Zhipu's February 2026 MIT-licensed 744B MoE (40B active) base model for the GLM-5 family, posting 77.8% on SWE-bench Verified, 86.0% on GPQA Diamond, and 84 tok/s at $1.55/1M blended.",
+      "notes": "Text-only 200K-context model that plateaus earlier on long multi-step loops than GLM-5.1 and lacks the 1M context and multimodal upgrades of GLM-5.3-Flash and flagship GLM-5.4."
+    },
+    {
+      "id": 103,
+      "lab": "Zhipu",
+      "model": "GLM-5.3-Flash",
+      "aliases": ["glm5.3-flash", "glm-5.3-flash", "glm 5.3 flash", "glm5.3 flash", "智谱5.3-flash"],
+      "releaseDate": "2026-08-26",
+      "stage": 2,
+      "url": "https://artificialanalysis.ai/models/glm-5-3-flash",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 1000000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 0.24,
+        "outputTokPerSec": 64
+      },
+      "scores": {
+        "coding": 82.0,
+        "agents": 81.5,
+        "reasoning": 80.5,
+        "math": 79.5,
+        "vision": 83.0,
+        "longContext": 89.0,
+        "chinese": 90.5,
+        "creative": 81.0,
+        "speed": 76.0,
+        "value": 96.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 42
+      },
+      "strengths": [
+        "MIT open-weight 320B/18B MoE",
+        "1M context window",
+        "native vision input",
+        "ultra-low API cost ($0.24/1M)",
+        "strong value per dollar"
+      ],
+      "summary": "Zhipu's August 2026 MIT-licensed 320B MoE (18B active) multimodal sibling with 1M context, native vision input, and $0.15/$0.50 per 1M token pricing ($0.24 blended).",
+      "notes": "Scored 42 on AA Intelligence Index v4.3 (different scale from v5.1); high per-task latency (64 tok/s, 86.9s TTFT on AA) and trails flagship GLM-5.4 in peak capability."
+    },
+    {
+      "id": 104,
+      "lab": "DeepSeek",
+      "model": "DeepSeek-V4-Pro",
+      "aliases": ["deepseek-v4-pro", "deepseek v4 pro", "ds-v4-pro", "deepseek v4"],
+      "releaseDate": "2026-08-13",
+      "stage": 2,
+      "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 1000000,
+        "modalities": ["text"],
+        "pricePer1M": 1.98,
+        "outputTokPerSec": 100
+      },
+      "scores": {
+        "coding": 86.5,
+        "agents": 86.0,
+        "reasoning": 85.0,
+        "math": 85.5,
+        "vision": 0,
+        "longContext": 90.0,
+        "chinese": 92.0,
+        "creative": 83.0,
+        "speed": 85.0,
+        "value": 84.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 42
+      },
+      "strengths": [
+        "1.6T MoE (49B active) MIT open-weight",
+        "1M context with compact KV cache",
+        "100 tok/s output speed",
+        "97% cache-hit & 50% off-peak discounts",
+        "strong reasoning & coding"
+      ],
+      "summary": "DeepSeek's August 2026 MIT-licensed 1.6T-parameter (49B active) MoE model featuring a 1M-token context window, 100 tok/s throughput, and $1.98/1M peak blended API pricing ($0.99 off-peak).",
+      "notes": "Text-only and much heavier to self-host than flagship DeepSeek-V4.1-Flash (552B/16B active, 246 tok/s, native vision, $0.525/1M peak)."
+    },
+    {
+      "id": 105,
+      "lab": "DeepSeek",
+      "model": "DeepSeek-V3.2",
+      "aliases": ["deepseek-v3.2", "deepseek v3.2", "ds-v3.2", "deepseek v3"],
+      "releaseDate": "2025-12-01",
+      "stage": 2,
+      "url": "https://llm-stats.com/models/deepseek-v3.2",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 128000,
+        "modalities": ["text"],
+        "pricePer1M": 0.29,
+        "outputTokPerSec": 38
+      },
+      "scores": {
+        "coding": 79.0,
+        "agents": 77.0,
+        "reasoning": 78.5,
+        "math": 79.0,
+        "vision": 0,
+        "longContext": 66.0,
+        "chinese": 89.0,
+        "creative": 79.0,
+        "speed": 65.0,
+        "value": 95.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": 73.1,
+        "liveCodeBench": null,
+        "gpqaDiamond": 82.4,
+        "artificialAnalysisIndex": null
+      },
+      "strengths": [
+        "MIT open-weight 685B MoE",
+        "very low API cost ($0.11-$0.29/1M)",
+        "SWE-bench Verified 73.1%",
+        "DeepSeek Sparse Attention",
+        "broad third-party router support"
+      ],
+      "summary": "DeepSeek's December 2025 MIT-licensed 685B MoE (37B active) release achieving 73.1% on SWE-bench Verified and 82.4% on GPQA Diamond at $0.29/1M blended.",
+      "notes": "Capped at 128K context and slower throughput (27-38 tok/s), superseded in context length, vision, and speed by DeepSeek-V4-Pro and flagship DeepSeek-V4.1-Flash."
+    },
+    {
+      "id": 106,
+      "lab": "DeepSeek",
+      "model": "DeepSeek-R1",
+      "aliases": ["deepseek-r1", "deepseek r1", "ds-r1", "r1"],
+      "releaseDate": "2025-01-20",
+      "stage": 2,
+      "url": "https://atomic.chat/models/deepseek-r1",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 128000,
+        "modalities": ["text"],
+        "pricePer1M": 2.2,
+        "outputTokPerSec": 130
+      },
+      "scores": {
+        "coding": 72.0,
+        "agents": 68.0,
+        "reasoning": 76.0,
+        "math": 78.0,
+        "vision": 0,
+        "longContext": 64.0,
+        "chinese": 86.0,
+        "creative": 74.0,
+        "speed": 88.0,
+        "value": 78.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": 49.2,
+        "liveCodeBench": 65.9,
+        "gpqaDiamond": 71.5,
+        "artificialAnalysisIndex": null
+      },
+      "strengths": [
+        "landmark MIT open-weight reasoning",
+        "chain-of-thought math & code",
+        "fast third-party hosting (130 tok/s)",
+        "distilled small model ecosystem",
+        "broad local deployment support"
+      ],
+      "summary": "DeepSeek's January 2025 MIT-licensed 671B/685B MoE reasoning model scoring 71.5% on GPQA Diamond, 65.9% on LiveCodeBench, and 49.2% on SWE-bench Verified.",
+      "notes": "Legacy 2025 generation with 128K context and higher blended API cost ($2.20/1M) than newer DeepSeek-V3.2 and flagship DeepSeek-V4.1-Flash."
+    },
+    {
+      "id": 107,
+      "lab": "Qwen",
+      "model": "Qwen4-35B-A3B",
+      "aliases": ["qwen4-35b-a3b", "qwen4 35b a3b", "qwen 4 35b", "qwen4-35b", "千问4-35b"],
+      "releaseDate": "2026-12-04",
+      "stage": 2,
+      "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Apache 2.0",
+        "contextWindow": 1000000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 0.14,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 80.5,
+        "agents": 80.0,
+        "reasoning": 79.0,
+        "math": 79.0,
+        "vision": 82.0,
+        "longContext": 89.0,
+        "chinese": 91.5,
+        "creative": 80.0,
+        "speed": 93.0,
+        "value": 98.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null
+      },
+      "strengths": [
+        "Apache 2.0 35B/3B active MoE",
+        "ultra-cheap ($0.14/1M blended)",
+        "1M context with sparse attention",
+        "local 64GB Mac friendly (~34GB Q4)",
+        "native vision & configurable effort"
+      ],
+      "summary": "Alibaba's December 2026 Apache 2.0-licensed 35B MoE (3B active) Qwen4 sibling featuring 1M context, native vision, and ultra-low $0.06/$0.36 per 1M token pricing ($0.14 blended).",
+      "notes": "Fits locally in ~34GB at 4-bit quantization and leads the <128B class on Terminal-Bench 4.1, trading peak frontier accuracy against proprietary flagship Qwen4-Max."
+    },
+    {
+      "id": 108,
+      "lab": "Qwen",
+      "model": "Qwen3.8-27B",
+      "aliases": ["qwen3.8-27b", "qwen 3.8 27b", "qwen3.8", "千问3.8-27b"],
+      "releaseDate": "2026-08-13",
+      "stage": 2,
+      "url": "https://huggingface.co/Qwen/Qwen3.8-27B",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Apache 2.0",
+        "contextWindow": 262000,
+        "modalities": ["text", "vision", "video"],
+        "pricePer1M": 1.13,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 80.0,
+        "agents": 78.5,
+        "reasoning": 80.0,
+        "math": 80.5,
+        "vision": 85.0,
+        "longContext": 76.0,
+        "chinese": 91.0,
+        "creative": 80.5,
+        "speed": 79.0,
+        "value": 87.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null
+      },
+      "strengths": [
+        "dense 27B Apache 2.0 open-weight",
+        "native text, image & video input",
+        "single-GPU (~17GB Q4) local deploy",
+        "strong data analytics (38/43 Plotly)",
+        "262K context window"
+      ],
+      "summary": "Alibaba's August 2026 Apache 2.0-licensed dense 27B multimodal model supporting text, image, and video over a 262K context window at $0.50/$3.00 per 1M tokens ($1.13 blended).",
+      "notes": "Dense 27B active weights make it slower and pricier per token than MoE Qwen4-35B-A3B ($0.14/1M), with 262K context vs Qwen4-Max's 1M."
+    },
+    {
+      "id": 109,
+      "lab": "Qwen",
+      "model": "Qwen3-Coder 480B-A35B",
+      "aliases": ["qwen3-coder", "qwen3 coder", "qwen3-coder-480b-a35b", "千问3-coder"],
+      "releaseDate": "2025-07-22",
+      "stage": 2,
+      "url": "https://openrouter.ai/qwen/qwen3-coder",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Apache 2.0",
+        "contextWindow": 262000,
+        "modalities": ["text"],
+        "pricePer1M": 0.48,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 81.0,
+        "agents": 76.0,
+        "reasoning": 74.0,
+        "math": 75.0,
+        "vision": 0,
+        "longContext": 74.0,
+        "chinese": 88.0,
+        "creative": 74.0,
+        "speed": 84.0,
+        "value": 93.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": 1356,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 38
+      },
+      "strengths": [
+        "Apache 2.0 480B/35B coding MoE",
+        "budget API rate ($0.48/1M blended)",
+        "262K context window",
+        "tool calling & structured output",
+        "strong cost efficiency"
+      ],
+      "summary": "Alibaba's July 2025 Apache 2.0-licensed 480B MoE (35B active) coding specialist with 262K context and budget $0.30/$1.00 per 1M token pricing ($0.48 blended).",
+      "notes": "Lacks a dedicated reasoning mode and is dated relative to Qwen3.8/Qwen4, scoring 1356 on LMArena Text in late-2026 registries."
+    },
+    {
+      "id": 110,
+      "lab": "Kimi",
+      "model": "Kimi K3",
+      "aliases": ["kimi k3", "kimi-k3", "kimik3", "moonshot kimi k3"],
+      "releaseDate": "2026-07-16",
+      "stage": 2,
+      "url": "https://huggingface.co/moonshotai/Kimi-K3",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Kimi K3 License",
+        "contextWindow": 1000000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 6.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 88.0,
+        "agents": 88.5,
+        "reasoning": 88.0,
+        "math": 86.5,
+        "vision": 88.0,
+        "longContext": 92.5,
+        "chinese": 93.0,
+        "creative": 87.0,
+        "speed": 72.0,
+        "value": 74.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 44
+      },
+      "strengths": [
+        "2.8T native multimodal open-weight MoE",
+        "1M context window",
+        "strong agentic & reasoning depth",
+        "bilingual Chinese & English",
+        "downloadable weights"
+      ],
+      "summary": "Moonshot AI's July 2026 2.8T-parameter open-weight native multimodal model with 1M context, scoring 44 on Artificial Analysis Intelligence Index v4.3 at $3.00/$15.00 per 1M tokens ($6.00 blended).",
+      "notes": "Pricier ($6.00/1M blended) than newer flagship Kimi K3.1 Pro ($4.00/1M) and carries custom commercial threshold terms under the Kimi K3 License."
+    },
+    {
+      "id": 111,
+      "lab": "Kimi",
+      "model": "Kimi K2.5",
+      "aliases": ["kimi k2.5", "kimi-k2.5", "kimik2.5", "moonshot kimi k2.5"],
+      "releaseDate": "2026-01-27",
+      "stage": 2,
+      "url": "https://huggingface.co/moonshotai/Kimi-K2.5",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Modified MIT",
+        "contextWindow": 262000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 0.9,
+        "outputTokPerSec": 88
+      },
+      "scores": {
+        "coding": 84.0,
+        "agents": 83.0,
+        "reasoning": 83.5,
+        "math": 82.5,
+        "vision": 84.0,
+        "longContext": 76.0,
+        "chinese": 91.0,
+        "creative": 83.0,
+        "speed": 83.0,
+        "value": 91.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": 76.8,
+        "liveCodeBench": 85.0,
+        "gpqaDiamond": 87.6,
+        "artificialAnalysisIndex": null
+      },
+      "strengths": [
+        "open-weight native multimodal",
+        "76.8% SWE-bench & 85% LiveCodeBench",
+        "87.6% GPQA Diamond",
+        "affordable third-party rate ($0.90/1M)",
+        "88 tok/s throughput"
+      ],
+      "summary": "Moonshot AI's January 2026 open-weight native multimodal agentic model (262K context) delivering 76.8% SWE-bench Verified, 85.0% LiveCodeBench, and 87.6% GPQA Diamond at $0.90/1M blended.",
+      "notes": "Over 4x cheaper than flagship Kimi K3.1 Pro via third-party hosts, though capped at 262K context and behind K3.1 Pro on long-horizon reasoning."
+    },
+    {
+      "id": 112,
+      "lab": "MiniMax",
+      "model": "MiniMax M2.7",
+      "aliases": ["minimax m2.7", "minimax-m2.7", "m2.7", "海螺m2.7"],
+      "releaseDate": "2026-03-25",
+      "stage": 2,
+      "url": "https://huggingface.co/MiniMaxAI/MiniMax-M2.7",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Open-Weight (HF)",
+        "contextWindow": 200000,
+        "modalities": ["text"],
+        "pricePer1M": 0.53,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 83.0,
+        "agents": 82.5,
+        "reasoning": 82.5,
+        "math": 81.5,
+        "vision": 0,
+        "longContext": 72.0,
+        "chinese": 90.0,
+        "creative": 82.0,
+        "speed": 84.0,
+        "value": 93.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 87.0,
+        "artificialAnalysisIndex": 50
+      },
+      "strengths": [
+        "87.0% GPQA Diamond",
+        "SWE-Bench Pro 56.2% & Terminal-Bench 57.0%",
+        "low blended API price ($0.53/1M)",
+        "open weights published on Hugging Face",
+        "strong cost-to-intelligence ratio"
+      ],
+      "summary": "MiniMax's March 2026 open-weight text model achieving 87.0% on GPQA Diamond, 56.2% on SWE-Bench Pro, and 57.0% on Terminal-Bench 2.0 at $0.30/$1.20 per 1M tokens ($0.53 blended).",
+      "notes": "Text-only 200K-context prior generation; superseded in 1M context, native vision/video, and agentic coding by flagship MiniMax M4."
+    },
+    {
+      "id": 113,
+      "lab": "MiniMax",
+      "model": "MiniMax M2.5",
+      "aliases": ["minimax m2.5", "minimax-m2.5", "m2.5", "海螺m2.5"],
+      "releaseDate": "2026-02-12",
+      "stage": 2,
+      "url": "https://huggingface.co/MiniMaxAI/MiniMax-M2.5",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 200000,
+        "modalities": ["text"],
+        "pricePer1M": 0.53,
+        "outputTokPerSec": 100
+      },
+      "scores": {
+        "coding": 82.5,
+        "agents": 81.0,
+        "reasoning": 79.5,
+        "math": 79.0,
+        "vision": 0,
+        "longContext": 72.0,
+        "chinese": 89.0,
+        "creative": 80.5,
+        "speed": 86.0,
+        "value": 93.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": 80.2,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 42
+      },
+      "strengths": [
+        "MIT open-weight coding model",
+        "80.2% SWE-bench Verified",
+        "100 tok/s output throughput",
+        "low $0.53/1M blended price",
+        "200K context window"
+      ],
+      "summary": "MiniMax's February 2026 MIT-licensed coding model posting 80.2% on SWE-bench Verified and 100 tok/s throughput at $0.53/1M blended.",
+      "notes": "Text-only 200K-context predecessor to MiniMax M2.7 and multimodal flagship MiniMax M4."
+    },
+    {
+      "id": 114,
+      "lab": "OpenAI",
+      "model": "GPT-6.2 Sol",
+      "aliases": ["gpt-6.2 sol", "gpt6.2 sol", "gpt-6.2-sol", "gpt 6.2 sol", "sol 6.2"],
+      "releaseDate": "2026-11-17",
+      "stage": 1,
+      "url": "https://developers.openai.com/api/docs/pricing",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 922000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 4.0,
+        "outputTokPerSec": 63
+      },
+      "scores": {
+        "coding": 91.5,
+        "agents": 90.0,
+        "reasoning": 91.0,
+        "math": 90.0,
+        "vision": 90.0,
+        "longContext": 90.0,
+        "chinese": 86.0,
+        "creative": 90.5,
+        "speed": 76.0,
+        "value": 85.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null
+      },
+      "strengths": [
+        "mid-tier GPT-6 workhorse",
+        "agentic coding & domain analysis",
+        "4x cheaper than GPT-6.3 Astra",
+        "922K context window",
+        "configurable reasoning effort"
+      ],
+      "summary": "OpenAI's November 2026 mid-tier workhorse at $2/$10 per 1M tokens ($4.00 blended), ranking #6 on BenchLM (85.4) with 63 tok/s average throughput and 922K context.",
+      "notes": "Trades roughly 10 BenchLM points vs flagship GPT-6.3 Astra ($16/1M blended) for 4x lower token cost; 30-40% background API discounts available."
+    },
+    {
+      "id": 115,
+      "lab": "OpenAI",
+      "model": "GPT-6.1 Terra",
+      "aliases": ["gpt-6.1 terra", "gpt6.1 terra", "gpt-6.1-terra", "gpt 6.1 terra", "terra 6.1"],
+      "releaseDate": "2026-10-26",
+      "stage": 1,
+      "url": "https://developers.openai.com/api/docs/pricing",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 922000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 2.0,
+        "outputTokPerSec": 62
+      },
+      "scores": {
+        "coding": 87.5,
+        "agents": 87.0,
+        "reasoning": 86.5,
+        "math": 85.5,
+        "vision": 89.0,
+        "longContext": 89.5,
+        "chinese": 84.5,
+        "creative": 87.0,
+        "speed": 76.0,
+        "value": 89.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null
+      },
+      "strengths": [
+        "visual reasoning & computer use",
+        "low-cost extraction ($2.00/1M)",
+        "922K context window",
+        "none-effort fast mode",
+        "8x cheaper than GPT-6.3 Astra"
+      ],
+      "summary": "OpenAI's October 2026 model targeting visual reasoning and computer use at $1/$5 per 1M tokens ($2.00 blended), ranking #11 on BenchLM (80.8) with 62 tok/s throughput.",
+      "notes": "Half the per-token price of GPT-6.2 Sol, though max reasoning effort emits more tokens ($0.96 vs $1.01/task on AA), narrowing real-world savings."
+    },
+    {
+      "id": 116,
+      "lab": "OpenAI",
+      "model": "GPT-6 Luna",
+      "aliases": ["gpt-6 luna", "gpt6 luna", "gpt-6-luna", "luna"],
+      "releaseDate": "2026-09-22",
+      "stage": 1,
+      "url": "https://openrouter.ai/openai/gpt-6-luna",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1050000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 0.2,
+        "outputTokPerSec": 81
+      },
+      "scores": {
+        "coding": 74.0,
+        "agents": 73.0,
+        "reasoning": 71.0,
+        "math": 71.0,
+        "vision": 76.0,
+        "longContext": 88.0,
+        "chinese": 78.0,
+        "creative": 76.0,
+        "speed": 83.0,
+        "value": 97.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 19
+      },
+      "strengths": [
+        "ultra-low cost ($0.20/1M blended)",
+        "1.05M context window",
+        "81 tok/s throughput",
+        "high-volume classification & routing",
+        "batch API discounts"
+      ],
+      "summary": "OpenAI's budget GPT-6 tier at $0.10/$0.50 per 1M tokens ($0.20 blended) with 1.05M context and 81 tok/s throughput.",
+      "notes": "Scores 19 on the Artificial Analysis Intelligence Index; best suited for high-volume routing, extraction, or lightweight summarization rather than deep reasoning."
+    },
+    {
+      "id": 117,
+      "lab": "Anthropic",
+      "model": "Claude Opus 5.5",
+      "aliases": ["claude opus 5.5", "opus 5.5", "claude-opus-5-5", "opus5.5"],
+      "releaseDate": "2026-09-22",
+      "stage": 1,
+      "url": "https://platform.claude.com/docs/en/models/opus-5-5/overview",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 8.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 92.5,
+        "agents": 93.0,
+        "reasoning": 93.0,
+        "math": 91.0,
+        "vision": 88.0,
+        "longContext": 92.0,
+        "chinese": 86.0,
+        "creative": 91.5,
+        "speed": 82.0,
+        "value": 79.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": 1355,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 55
+      },
+      "strengths": [
+        "agentic coding & adaptive thinking",
+        "AA Intelligence Index 55",
+        "1M context / 128K output",
+        "half the price of Claude Fable 5.2",
+        "optional 2.5x Fast mode"
+      ],
+      "summary": "Anthropic's active Opus tier with 1M context and 128K output at $4/$20 per 1M tokens ($8.00 blended), scoring 55 on Artificial Analysis Intelligence Index (Max) and 1355 on Arena Coding Index.",
+      "notes": "Half the standard cost of flagship Claude Fable 5.2 ($16/1M blended) and ranked #8 on BenchLM (82.5 vs 93.2); Fast mode raises speed up to 2.5x at $8/$40."
+    },
+    {
+      "id": 118,
+      "lab": "Anthropic",
+      "model": "Claude Sonnet 5.5",
+      "aliases": ["claude sonnet 5.5", "sonnet 5.5", "claude-sonnet-5-5", "sonnet5.5"],
+      "releaseDate": "2026-09-28",
+      "stage": 1,
+      "url": "https://platform.claude.com/docs/en/models/sonnet-5-5/overview",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 4.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 89.5,
+        "agents": 89.5,
+        "reasoning": 88.0,
+        "math": 86.5,
+        "vision": 87.0,
+        "longContext": 91.0,
+        "chinese": 85.0,
+        "creative": 89.0,
+        "speed": 88.0,
+        "value": 86.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null
+      },
+      "strengths": [
+        "balanced speed & coding intelligence",
+        "Terminal-Bench 4.0 (70.6%)",
+        "1M context / 128K output",
+        "4x cheaper than Claude Fable 5.2",
+        "30%+ faster than Sonnet 5"
+      ],
+      "summary": "Anthropic's September 2026 mid-tier model with 1M context at $2/$10 per 1M tokens ($4.00 blended), scoring 70.6% on Terminal-Bench 4.0 and 55.5% on CursorBench 4.0.",
+      "notes": "Ranked #17 on BenchLM (77.5) at one-fourth the price of Claude Fable 5.2; Anthropic notes Xhigh effort outperforms Max effort on some evaluations."
+    },
+    {
+      "id": 119,
+      "lab": "Anthropic",
+      "model": "Claude Haiku 5.5",
+      "aliases": ["claude haiku 5.5", "haiku 5.5", "claude-haiku-5-5", "haiku5.5"],
+      "releaseDate": "2026-10-07",
+      "stage": 1,
+      "url": "https://www.anthropic.com/claude-haiku-5-5",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 0.2,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 80.0,
+        "agents": 81.0,
+        "reasoning": 77.5,
+        "math": 76.5,
+        "vision": 80.0,
+        "longContext": 85.0,
+        "chinese": 80.0,
+        "creative": 81.0,
+        "speed": 95.0,
+        "value": 97.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null
+      },
+      "strengths": [
+        "fastest & cheapest Claude tier",
+        "ultra-low $0.20/1M up to 100K ctx",
+        "high-volume coding subagents",
+        "1M context with adjustable effort",
+        "real-time support & browser tasks"
+      ],
+      "summary": "Anthropic's October 2026 fastest, lowest-cost Claude tier with 1M context and adjustable effort, priced at $0.10/$0.50 per 1M tokens ($0.20 blended) up to 100K tokens.",
+      "notes": "Pricing jumps 5x to $0.50/$2.50 per 1M tokens above 100K input tokens; ideal as a fast subagent paired with Opus 5.5 or Sonnet 5.5."
+    },
+    {
+      "id": 120,
+      "lab": "DeepMind",
+      "model": "Gemini 4 Neon",
+      "aliases": ["gemini 4 neon", "gemini4 neon", "gemini-4-neon", "neon"],
+      "releaseDate": "2026-11-18",
+      "stage": 1,
+      "url": "https://cloud.google.com/model-garden/pricing",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": ["text", "vision", "audio", "video"],
+        "pricePer1M": 6.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 94.5,
+        "agents": 93.5,
+        "reasoning": 95.0,
+        "math": 94.5,
+        "vision": 95.5,
+        "longContext": 94.5,
+        "chinese": 88.5,
+        "creative": 91.5,
+        "speed": 88.0,
+        "value": 87.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 59
+      },
+      "strengths": [
+        "fast Gemini 4 reasoning tier",
+        "native omnimodal (text/vision/audio/video)",
+        "#3 on BenchLM (92.7) & 59 AA Index",
+        "25% cheaper than Gemini 4 Carbon",
+        "strong long-horizon agents"
+      ],
+      "summary": "DeepMind's November 2026 fast Gemini 4 reasoning model at $3/$15 per 1M tokens ($6.00 blended), ranking #3 overall on BenchLM (92.7) with 59 AA Index and native omnimodal input.",
+      "notes": "25% cheaper than flagship Gemini 4 Carbon ($8.00/1M blended) while edging it on BenchLM (92.7 vs 88.9) and Vending-Bench 2; reasoning tokens bill as output."
+    },
+    {
+      "id": 121,
+      "lab": "DeepMind",
+      "model": "Gemini 4 Hydrogen",
+      "aliases": ["gemini 4 hydrogen", "gemini4 hydrogen", "gemini-4-hydrogen", "hydrogen"],
+      "releaseDate": "2026-11-12",
+      "stage": 1,
+      "url": "https://cloud.google.com/model-garden/pricing",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": ["text", "vision", "audio", "video"],
+        "pricePer1M": 3.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 88.5,
+        "agents": 87.5,
+        "reasoning": 88.5,
+        "math": 88.0,
+        "vision": 91.0,
+        "longContext": 92.0,
+        "chinese": 86.0,
+        "creative": 86.5,
+        "speed": 89.0,
+        "value": 90.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 54
+      },
+      "strengths": [
+        "everyday Gemini 4 tier ($3.00/1M)",
+        "native omnimodal 1M context",
+        "54 AA Intelligence Index",
+        "Terminal-Bench 4.1 (57%)",
+        "free-tier eligible"
+      ],
+      "summary": "DeepMind's November 2026 everyday Gemini 4 tier at $1.50/$7.50 per 1M tokens ($3.00 blended), scoring 54 on Artificial Analysis Intelligence Index v5.0.1 and 58.8 on HLE-Diamond.",
+      "notes": "Half the price of Gemini 4 Neon and 62.5% cheaper than Gemini 4 Carbon, though ranked lower on BenchLM (#14 at 78.9)."
+    },
+    {
+      "id": 122,
+      "lab": "DeepMind",
+      "model": "Gemini 3.8 Flash",
+      "aliases": ["gemini 3.8 flash", "gemini-3.8-flash", "3.8 flash"],
+      "releaseDate": "2026-09-02",
+      "stage": 1,
+      "url": "https://aissist.io/insights/google-gemini-pricing",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1048576,
+        "modalities": ["text", "vision", "audio", "video"],
+        "pricePer1M": 1.5,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 82.0,
+        "agents": 80.0,
+        "reasoning": 81.0,
+        "math": 82.0,
+        "vision": 89.0,
+        "longContext": 92.0,
+        "chinese": 84.0,
+        "creative": 82.0,
+        "speed": 91.0,
+        "value": 91.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null
+      },
+      "strengths": [
+        "long video understanding (LVBench 87.8%)",
+        "finance & legal analysis",
+        "1M+ omnimodal context",
+        "Terminal-Bench 2.1 (89.4%)",
+        "customizable reasoning effort"
+      ],
+      "summary": "DeepMind's September 2026 high-efficiency omnimodal Flash model with 1M+ context, scoring 87.8% on LVBench long video and 61.4% on Vals Finance Agent v2.",
+      "notes": "Promotional $1.50/1M blended rate ($0.75/$3.75) doubles to $3.00/1M on Jan 1, 2027, and it trails Gemini 4 siblings sharply on Terminal-Bench 4.0 (19.1%)."
+    },
+    {
+      "id": 123,
+      "lab": "xAI",
+      "model": "Grok 4.6",
+      "aliases": ["grok 4.6", "grok-4.6", "grok4.6"],
+      "releaseDate": "2026-08-12",
+      "stage": 1,
+      "url": "https://openrouter.ai/x-ai/grok-4.6",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 500000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 3.0,
+        "outputTokPerSec": 79
+      },
+      "scores": {
+        "coding": 83.5,
+        "agents": 82.5,
+        "reasoning": 83.0,
+        "math": 82.0,
+        "vision": 80.5,
+        "longContext": 76.0,
+        "chinese": 76.5,
+        "creative": 79.5,
+        "speed": 80.0,
+        "value": 83.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 94.9,
+        "artificialAnalysisIndex": 61
+      },
+      "strengths": [
+        "94.9% GPQA Diamond (High)",
+        "agentic token efficiency",
+        "Terminal-Bench 2.1 (88.4%)",
+        "500K context at $3.00/1M",
+        "real-time X/web grounding"
+      ],
+      "summary": "xAI's August 2026 reasoning model delivering 94.9% on GPQA Diamond (High), 88.4% on Terminal-Bench 2.1, and 79 tok/s at $2/$6 per 1M tokens ($3.00 blended).",
+      "notes": "Succeeded by flagship Grok 4.7 at the same $2/$6 headline rate; note AA Index 61 reflects the mid-2026 index scale and cache-hit pricing rose to $0.50/1M."
+    },
+    {
+      "id": 124,
+      "lab": "xAI",
+      "model": "Grok 4.5",
+      "aliases": ["grok 4.5", "grok-4.5", "grok4.5"],
+      "releaseDate": "2026-07-08",
+      "stage": 1,
+      "url": "https://docs.x.ai/developers/release-notes",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 500000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 3.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 80.5,
+        "agents": 79.5,
+        "reasoning": 80.0,
+        "math": 79.5,
+        "vision": 78.5,
+        "longContext": 75.5,
+        "chinese": 75.5,
+        "creative": 78.0,
+        "speed": 79.0,
+        "value": 81.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 56
+      },
+      "strengths": [
+        "configurable low/medium/high effort",
+        "500K context window",
+        "EU API console availability",
+        "lower cache-hit rate ($0.30/1M)",
+        "coding & knowledge work"
+      ],
+      "summary": "xAI's July 2026 prior-generation reasoning model with configurable effort, EU API availability, and 500K context at $2/$6 per 1M tokens ($3.00 blended).",
+      "notes": "Trails Grok 4.6 and flagship Grok 4.7 at the same $2/$6 headline rate, though its $0.30/1M cache-hit fee was lower than Grok 4.6's $0.50/1M."
+    },
+    {
+      "id": 125,
+      "lab": "Mistral",
+      "model": "Mistral Large 4",
+      "aliases": ["mistral large 4", "mistral-large-4", "mistral-large-4-0", "ml4"],
+      "releaseDate": "2026-10-06",
+      "stage": 1,
+      "url": "https://openrouter.ai/mistralai/mistral-large-4-0",
+      "meta": {
+        "region": "Global",
+        "openWeight": true,
+        "license": "Modified MIT (non-commercial restriction)",
+        "contextWindow": 1000000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 1.05,
+        "outputTokPerSec": 91
+      },
+      "scores": {
+        "coding": 82.0,
+        "agents": 80.5,
+        "reasoning": 81.5,
+        "math": 80.5,
+        "vision": 82.5,
+        "longContext": 89.5,
+        "chinese": 77.0,
+        "creative": 81.5,
+        "speed": 84.0,
+        "value": 90.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": 61.7,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 38
+      },
+      "strengths": [
+        "open-weight 1.05T MoE (52B active)",
+        "1M context / 256K output",
+        "SWE-bench Verified 61.7%",
+        "EU regional routing & 97.1% B3 security",
+        "91 tok/s at $1.05/1M blended"
+      ],
+      "summary": "Mistral's October 2026 open-weight 1.05T MoE (52B active) multimodal model with 1M context, 91 tok/s throughput, and 61.7% SWE-bench Verified at $0.70/$2.10 per 1M tokens ($1.05 blended).",
+      "notes": "Replaced deprecated Mistral Large 3; carries a Modified MIT non-commercial restriction and is slower and pricier than newer flagship Mistral 5 Flash ($0.308/1M, 175 tok/s)."
+    },
+    {
+      "id": 126,
+      "lab": "Mistral",
+      "model": "Mistral 5 Nano",
+      "aliases": ["mistral 5 nano", "mistral-5-nano", "mistral5 nano"],
+      "releaseDate": "2026-12-17",
+      "stage": 1,
+      "url": "https://mistral.ai/news/mistral-5/",
+      "meta": {
+        "region": "Global",
+        "openWeight": true,
+        "license": "Open-Weight (Mistral 5 Preview)",
+        "contextWindow": 1000000,
+        "modalities": ["text", "vision"],
+        "pricePer1M": 0.154,
+        "outputTokPerSec": 221
+      },
+      "scores": {
+        "coding": 81.5,
+        "agents": 79.5,
+        "reasoning": 79.0,
+        "math": 79.0,
+        "vision": 81.0,
+        "longContext": 89.0,
+        "chinese": 75.0,
+        "creative": 78.0,
+        "speed": 96.5,
+        "value": 98.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 33
+      },
+      "strengths": [
+        "single-GPU 95.2B/6.7B active MoE",
+        "221 tok/s throughput",
+        "ultra-low $0.154/1M blended price",
+        "1M context / 256K output",
+        "open-weight self-hosting"
+      ],
+      "summary": "Mistral's December 2026 preview 95.2B MoE (6.7B active) open-weight model built with NVIDIA that fits on a single H100/H200 at $0.105/$0.30 per 1M tokens ($0.154 blended) and 221 tok/s.",
+      "notes": "Compact preview sibling beneath Mistral 5 Flash (AA Index 33 vs Flash's 37-40); preview weights, pricing, and license terms may change before GA."
+    }
+  ]
+}
