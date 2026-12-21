@@ -9,6 +9,7 @@
  */
 
 import { ParticleTextStream } from './ParticleTextStream.js';
+import { OracleAura } from './OracleAura.js';
 
 const PRESET_PROMPTS = [
   { label: 'Coding & Agents', query: 'Which flagship model leads in coding and long-horizon agents?' },
@@ -54,6 +55,7 @@ export class OracleCommand {
       this.answerEl,
       this.particleCanvasEl
     );
+    this.aura = this.auraEl ? new OracleAura(this.auraEl) : null;
 
     this._renderPresets();
     this._bindEvents();
@@ -112,8 +114,12 @@ export class OracleCommand {
   }
 
   _setAuraState(state) {
-    if (!this.auraEl) return;
-    this.auraEl.dataset.state = state;
+    if (this.auraEl) this.auraEl.dataset.state = state;
+    if (this.aura) this.aura.setState(state);
+  }
+
+  _settleAura() {
+    this._setAuraState(this.isOpen ? 'ambient' : 'idle');
   }
 
   open() {
@@ -122,7 +128,8 @@ export class OracleCommand {
     this.veilEl.classList.add('is-open');
     this.veilEl.setAttribute('aria-hidden', 'false');
     if (this.triggerEl) this.triggerEl.setAttribute('aria-expanded', 'true');
-    this._setAuraState('awake');
+    this._setAuraState('ambient');
+    if (this.aura) this.aura.triggerActivationWave();
     requestAnimationFrame(() => {
       this.inputEl.focus();
       this.inputEl.select();
@@ -166,7 +173,6 @@ export class OracleCommand {
     this.thinkingEl.setAttribute('aria-hidden', 'false');
     this.thinkingEl.classList.remove('is-settled');
     this.thinkingEl.classList.add('is-active');
-    this._setAuraState('thinking');
     if (this.thinkLabelEl) this.thinkLabelEl.textContent = label;
     if (this.thinkTimeEl) this.thinkTimeEl.textContent = '0.0s';
 
@@ -199,9 +205,6 @@ export class OracleCommand {
     if (!this.thinkingEl) return;
     this.thinkingEl.classList.remove('is-active');
     this.thinkingEl.classList.add('is-settled');
-    if (this.isStreaming) {
-      this._setAuraState('streaming');
-    }
     if (this.thinkLabelEl) this.thinkLabelEl.textContent = 'THOUGHT FOR';
     if (this.thinkTimeEl) this.thinkTimeEl.textContent = `${this._thinkElapsedSec.toFixed(1)}s`;
   }
@@ -299,10 +302,12 @@ export class OracleCommand {
     if (this.abortController) {
       this.abortController.abort();
     }
-    this.abortController = new AbortController();
+    const controller = new AbortController();
+    this.abortController = controller;
 
     this.resultEl.classList.add('is-visible');
     this._setStreamingState(true);
+    this._setAuraState('active');
     this.particleStream.startStreaming();
     if (this.signalsEl) this.signalsEl.innerHTML = '';
     this.actionsEl.innerHTML = '';
@@ -317,7 +322,7 @@ export class OracleCommand {
           accept: 'text/event-stream',
         },
         body: JSON.stringify({ query, stream: true }),
-        signal: this.abortController.signal,
+        signal: controller.signal,
       });
 
       if (!res.ok) {
@@ -328,12 +333,13 @@ export class OracleCommand {
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.includes('text/event-stream') || !res.body) {
         const data = await res.json();
+        if (this.abortController !== controller) return;
         this._setStreamingState(false);
         this._renderSignals(data.matches || [], data.recommendedLab);
         this._finalizeAnswer(data.answer || 'No recommendation returned.', '');
         this._updateMeta(data);
         this._renderActions(data);
-        this._setAuraState('idle');
+        this._settleAura();
         return;
       }
 
@@ -346,6 +352,7 @@ export class OracleCommand {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
+        if (this.abortController !== controller) return;
         buffer += decoder.decode(value, { stream: true });
 
         const frames = buffer.split('\n\n');
@@ -395,25 +402,27 @@ export class OracleCommand {
             this._renderSignals(payload.matches || [], payload.recommendedLab);
             this._updateMeta(payload);
             this._renderActions(payload);
-            this._setAuraState('idle');
+            this._settleAura();
           }
         }
       }
 
-      if (this.isStreaming) {
+      if (this.abortController === controller && this.isStreaming) {
         this._setStreamingState(false);
         this._finalizeAnswer(streamedText, streamedText);
-        this._setAuraState('idle');
+        this._settleAura();
       }
     } catch (err) {
-      if (err.name === 'AbortError') return;
+      if (err.name === 'AbortError' || this.abortController !== controller) return;
       this._hideThinkingBar();
       this._setStreamingState(false);
-      this._setAuraState('idle');
+      this._settleAura();
       this.particleStream.setStatic(`Oracle offline: ${err.message}`);
       this.metaEl.textContent = 'ORACLE TEMPORARILY UNAVAILABLE';
     } finally {
-      this.abortController = null;
+      if (this.abortController === controller) {
+        this.abortController = null;
+      }
     }
   }
 
