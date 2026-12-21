@@ -4,8 +4,8 @@
  * Opens via the top-right ORACLE trigger or '/' shortcut.
  * Streams real-time SSE tokens from /api/ask with live thinking telemetry
  * (THINKING 0.0s), quantum particle-to-glyph streaming condensation
- * (ParticleTextStream), clickable match signals, and cross-page spotlight
- * linkage to MagneticScrollController + SwarmTextMorph.
+ * (ParticleTextStream), clickable verified-metric signals, and cross-page
+ * spotlight linkage to MagneticScrollController + SwarmTextMorph.
  */
 
 import { ParticleTextStream } from './ParticleTextStream.js';
@@ -260,7 +260,12 @@ export class OracleCommand {
       modelSpan.textContent = m.model;
       btn.appendChild(modelSpan);
 
-      if (typeof m.score === 'number' && m.score > 0 && m.score <= 1) {
+      if (m.metricLabel && m.metricValue) {
+        const scoreSpan = document.createElement('span');
+        scoreSpan.className = 'oracle-signal-score';
+        scoreSpan.textContent = `${m.metricLabel} ${m.metricValue}`;
+        btn.appendChild(scoreSpan);
+      } else if (typeof m.score === 'number' && m.score > 0 && m.score <= 1) {
         const scoreSpan = document.createElement('span');
         scoreSpan.className = 'oracle-signal-score';
         scoreSpan.textContent = `${Math.round(m.score * 100)}%`;

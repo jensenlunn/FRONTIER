@@ -11,6 +11,9 @@
   "ai": {
     "binding": "AI"
   },
+  "triggers": {
+    "crons": ["15 6 * * *"]
+  },
   "vars": {
     "QDRANT_COLLECTION": "frontier_models",
     "EMBED_MODEL": "@cf/baai/bge-m3",
