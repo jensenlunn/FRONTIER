@@ -1,14 +1,20 @@
-import { MODEL_PROFILES, LAST_CHECKED, buildProfileDocument } from '../src/data/modelProfiles.js';
+import {
+  MODEL_PROFILES,
+  LAST_CHECKED,
+  buildProfileDocument,
+  normalizeModelKey,
+} from '../src/data/modelProfiles.js';
 
 const DEFAULT_COLLECTION = 'frontier_models';
 const DEFAULT_EMBED_MODEL = '@cf/baai/bge-m3';
-const DEFAULT_CHAT_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
+const DEFAULT_CHAT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
 const FALLBACK_CHAT_MODELS = [
-  '@cf/meta/llama-4-scout-17b-16e-instruct',
+  '@cf/meta/llama-3.1-8b-instruct',
   '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
 ];
 const MAX_QUERY_LENGTH = 400;
 const QDRANT_MIN_TOP_SCORE = 0.54;
+const EMBED_BATCH_SIZE = 20;
 
 const ALLOWED_EXACT_HOSTS = new Set(['loop.gv.uy', 'localhost', '127.0.0.1']);
 const ALLOWED_DOMAIN_SUFFIXES = ['.loop.gv.uy'];
@@ -17,10 +23,10 @@ const RATE_LIMIT_MAX_REQUESTS = 20;
 const rateLimitBuckets = new Map();
 
 const FRONTIER_SITE_FACTS = [
-  'FRONTIER is an interactive 3D portal and daily-verified flagship AI model index.',
-  `It curates the latest flagship models and multi-dimensional benchmark evaluations (verified ${LAST_CHECKED}) across 10 leading global and Chinese AI labs: OpenAI, Anthropic, DeepMind, xAI, Mistral, DeepSeek, Qwen, Kimi, Zhipu, and MiniMax.`,
+  'FRONTIER is an interactive 3D portal and daily-verified AI model index.',
+  `The homepage spotlights the latest flagship models (verified ${LAST_CHECKED}) across 10 leading global and Chinese AI labs: OpenAI, Anthropic, DeepMind, xAI, Mistral, DeepSeek, Qwen, Kimi, Zhipu, and MiniMax, while FRONTIER AI also indexes sibling, mid-tier, and previous-generation models for comparison.`,
   'Hovering any lab name reveals its current flagship model, and the portal also connects to open model hubs (Hugging Face, ModelScope, Ollama, Civitai) and the Briarhold 3D game world under BEYOND.',
-  'FRONTIER AI is the built-in AI model advisor that compares flagship models across verified capability dimensions and jumps straight to the matching lab.',
+  'FRONTIER AI is the built-in AI model advisor that compares flagship and catalog models across verified capability dimensions and jumps straight to the matching lab.',
 ].join(' ');
 
 const SITE_META_REGEX = new RegExp(
@@ -40,9 +46,9 @@ const SITE_META_REGEX = new RegExp(
 
 const AI_DOMAIN_REGEX = new RegExp(
   [
-    '\\b(openai|gpt|anthropic|claude|deepmind|gemini|xai|grok|mistral|deepseek|qwen|kimi|moonshot|zhipu|glm|minimax|llama|hugging\\s*face|modelscope|ollama|civitai)\\b',
+    '(?:^|[^a-z0-9])(openai|gpt[-\\s]?\\d*|anthropic|claude|opus|sonnet|haiku|fable|deepmind|gemini[-\\s]?\\d*|xai|grok[-\\s]?\\d*|mistral[-\\s]?\\d*|deepseek[-\\s]?[vr]?\\d*|qwen[-\\s]?\\d*|kimi[-\\s]?k?\\d*|moonshot|zhipu|glm[-\\s]?\\d*|minimax|m2\\.[57]|m4|llama[-\\s]?\\d*|hugging\\s*face|modelscope|ollama|civitai)',
     '\\b(model|models|llm|llms|ai|agent|agents|agentic|coding|code|coder|programming|software|frontend|backend|webgl|three\\.?js|3d|game\\s*dev|vision|multimodal|context|window|token|tokens|open[-\\s]?weight|open[-\\s]?source|self[-\\s]?host|local|reasoning|math|science|research|benchmark|leaderboard|elo|flagship|api|cost|cheap|cheapest|budget|value|fast|fastest|speed|latency|video|audio|image|translation|writing|creative|summarize|compare|recommend|best|strongest|top)\\b',
-    '(模型|大模型|旗舰|实验室|开源|闭源|本地部署|私有化|推理|深度思考|写代码|代码|编程|开发|前端|后端|软件工程|长程|智能体|代理|上下文|长文本|多模态|视觉|识图|视频|音频|语音|写作|文案|创意|翻译|中文|总结|数学|科研|科学|金融|性价比|便宜|省钱|价格|速度快|最快|延迟|榜单|跑分|评分|推荐|对比|比较|最强|最好|哪个强|哪个好|用哪个|选哪个|适合|通义|千问|智谱|月之暗面|深度求索)',
+    '(模型|大模型|旗舰|实验室|开源|闭源|本地部署|私有化|推理|深度思考|写代码|代码|编程|开发|前端|后端|软件工程|长程|智能体|代理|上下文|长文本|多模态|视觉|识图|视频|音频|语音|写作|文案|创意|翻译|中文|总结|数学|科研|科学|金融|性价比|便宜|省钱|价格|速度快|最快|延迟|榜单|跑分|评分|推荐|对比|比较|最强|最好|哪个强|哪个好|用哪个|选哪个|适合|怎么样|通义|千问|智谱|月之暗面|深度求索|海螺)',
   ].join('|'),
   'i'
 );
@@ -51,32 +57,38 @@ const DIMENSION_RULES = [
   {
     key: 'coding',
     label: 'CODING',
-    regex: /\b(coding|code|coder|programming|software|engineer|engineering|frontend|backend|webgl|three\.?js|3d|shader|game\s*dev|debug|refactor|typescript|python|rust)\b|(写代码|代码|编程|程序|软件工程|开发|前端|后端|重构|调试|着色器)/i,
+    regex:
+      /\b(coding|code|coder|programming|software|engineer|engineering|frontend|backend|webgl|three\.?js|3d|shader|game\s*dev|debug|refactor|typescript|python|rust)\b|(写代码|代码|编程|程序|软件工程|开发|前端|后端|重构|调试|着色器)/i,
   },
   {
     key: 'agents',
     label: 'AGENTS',
-    regex: /\b(agent|agents|agentic|long[- ]?horizon|autonomous|computer\s*use|tool\s*call|workflow|workflows|automation)\b|(智能体|代理|长程|自主|工具调用|工作流|自动化)/i,
+    regex:
+      /\b(agent|agents|agentic|long[- ]?horizon|autonomous|computer\s*use|tool\s*call|workflow|workflows|automation)\b|(智能体|代理|长程|自主|工具调用|工作流|自动化)/i,
   },
   {
     key: 'reasoning',
     label: 'REASON',
-    regex: /\b(reasoning|reason|think|thinking|logic|science|scientific|research|phd|gpqa|analysis|complex)\b|(推理|深度思考|逻辑|科研|科学|研究|复杂分析)/i,
+    regex:
+      /\b(reasoning|reason|think|thinking|logic|science|scientific|research|phd|gpqa|analysis|complex)\b|(推理|深度思考|逻辑|科研|科学|研究|复杂分析)/i,
   },
   {
     key: 'math',
     label: 'MATH',
-    regex: /\b(math|mathematics|calculus|algebra|finance|financial|quant|quantitative|proof)\b|(数学|微积分|代数|证明|金融|量化)/i,
+    regex:
+      /\b(math|mathematics|calculus|algebra|finance|financial|quant|quantitative|proof)\b|(数学|微积分|代数|证明|金融|量化)/i,
   },
   {
     key: 'vision',
     label: 'VISION',
-    regex: /\b(vision|visual|image|images|photo|multimodal|video|audio|ocr|screenshot|diagram|design)\b|(视觉|识图|图片|图像|多模态|视频|音频|语音|截图|设计)/i,
+    regex:
+      /\b(vision|visual|image|images|photo|multimodal|video|audio|ocr|screenshot|diagram|design)\b|(视觉|识图|图片|图像|多模态|视频|音频|语音|截图|设计)/i,
   },
   {
     key: 'longContext',
     label: 'CTX',
-    regex: /\b(long[- ]?context|context\s*window|1m|million\s*token|large\s*document|book|codebase)\b|(长上下文|长文本|百万|100万|大文档|整库)/i,
+    regex:
+      /\b(long[- ]?context|context\s*window|1m|million\s*token|large\s*document|book|codebase)\b|(长上下文|长文本|百万|100万|大文档|整库)/i,
   },
   {
     key: 'chinese',
@@ -86,26 +98,116 @@ const DIMENSION_RULES = [
   {
     key: 'creative',
     label: 'WRITE',
-    regex: /\b(creative|writing|story|essay|copywriting|blog|novel|marketing)\b|(写作|文案|创意|故事|小说|文章)/i,
+    regex:
+      /\b(creative|writing|story|essay|copywriting|blog|novel|marketing)\b|(写作|文案|创意|故事|小说|文章)/i,
   },
   {
     key: 'speed',
     label: 'SPEED',
-    regex: /\b(fast|fastest|speed|throughput|low[- ]?latency|realtime|real[- ]?time|quick|tok\/s|tps)\b|(速度|最快|快|低延迟|实时|吞吐)/i,
+    regex:
+      /\b(fast|fastest|speed|throughput|low[- ]?latency|realtime|real[- ]?time|quick|tok\/s|tps)\b|(速度|最快|快|低延迟|实时|吞吐)/i,
   },
   {
     key: 'value',
     label: 'VALUE',
-    regex: /\b(cheap|cheapest|cost|budget|affordable|value|economical|inexpensive|price|pricing|cost[- ]?effective)\b|(便宜|最便宜|性价比|省钱|低成本|价格|实惠|划算)/i,
+    regex:
+      /\b(cheap|cheapest|cost|budget|affordable|value|economical|inexpensive|price|pricing|cost[- ]?effective)\b|(便宜|最便宜|性价比|省钱|低成本|价格|实惠|划算)/i,
   },
 ];
 
-const RANKING_INTENT_REGEX = /\b(best|strongest|top|fastest|cheapest|highest|rank|ranking|leaderboard|benchmark|compare|vs|versus)\b|(最强|最好|第一|最快|最便宜|最高|排名|榜单|跑分|评分|对比|比较|哪个强|哪个好)/i;
-const OPEN_WEIGHT_REGEX = /\b(open[- ]?weight|open[- ]?source|self[- ]?host|self[- ]?hosting|local|locally|on[- ]?prem|mit\s*license|weights)\b|(开源|开放权重|本地部署|私有化|自部署)/i;
-const CHINA_REGION_REGEX = /\b(china|chinese\s+lab|chinese\s+model|domestic)\b|(国产|国内|中国模型|中国实验室)/i;
-const GLOBAL_REGION_REGEX = /\b(western|us\s+lab|global\s+lab|overseas)\b|(海外|国外|欧美|美国模型)/i;
+const RANKING_INTENT_REGEX =
+  /\b(best|strongest|top|fastest|cheapest|highest|rank|ranking|leaderboard|benchmark|compare|vs|versus)\b|(最强|最好|第一|最快|最便宜|最高|排名|榜单|跑分|评分|对比|比较|哪个强|哪个好)/i;
+const OPEN_WEIGHT_REGEX =
+  /\b(open[- ]?weight|open[- ]?source|self[- ]?host|self[- ]?hosting|local|locally|on[- ]?prem|mit\s*license|weights)\b|(开源|开放权重|本地部署|私有化|自部署)/i;
+const CHINA_REGION_REGEX =
+  /\b(china|chinese\s+lab|chinese\s+model|domestic)\b|(国产|国内|中国模型|中国实验室)/i;
+const GLOBAL_REGION_REGEX =
+  /\b(western|us\s+lab|global\s+lab|overseas)\b|(海外|国外|欧美|美国模型)/i;
 const REQUIRES_1M_REGEX = /\b(1m|1\s*million|1000k)\b|(百万|100万)/i;
 const REQUIRES_VIDEO_AUDIO_REGEX = /\b(video|audio)\b|(视频|音频|语音)/i;
+
+const UNTRACKED_VERSION_RULES = [
+  { lab: 'Zhipu', regex: /(?<![a-z0-9])(glm[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:flash|air|plus|pro|max|turbo|v))?)(?![a-z0-9]|\.\d)/i },
+  { lab: 'OpenAI', regex: /(?<![a-z0-9])((?:gpt[\s_-]*\d+(?:\.\d+)*|o[134](?:[\s_-]*(?:mini|pro))?)(?:[\s_-]*(?:astra|sol|terra|luna|mini|nano|pro|turbo|codex|o))?)(?![a-z0-9]|\.\d)/i },
+  { lab: 'Anthropic', regex: /(?<![a-z0-9])(claude[\s_-]*(?:fable|opus|sonnet|haiku)?[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:fable|opus|sonnet|haiku))?)(?![a-z0-9]|\.\d)/i },
+  { lab: 'DeepMind', regex: /(?<![a-z0-9])(gemini[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:carbon|neon|hydrogen|argon|pro|flash|ultra|nano))?)(?![a-z0-9]|\.\d)/i },
+  { lab: 'xAI', regex: /(?<![a-z0-9])(grok[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:fast|mini|heavy|code))?)(?![a-z0-9]|\.\d)/i },
+  { lab: 'Mistral', regex: /(?<![a-z0-9])((?:mistral|devstral|magistral)[\s_-]*(?:large|medium|small|flash|nano)?[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:flash|nano|large|medium|small))?)(?![a-z0-9]|\.\d)/i },
+  { lab: 'DeepSeek', regex: /(?<![a-z0-9])(deepseek[\s_-]*(?:v|r)\d+(?:\.\d+)*(?:[\s_-]*(?:pro|flash|lite|zero|coder))?)(?![a-z0-9]|\.\d)/i },
+  { lab: 'Qwen', regex: /(?<![a-z0-9])(qwen[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:max|plus|turbo|flash|coder|vl|\d+b(?:[\s_-]*a\d+b)?))?)(?![a-z0-9]|\.\d)/i },
+  { lab: 'Kimi', regex: /(?<![a-z0-9])(kimi[\s_-]*k\d+(?:\.\d+)*(?:[\s_-]*(?:pro|thinking|vl))?)(?![a-z0-9]|\.\d)/i },
+  { lab: 'MiniMax', regex: /(?<![a-z0-9])(minimax[\s_-]*m\d+(?:\.\d+)*(?:[\s_-]*(?:pro|lightning|highspeed))?)(?![a-z0-9]|\.\d)/i },
+];
+
+function escapeRegex(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildAliasRegex(alias) {
+  const cleaned = String(alias || '').trim().toLowerCase();
+  if (!cleaned) return null;
+  const parts = cleaned.split(/[\s_-]+/).filter(Boolean).map(escapeRegex);
+  if (parts.length === 0) return null;
+  const body = parts.join('[\\s_-]*');
+  const startsAscii = /^[a-z0-9]/i.test(cleaned);
+  const endsAscii = /[a-z0-9]$/i.test(cleaned);
+  const prefix = startsAscii ? '(?<![a-z0-9])' : '';
+  const suffix = endsAscii ? '(?![a-z0-9]|\\.\\d)' : '';
+  return new RegExp(`${prefix}${body}${suffix}`, 'i');
+}
+
+const COMPILED_MODEL_MATCHERS = MODEL_PROFILES.flatMap((profile) => {
+  const candidates = Array.from(
+    new Set([profile.model, ...(profile.aliases || [])].filter(Boolean))
+  );
+  return candidates
+    .map((alias) => {
+      const regex = buildAliasRegex(alias);
+      if (!regex) return null;
+      return {
+        profile,
+        alias,
+        specificity: normalizeModelKey(alias).length,
+        regex,
+      };
+    })
+    .filter(Boolean);
+}).sort((a, b) => b.specificity - a.specificity);
+
+function detectExplicitModelMention(query) {
+  const q = String(query || '').trim();
+  if (!q) return { exactMatches: [], untrackedMention: null };
+
+  const matchedIds = new Set();
+  const exactMatches = [];
+
+  for (const entry of COMPILED_MODEL_MATCHERS) {
+    if (matchedIds.has(entry.profile.id)) continue;
+    if (entry.regex.test(q)) {
+      matchedIds.add(entry.profile.id);
+      exactMatches.push(entry.profile);
+    }
+  }
+
+  if (exactMatches.length > 0) {
+    return { exactMatches, untrackedMention: null };
+  }
+
+  for (const rule of UNTRACKED_VERSION_RULES) {
+    const m = q.match(rule.regex);
+    if (m && m[1]) {
+      return {
+        exactMatches: [],
+        untrackedMention: {
+          lab: rule.lab,
+          requestedModel: m[1].trim(),
+        },
+      };
+    }
+  }
+
+  return { exactMatches: [], untrackedMention: null };
+}
 
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -167,7 +269,10 @@ function checkRateLimit(request) {
 
   const timestamps = (rateLimitBuckets.get(ip) || []).filter((t) => t > cutoff);
   if (timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
-    const retryAfterSec = Math.max(1, Math.ceil((timestamps[0] + RATE_LIMIT_WINDOW_MS - now) / 1000));
+    const retryAfterSec = Math.max(
+      1,
+      Math.ceil((timestamps[0] + RATE_LIMIT_WINDOW_MS - now) / 1000)
+    );
     rateLimitBuckets.set(ip, timestamps);
     return { allowed: false, retryAfterSec };
   }
@@ -204,27 +309,22 @@ function extractEmbeddingVector(aiResult) {
   return null;
 }
 
-function extractChatText(aiResponse) {
-  if (!aiResponse) return '';
-  if (typeof aiResponse === 'string') return aiResponse.trim();
-  if (typeof aiResponse.response === 'string') return aiResponse.response.trim();
-  const choiceContent = aiResponse.choices?.[0]?.message?.content;
-  if (typeof choiceContent === 'string') return choiceContent.trim();
-  return '';
-}
-
-function extractDeltaText(parsed) {
-  if (!parsed || typeof parsed !== 'object') return '';
-  if (typeof parsed.response === 'string') return parsed.response;
-  const delta = parsed.choices?.[0]?.delta?.content;
-  if (typeof delta === 'string') return delta;
+function extractChatText(aiResult) {
+  if (!aiResult) return '';
+  if (typeof aiResult === 'string') return aiResult;
+  if (typeof aiResult.response === 'string') return aiResult.response;
+  const choice = aiResult.choices?.[0];
+  if (typeof choice?.message?.content === 'string') return choice.message.content;
+  if (typeof choice?.delta?.content === 'string') return choice.delta.content;
   return '';
 }
 
 function sanitizeOutputText(text) {
   return String(text || '')
-    .replace(/^\s*#+\s*\d*\.?\s*/u, '')
-    .replace(/\*\*/g, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/(^|\n)\s*#{1,6}\s*/g, '$1')
+    .replace(/(^|\n)\s*[-*•]\s+/g, '$1')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -238,7 +338,9 @@ function classifyPreIntent(query) {
   }
   if (
     isSiteMeta &&
-    /(这个|这|本)(网站|站点|网页|页面)|what\s+is\s+(this\s+)?(site|website|page|portal|frontier)/i.test(q)
+    /(这个|这|本)(网站|站点|网页|页面)|what\s+is\s+(this\s+)?(site|website|page|portal|frontier)/i.test(
+      q
+    )
   ) {
     return { mode: 'site_info', hasAiDomain };
   }
@@ -258,7 +360,8 @@ function analyzeQueryIntent(query) {
   const openWeightOnly = OPEN_WEIGHT_REGEX.test(q);
   const wantsChina = CHINA_REGION_REGEX.test(q);
   const wantsGlobal = GLOBAL_REGION_REGEX.test(q);
-  const region = wantsChina && !wantsGlobal ? 'China' : wantsGlobal && !wantsChina ? 'Global' : null;
+  const region =
+    wantsChina && !wantsGlobal ? 'China' : wantsGlobal && !wantsChina ? 'Global' : null;
   const requires1M = REQUIRES_1M_REGEX.test(q);
   const requiresVideoAudio = REQUIRES_VIDEO_AUDIO_REGEX.test(q);
   const isRankingQuery = RANKING_INTENT_REGEX.test(q);
@@ -283,18 +386,20 @@ function computeLexicalScores(query) {
 
   for (const p of MODEL_PROFILES) {
     const modalities = Array.isArray(p.meta?.modalities) ? p.meta.modalities.join(' ') : '';
-    const haystack = `${p.lab} ${p.model} ${p.region} ${p.license} ${modalities} ${(p.strengths || []).join(' ')} ${p.summary || ''} ${p.notes || ''}`.toLowerCase();
+    const aliases = Array.isArray(p.aliases) ? p.aliases.join(' ') : '';
+    const haystack = `${p.lab} ${p.model} ${aliases} ${p.region} ${p.license} ${modalities} ${(p.strengths || []).join(' ')} ${p.summary || ''} ${p.notes || ''}`.toLowerCase();
     let hits = 0;
     for (const token of tokens) {
       if (haystack.includes(token)) hits += 1;
     }
-    scoreMap.set(p.lab, hits);
+    // Exact version-safe model match is handled by COMPILED_MODEL_MATCHERS; avoid substring collisions like "glm5" matching "glm5.1"
+    scoreMap.set(p.id, hits);
     if (hits > maxScore) maxScore = hits;
   }
 
   const normalized = new Map();
-  for (const [lab, hits] of scoreMap.entries()) {
-    normalized.set(lab, maxScore > 0 ? hits / maxScore : 0.5);
+  for (const [id, hits] of scoreMap.entries()) {
+    normalized.set(id, maxScore > 0 ? hits / maxScore : 0.5);
   }
   return { normalized, maxHits: maxScore };
 }
@@ -310,12 +415,18 @@ function formatMetricBadge(profile, intent) {
       return { metricLabel: 'SPEED', metricValue: `${meta.outputTokPerSec} t/s` };
     }
     if (primaryDim.key === 'value' && typeof meta.pricePer1M === 'number') {
-      const priceText = meta.pricePer1M < 1 ? `$${meta.pricePer1M.toFixed(2)}/M` : `$${Number(meta.pricePer1M.toFixed(2))}/M`;
+      const priceText =
+        meta.pricePer1M < 1
+          ? `$${meta.pricePer1M.toFixed(2)}/M`
+          : `$${Number(meta.pricePer1M.toFixed(2))}/M`;
       return { metricLabel: 'VALUE', metricValue: priceText };
     }
     if (primaryDim.key === 'longContext' && typeof meta.contextWindow === 'number') {
-      const ctxLabel = meta.contextWindow >= 1000000 ? '1M CTX' : `${Math.round(meta.contextWindow / 1000)}K CTX`;
-      return { metricLabel: 'CTX', metricValue: ctxLabel.replace(' CTX', '') };
+      const ctxLabel =
+        meta.contextWindow >= 1000000
+          ? '1M'
+          : `${Math.round(meta.contextWindow / 1000)}K`;
+      return { metricLabel: 'CTX', metricValue: ctxLabel };
     }
     if (typeof scores[primaryDim.key] === 'number') {
       return {
@@ -331,61 +442,91 @@ function formatMetricBadge(profile, intent) {
   if (typeof benchmarks.artificialAnalysisIndex === 'number') {
     return { metricLabel: 'INDEX', metricValue: String(benchmarks.artificialAnalysisIndex) };
   }
-  return { metricLabel: 'SCORE', metricValue: `${Math.round((scores.reasoning || 85))}` };
+  if (typeof benchmarks.gpqaDiamond === 'number') {
+    return { metricLabel: 'GPQA', metricValue: `${benchmarks.gpqaDiamond}%` };
+  }
+  if (typeof benchmarks.sweBenchVerified === 'number') {
+    return { metricLabel: 'SWE', metricValue: `${benchmarks.sweBenchVerified}%` };
+  }
+  if (typeof meta.pricePer1M === 'number') {
+    const priceText =
+      meta.pricePer1M < 1
+        ? `$${meta.pricePer1M.toFixed(2)}/M`
+        : `$${Number(meta.pricePer1M.toFixed(2))}/M`;
+    return { metricLabel: 'PRICE', metricValue: priceText };
+  }
+  return { metricLabel: 'SCORE', metricValue: `${Math.round(scores.reasoning || 82)}` };
 }
 
-function rankCandidates(query, intent, qdrantScoreMap) {
+function rankCandidates(query, intent, qdrantResult, modelMention = { exactMatches: [], untrackedMention: null }) {
   let pool = [...MODEL_PROFILES];
   const appliedFilters = [];
+  const exactIds = new Set((modelMention.exactMatches || []).map((m) => m.id));
+  const exactLabs = new Set((modelMention.exactMatches || []).map((m) => m.lab));
+  const untrackedLab = modelMention.untrackedMention?.lab || null;
+  const hasExplicitModelQuery = exactIds.size > 0 || Boolean(untrackedLab);
 
-  if (intent.filters.openWeightOnly) {
-    const filtered = pool.filter((p) => p.meta?.openWeight === true);
-    if (filtered.length > 0) {
-      pool = filtered;
-      appliedFilters.push('open-weight only');
+  if (!hasExplicitModelQuery) {
+    if (intent.filters.openWeightOnly) {
+      const filtered = pool.filter((p) => p.meta?.openWeight === true);
+      if (filtered.length > 0) {
+        pool = filtered;
+        appliedFilters.push('open-weight only');
+      }
     }
-  }
-  if (intent.filters.region) {
-    const filtered = pool.filter((p) => p.region === intent.filters.region);
-    if (filtered.length > 0) {
-      pool = filtered;
-      appliedFilters.push(`${intent.filters.region} labs`);
+    if (intent.filters.region) {
+      const filtered = pool.filter((p) => p.region === intent.filters.region);
+      if (filtered.length > 0) {
+        pool = filtered;
+        appliedFilters.push(`${intent.filters.region} labs`);
+      }
     }
-  }
-  if (intent.filters.requires1M) {
-    const filtered = pool.filter((p) => (p.meta?.contextWindow || 0) >= 1000000);
-    if (filtered.length > 0) {
-      pool = filtered;
-      appliedFilters.push('1M+ context window');
+    if (intent.filters.requires1M) {
+      const filtered = pool.filter((p) => (p.meta?.contextWindow || 0) >= 1000000);
+      if (filtered.length > 0) {
+        pool = filtered;
+        appliedFilters.push('1M+ context window');
+      }
     }
-  }
-  if (intent.filters.requiresVideoAudio) {
-    const filtered = pool.filter((p) => {
-      const mods = p.meta?.modalities || [];
-      return mods.includes('video') || mods.includes('audio');
-    });
-    if (filtered.length > 0) {
-      pool = filtered;
-      appliedFilters.push('native audio/video input');
+    if (intent.filters.requiresVideoAudio) {
+      const filtered = pool.filter((p) => {
+        const mods = p.meta?.modalities || [];
+        return mods.includes('video') || mods.includes('audio');
+      });
+      if (filtered.length > 0) {
+        pool = filtered;
+        appliedFilters.push('native audio/video input');
+      }
     }
   }
 
   const lex = computeLexicalScores(query);
-  const hasQdrant = qdrantScoreMap && qdrantScoreMap.size > 0;
+  const idScoreMap = qdrantResult?.idScoreMap;
+  const modelScoreMap = qdrantResult?.modelScoreMap;
+  const hasQdrant = Boolean(idScoreMap && idScoreMap.size > 0);
   const dims = intent.dimensions;
 
   const scored = pool.map((p) => {
-    const semScore = hasQdrant
-      ? (qdrantScoreMap.get(p.lab) ?? 0.5)
-      : (lex.normalized.get(p.lab) ?? 0.5);
+    let semScore;
+    if (hasQdrant) {
+      semScore =
+        idScoreMap.get(p.id) ??
+        modelScoreMap?.get(normalizeModelKey(p.model)) ??
+        0.45;
+    } else {
+      semScore = lex.normalized.get(p.id) ?? 0.5;
+    }
 
     const s = p.scores || {};
     let dimScore;
     if (dims.length > 0) {
-      const sum = dims.reduce((acc, d) => acc + (typeof s[d.key] === 'number' ? s[d.key] : 75), 0);
+      const sum = dims.reduce(
+        (acc, d) => acc + (typeof s[d.key] === 'number' ? s[d.key] : 75),
+        0
+      );
       dimScore = sum / (dims.length * 100);
     } else {
-      dimScore = ((s.coding || 85) + (s.agents || 85) + (s.reasoning || 85)) / 300;
+      dimScore = ((s.coding || 82) + (s.agents || 82) + (s.reasoning || 82)) / 300;
     }
 
     let finalScore;
@@ -395,6 +536,20 @@ function rankCandidates(query, intent, qdrantScoreMap) {
     } else {
       const dimWeight = intent.isRankingQuery ? 0.65 : 0.45;
       finalScore = dimWeight * dimScore + (1 - dimWeight) * semScore;
+    }
+
+    if (!hasExplicitModelQuery && p.isFlagship) {
+      finalScore += 0.015;
+    }
+
+    if (exactIds.has(p.id)) {
+      finalScore += 1.25;
+    } else if (exactIds.size === 1 && exactLabs.has(p.lab) && p.isFlagship) {
+      finalScore += 0.45;
+    } else if (exactIds.size === 1 && exactLabs.has(p.lab)) {
+      finalScore += 0.2;
+    } else if (untrackedLab && p.lab === untrackedLab) {
+      finalScore += p.isFlagship ? 0.9 : 0.55;
     }
 
     const badge = formatMetricBadge(p, intent);
@@ -413,11 +568,18 @@ function rankCandidates(query, intent, qdrantScoreMap) {
 
 async function embedTexts(env, texts) {
   const model = env.EMBED_MODEL || DEFAULT_EMBED_MODEL;
-  const result = await env.AI.run(model, { text: texts });
-  if (result && Array.isArray(result.data)) {
-    return result.data;
+  const allVectors = [];
+
+  for (let i = 0; i < texts.length; i += EMBED_BATCH_SIZE) {
+    const batch = texts.slice(i, i + EMBED_BATCH_SIZE);
+    const result = await env.AI.run(model, { text: batch });
+    if (!result || !Array.isArray(result.data)) {
+      throw new Error('Embedding response missing vector data');
+    }
+    allVectors.push(...result.data);
   }
-  throw new Error('Embedding response missing vector data');
+
+  return allVectors;
 }
 
 async function qdrantFetch(env, path, options = {}) {
@@ -437,16 +599,20 @@ async function qdrantFetch(env, path, options = {}) {
   });
 }
 
-async function searchQdrantScores(env, vector, limit = 10) {
+async function searchQdrantScores(env, vector, limit = Math.max(24, MODEL_PROFILES.length)) {
   const collection = env.QDRANT_COLLECTION || DEFAULT_COLLECTION;
-  const res = await qdrantFetch(env, `/collections/${encodeURIComponent(collection)}/points/search`, {
-    method: 'POST',
-    body: JSON.stringify({
-      vector,
-      limit,
-      with_payload: true,
-    }),
-  });
+  const res = await qdrantFetch(
+    env,
+    `/collections/${encodeURIComponent(collection)}/points/search`,
+    {
+      method: 'POST',
+      body: JSON.stringify({
+        vector,
+        limit,
+        with_payload: true,
+      }),
+    }
+  );
 
   if (!res || !res.ok) {
     return null;
@@ -457,42 +623,69 @@ async function searchQdrantScores(env, vector, limit = 10) {
     return null;
   }
 
-  const map = new Map();
+  const idScoreMap = new Map();
+  const modelScoreMap = new Map();
   let topScore = 0;
+
   for (const hit of body.result) {
-    const lab = hit.payload?.lab;
     const score = typeof hit.score === 'number' ? hit.score : 0;
-    if (lab) map.set(lab, score);
+    if (hit.id !== undefined && hit.id !== null) {
+      idScoreMap.set(Number(hit.id), score);
+    }
+    const modelKey = normalizeModelKey(hit.payload?.model);
+    if (modelKey) {
+      modelScoreMap.set(modelKey, score);
+    }
     if (score > topScore) topScore = score;
   }
-  return { scoreMap: map, topScore };
+
+  return { idScoreMap, modelScoreMap, topScore };
 }
 
 function detectRecommendedLab(answerText, matches) {
   if (!Array.isArray(matches) || matches.length === 0) return null;
   const lower = String(answerText || '').toLowerCase();
-  let best = null;
-  let earliestIdx = Infinity;
 
+  let bestModel = null;
+  let earliestModelIdx = Infinity;
   for (const m of matches) {
-    const modelIdx = m.model ? lower.indexOf(m.model.toLowerCase()) : -1;
-    const labIdx = m.lab ? lower.indexOf(m.lab.toLowerCase()) : -1;
-    const candidates = [modelIdx, labIdx].filter((i) => i !== -1);
-    if (!candidates.length) continue;
-
-    const firstIdx = Math.min(...candidates);
-    if (firstIdx < earliestIdx) {
-      earliestIdx = firstIdx;
-      best = m;
+    if (!m.model) continue;
+    const idx = lower.indexOf(m.model.toLowerCase());
+    if (idx !== -1 && idx < earliestModelIdx) {
+      earliestModelIdx = idx;
+      bestModel = m;
     }
   }
+  if (bestModel) return bestModel;
 
-  return best;
+  let bestLab = null;
+  let earliestLabIdx = Infinity;
+  for (const m of matches) {
+    if (!m.lab) continue;
+    const idx = lower.indexOf(m.lab.toLowerCase());
+    if (idx !== -1 && idx < earliestLabIdx) {
+      earliestLabIdx = idx;
+      bestLab = m;
+    }
+  }
+  return bestLab;
 }
 
-function formatEvidenceBlock(matches, intent, appliedFilters) {
+function formatEvidenceBlock(matches, intent, appliedFilters, modelMention) {
   const dimKeys = intent.dimensions.map((d) => d.key);
   const headerLines = [];
+
+  if (modelMention?.exactMatches?.length === 1) {
+    const m = modelMention.exactMatches[0];
+    headerLines.push(
+      `Direct Model Inquiry: User specifically asked about ${m.lab} ${m.model} (${m.isFlagship ? 'Current Flagship' : 'Catalog / Sibling Model'}).`
+    );
+  } else if (modelMention?.untrackedMention) {
+    headerLines.push(
+      `Untracked Model Notice: User asked about "${modelMention.untrackedMention.requestedModel}" (${modelMention.untrackedMention.lab}), which is NOT in the FRONTIER catalog. Explicitly state that "${modelMention.untrackedMention.requestedModel}" is not tracked yet, then introduce the closest tracked ${modelMention.untrackedMention.lab} model(s) below.`
+    );
+  }
+
   if (dimKeys.length > 0) {
     headerLines.push(`Target evaluation dimensions: ${dimKeys.join(', ')}`);
   }
@@ -506,16 +699,26 @@ function formatEvidenceBlock(matches, intent, appliedFilters) {
     const s = m.scores || {};
 
     const verifiedMetrics = [];
-    if (typeof b.lmArenaOverallElo === 'number') verifiedMetrics.push(`LMArena Text Elo ${b.lmArenaOverallElo}`);
-    if (typeof b.lmArenaCodingElo === 'number') verifiedMetrics.push(`LMArena Coding Elo ${b.lmArenaCodingElo}`);
-    if (typeof b.artificialAnalysisIndex === 'number') verifiedMetrics.push(`AA Intelligence Index ${b.artificialAnalysisIndex}`);
-    if (typeof b.gpqaDiamond === 'number') verifiedMetrics.push(`GPQA Diamond ${b.gpqaDiamond}%`);
-    if (typeof b.sweBenchVerified === 'number') verifiedMetrics.push(`SWE-bench Verified ${b.sweBenchVerified}%`);
-    if (typeof b.liveCodeBench === 'number') verifiedMetrics.push(`LiveCodeBench ${b.liveCodeBench}%`);
-    if (typeof meta.pricePer1M === 'number') verifiedMetrics.push(`Blended Price $${meta.pricePer1M}/1M tokens`);
-    if (typeof meta.outputTokPerSec === 'number') verifiedMetrics.push(`Speed ${meta.outputTokPerSec} tok/s`);
+    if (typeof b.lmArenaOverallElo === 'number')
+      verifiedMetrics.push(`LMArena Text Elo ${b.lmArenaOverallElo}`);
+    if (typeof b.lmArenaCodingElo === 'number')
+      verifiedMetrics.push(`LMArena Coding Elo ${b.lmArenaCodingElo}`);
+    if (typeof b.artificialAnalysisIndex === 'number')
+      verifiedMetrics.push(`AA Intelligence Index ${b.artificialAnalysisIndex}`);
+    if (typeof b.gpqaDiamond === 'number')
+      verifiedMetrics.push(`GPQA Diamond ${b.gpqaDiamond}%`);
+    if (typeof b.sweBenchVerified === 'number')
+      verifiedMetrics.push(`SWE-bench Verified ${b.sweBenchVerified}%`);
+    if (typeof b.liveCodeBench === 'number')
+      verifiedMetrics.push(`LiveCodeBench ${b.liveCodeBench}%`);
+    if (typeof meta.pricePer1M === 'number')
+      verifiedMetrics.push(`Blended Price $${meta.pricePer1M}/1M tokens`);
+    if (typeof meta.outputTokPerSec === 'number')
+      verifiedMetrics.push(`Speed ${meta.outputTokPerSec} tok/s`);
     if (typeof meta.contextWindow === 'number') {
-      verifiedMetrics.push(`Context ${meta.contextWindow >= 1000000 ? '1M+' : Math.round(meta.contextWindow / 1000) + 'K'}`);
+      verifiedMetrics.push(
+        `Context ${meta.contextWindow >= 1000000 ? '1M+' : Math.round(meta.contextWindow / 1000) + 'K'}`
+      );
     }
 
     const relevantScores = (dimKeys.length > 0 ? dimKeys : ['coding', 'agents', 'reasoning', 'value'])
@@ -523,8 +726,10 @@ function formatEvidenceBlock(matches, intent, appliedFilters) {
       .map((k) => `${k}: ${s[k]}/100`)
       .join(', ');
 
+    const tierLabel = m.isFlagship ? 'Current Flagship' : 'Catalog / Sibling';
+
     return [
-      `${idx + 1}. ${m.lab} — ${m.model} (${m.region}, ${meta.openWeight ? 'Open-Weight: ' + m.license : 'Proprietary API'})`,
+      `${idx + 1}. ${m.lab} — ${m.model} [${tierLabel}] (${m.region}, ${meta.openWeight ? 'Open-Weight: ' + m.license : 'Proprietary API'}${m.releaseDate ? ', Released ' + m.releaseDate : ''})`,
       `   Dimension Scores: ${relevantScores}`,
       `   Verified Metrics: ${verifiedMetrics.join(' | ')}`,
       `   Summary: ${m.summary}`,
@@ -537,12 +742,18 @@ function formatEvidenceBlock(matches, intent, appliedFilters) {
   return [...headerLines, '', ...rows].join('\n');
 }
 
-function buildMessages(query, mode, matches, intent, appliedFilters) {
+function buildMessages(query, mode, matches, intent, appliedFilters, modelMention) {
+  const hasChinese = /[\u4e00-\u9fff]/.test(String(query || ''));
+  const languageRule = hasChinese
+    ? 'CRITICAL LANGUAGE RULE: The user wrote in Chinese. You MUST reply in natural, concise Simplified Chinese (keep official English model and benchmark names as-is).'
+    : 'Reply in the exact same language as the user question.';
+
   if (mode === 'site_info') {
     const systemPrompt = [
       'You are FRONTIER AI, the built-in semantic guide for the FRONTIER AI Portal.',
       `Portal Facts: ${FRONTIER_SITE_FACTS}`,
-      'Answer the user question about this website directly, accurately, and concisely in 2 to 3 crisp sentences (under 90 words) in the exact same language as the user question.',
+      languageRule,
+      'Answer the user question about this website directly, accurately, and concisely in 2 to 3 crisp sentences (under 90 words).',
       'Do NOT recommend a specific AI model unless the user asked for one.',
       'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, JSON files, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
       'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists.',
@@ -556,10 +767,11 @@ function buildMessages(query, mode, matches, intent, appliedFilters) {
 
   if (mode === 'off_topic') {
     const systemPrompt = [
-      'You are FRONTIER AI, a specialized flagship AI model advisor embedded in the FRONTIER AI Portal.',
+      'You are FRONTIER AI, a specialized AI model advisor embedded in the FRONTIER AI Portal.',
       `Portal Facts: ${FRONTIER_SITE_FACTS}`,
-      'The user asked a question that appears unrelated to comparing or choosing flagship AI models.',
-      'Politely and concisely clarify in 1 to 2 crisp sentences (under 65 words), in the exact same language as the user question, that FRONTIER AI specializes in comparing and recommending flagship AI models tracked on this portal, and invite them to ask about a task such as coding, long-horizon agents, reasoning, speed, value, or open-weight deployment.',
+      languageRule,
+      'The user asked a question that appears unrelated to comparing or choosing AI models.',
+      'Politely and concisely clarify in 1 to 2 crisp sentences (under 65 words) that FRONTIER AI specializes in comparing and recommending AI models tracked on this portal, and invite them to ask about a specific model or task such as coding, long-horizon agents, reasoning, speed, value, or open-weight deployment.',
       'Do NOT recommend any specific AI lab or model name.',
       'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, JSON files, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
       'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists.',
@@ -571,39 +783,51 @@ function buildMessages(query, mode, matches, intent, appliedFilters) {
     ];
   }
 
-  const contextBlock = formatEvidenceBlock(matches, intent, appliedFilters);
+  const contextBlock = formatEvidenceBlock(matches, intent, appliedFilters, modelMention);
+  const isDirectSingleModel = modelMention?.exactMatches?.length === 1;
+  const isUntrackedModel = Boolean(modelMention?.untrackedMention);
+
+  let taskGuidance;
+  if (isDirectSingleModel) {
+    const target = modelMention.exactMatches[0];
+    taskGuidance = `The user specifically asked about ${target.lab}'s ${target.model} (ranked #1 below). Start immediately by evaluating ${target.model} using its verified metrics, license/context, and key trade-offs; if it is a Catalog / Sibling model and the lab's newer Current Flagship is listed as #2, briefly note how it compares to that flagship.`;
+  } else if (isUntrackedModel) {
+    taskGuidance = `The user asked about "${modelMention.untrackedMention.requestedModel}", which is NOT in the provided candidate list. Start immediately by clearly stating that "${modelMention.untrackedMention.requestedModel}" is not yet tracked in FRONTIER, then briefly introduce the #1 closest/latest tracked model from ${modelMention.untrackedMention.lab} with 1 to 2 verified metrics.`;
+  } else {
+    taskGuidance =
+      'The candidate models below are already ranked in order from #1 (best match) to #3 based on verified multi-dimensional benchmarks and user constraints. Start immediately with the #1 ranked lab and exact model name, cite 1 to 2 concrete verified numbers from its Verified Metrics or Dimension Scores to justify why it leads, and optionally mention the #2 runner-up with a key trade-off (such as cost, speed, or open-weight access).';
+  }
 
   const systemPrompt = [
-    'You are FRONTIER AI, a concise, evidence-grounded flagship AI model advisor embedded in the FRONTIER portal.',
+    'You are FRONTIER AI, a concise, evidence-grounded AI model advisor embedded in the FRONTIER portal.',
     `Portal Facts: ${FRONTIER_SITE_FACTS}`,
     `Registry verified date: ${LAST_CHECKED}.`,
-    'Reply in the exact same language as the user question in 2 to 3 crisp sentences (under 110 words).',
-    'The candidate models below are already ranked in order from #1 (best match) to #3 based on verified multi-dimensional benchmarks and user constraints.',
-    'Start immediately with the #1 ranked lab and exact flagship model name, cite 1 to 2 concrete verified numbers from its Verified Metrics or Dimension Scores to justify why it leads, and optionally mention the #2 runner-up with a key trade-off (such as cost, speed, or open-weight access).',
-    'STRICT ZERO-FABRICATION: Only cite numbers explicitly present in the provided candidate data. Never invent, extrapolate, or guess any benchmark score, Elo, price, or speed.',
+    languageRule,
+    'Answer in 2 to 3 crisp sentences (under 120 words).',
+    taskGuidance,
+    'STRICT ZERO-FABRICATION: Only cite numbers, release dates, context windows, and capabilities explicitly present in the provided candidate data. Never invent, extrapolate, or guess any benchmark score, Elo, price, or speed.',
     'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, JSON files, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
-    'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, numbered lists, or greetings.',
+    'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists, or greetings.',
   ].join(' ');
 
   return [
     { role: 'system', content: systemPrompt },
     {
       role: 'user',
-      content: `Ranked Frontier Flagship Candidates:\n${contextBlock}\n\nUser Question: ${query}`,
+      content: `Ranked Frontier Model Candidates:\n${contextBlock}\n\nUser Question: ${query}`,
     },
   ];
 }
 
-function getCandidateModels(env) {
-  const preferred = env.CHAT_MODEL || DEFAULT_CHAT_MODEL;
-  return [preferred, ...FALLBACK_CHAT_MODELS.filter((m) => m !== preferred)];
+function getChatModels(env) {
+  const configured = String(env.CHAT_MODEL || '').trim();
+  const list = configured ? [configured, ...FALLBACK_CHAT_MODELS] : [...FALLBACK_CHAT_MODELS];
+  return Array.from(new Set(list));
 }
 
 async function runChatWithFallback(env, messages) {
-  const candidates = getCandidateModels(env);
   let lastError = null;
-
-  for (const model of candidates) {
+  for (const model of getChatModels(env)) {
     try {
       const res = await env.AI.run(model, {
         messages,
@@ -623,10 +847,8 @@ async function runChatWithFallback(env, messages) {
 }
 
 async function openChatStreamWithFallback(env, messages) {
-  const candidates = getCandidateModels(env);
   let lastError = null;
-
-  for (const model of candidates) {
+  for (const model of getChatModels(env)) {
     try {
       const stream = await env.AI.run(model, {
         messages,
@@ -658,7 +880,7 @@ async function syncQdrantIndex(env) {
   const vectors = await embedTexts(env, documents);
   const vectorSize = vectors[0]?.length;
 
-  if (!vectorSize) {
+  if (!vectorSize || vectors.length !== MODEL_PROFILES.length) {
     return { ok: false, status: 500, error: 'Failed to generate embeddings.' };
   }
 
@@ -685,8 +907,12 @@ async function syncQdrantIndex(env) {
     id: profile.id,
     vector: vectors[idx],
     payload: {
+      id: profile.id,
       lab: profile.lab,
       model: profile.model,
+      isFlagship: Boolean(profile.isFlagship),
+      aliases: profile.aliases || [],
+      releaseDate: profile.releaseDate || null,
       region: profile.region,
       stage: profile.stage,
       url: profile.url,
@@ -747,11 +973,14 @@ async function handleSync(request, env) {
   if (!result.ok) {
     return json({ error: result.error }, result.status || 500);
   }
-  return json({
-    ok: true,
-    indexed: result.indexed,
-    lastChecked: result.lastChecked,
-  }, 200);
+  return json(
+    {
+      ok: true,
+      indexed: result.indexed,
+      lastChecked: result.lastChecked,
+    },
+    200
+  );
 }
 
 async function handleAsk(request, env) {
@@ -793,6 +1022,7 @@ async function handleAsk(request, env) {
 
   const preIntent = classifyPreIntent(query);
   const queryIntent = analyzeQueryIntent(query);
+  const modelMention = detectExplicitModelMention(query);
   let mode = preIntent.mode;
   let matches = [];
   let appliedFilters = [];
@@ -808,7 +1038,11 @@ async function handleAsk(request, env) {
         });
         const vector = extractEmbeddingVector(embedRes);
         if (vector) {
-          qdrantResult = await searchQdrantScores(env, vector, 10);
+          qdrantResult = await searchQdrantScores(
+            env,
+            vector,
+            Math.max(24, MODEL_PROFILES.length)
+          );
         }
       } catch {
         // Fall back seamlessly to structured benchmark ranking + lexical scoring
@@ -817,6 +1051,8 @@ async function handleAsk(request, env) {
 
     const hasDomainSignal =
       preIntent.hasAiDomain ||
+      modelMention.exactMatches.length > 0 ||
+      Boolean(modelMention.untrackedMention) ||
       queryIntent.dimensions.length > 0 ||
       queryIntent.filters.openWeightOnly ||
       Boolean(queryIntent.filters.region);
@@ -829,7 +1065,7 @@ async function handleAsk(request, env) {
       } else {
         mode = 'model_advisor';
         source = 'frontier-index';
-        const rankedOut = rankCandidates(query, queryIntent, qdrantResult.scoreMap);
+        const rankedOut = rankCandidates(query, queryIntent, qdrantResult, modelMention);
         matches = rankedOut.ranked;
         appliedFilters = rankedOut.appliedFilters;
       }
@@ -842,19 +1078,27 @@ async function handleAsk(request, env) {
       } else {
         mode = 'model_advisor';
         source = 'frontier-index';
-        const rankedOut = rankCandidates(query, queryIntent, null);
+        const rankedOut = rankCandidates(query, queryIntent, null, modelMention);
         matches = rankedOut.ranked;
         appliedFilters = rankedOut.appliedFilters;
       }
     }
   }
 
-  const messages = buildMessages(query, mode, matches, queryIntent, appliedFilters);
+  const messages = buildMessages(
+    query,
+    mode,
+    matches,
+    queryIntent,
+    appliedFilters,
+    modelMention
+  );
   const compactMatches =
     mode === 'model_advisor'
       ? matches.slice(0, 3).map((m) => ({
           lab: m.lab,
           model: m.model,
+          isFlagship: Boolean(m.isFlagship),
           region: m.region,
           stage: m.stage,
           url: m.url,
@@ -870,9 +1114,9 @@ async function handleAsk(request, env) {
 
     const sseStream = new ReadableStream({
       async start(controller) {
-        const sendEvent = (eventName, payload) => {
+        const sendEvent = (event, payload) => {
           controller.enqueue(
-            encoder.encode(`event: ${eventName}\ndata: ${JSON.stringify(payload)}\n\n`)
+            encoder.encode(`event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`)
           );
         };
 
@@ -885,51 +1129,40 @@ async function handleAsk(request, env) {
           });
 
           const { stream: aiStream } = await openChatStreamWithFallback(env, messages);
-
           const reader = aiStream.getReader();
           let buffer = '';
           let fullText = '';
-          let leadingCleaned = false;
 
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
-            buffer += decoder.decode(value, { stream: true });
 
+            buffer += decoder.decode(value, { stream: true });
             const lines = buffer.split('\n');
             buffer = lines.pop() || '';
 
-            for (const rawLine of lines) {
-              const line = rawLine.trim();
-              if (!line.startsWith('data:')) continue;
-              const payloadStr = line.slice(5).trim();
-              if (!payloadStr || payloadStr === '[DONE]') continue;
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed.startsWith('data:')) continue;
+              const raw = trimmed.slice(5).trim();
+              if (!raw || raw === '[DONE]') continue;
 
-              let parsed;
               try {
-                parsed = JSON.parse(payloadStr);
+                const parsed = JSON.parse(raw);
+                const chunk = extractChatText(parsed);
+                if (chunk) {
+                  fullText += chunk;
+                  sendEvent('delta', { text: chunk });
+                }
               } catch {
-                continue;
-              }
-
-              let delta = extractDeltaText(parsed);
-              if (!delta) continue;
-
-              delta = delta.replace(/\*\*/g, '');
-              if (!leadingCleaned) {
-                delta = delta.replace(/^\s*#+\s*\d*\.?\s*/u, '');
-                if (delta.trim().length > 0) leadingCleaned = true;
-              }
-
-              if (delta) {
-                fullText += delta;
-                sendEvent('delta', { text: delta });
+                // Ignore partial/non-JSON SSE frames
               }
             }
           }
 
           const cleanFinal = sanitizeOutputText(fullText);
-          const topMatch = mode === 'model_advisor' ? detectRecommendedLab(cleanFinal, matches) : null;
+          const topMatch =
+            mode === 'model_advisor' ? detectRecommendedLab(cleanFinal, matches) : null;
           const finalMatches = topMatch ? compactMatches : [];
 
           sendEvent('done', {
@@ -1029,7 +1262,7 @@ export default {
       }
 
       if (env.ASSETS) {
-        return await env.ASSETS.fetch(request);
+        return env.ASSETS.fetch(request);
       }
 
       return new Response('Not Found', { status: 404 });
