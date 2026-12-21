@@ -1031,6 +1031,10 @@ h1 {
   transition: background-color 0.35s ease, box-shadow 0.35s ease;
 }
 
+.oracle-thinking.is-active .oracle-think-orb {
+  animation: oracle-orb-chroma 4.2s linear infinite;
+}
+
 .oracle-thinking.is-active .oracle-think-orb::after {
   content: '';
   position: absolute;
@@ -1043,6 +1047,8 @@ h1 {
 .oracle-thinking.is-settled .oracle-think-orb {
   background: var(--amber);
   box-shadow: 0 0 8px rgba(251, 146, 60, 0.65);
+  animation: none;
+  filter: none;
 }
 
 .oracle-think-label {
@@ -1053,43 +1059,75 @@ h1 {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.14em;
   color: #e0f4ff;
-  text-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+  transition: color 0.3s ease;
+}
+
+.oracle-thinking.is-active .oracle-think-label,
+.oracle-thinking.is-active .oracle-think-time {
+  background-image: linear-gradient(
+    90deg,
+    #38bdf8 0%,
+    #818cf8 16%,
+    #c084fc 32%,
+    #f472b6 48%,
+    #fb923c 64%,
+    #facc15 78%,
+    #34d399 90%,
+    #38bdf8 100%
+  );
+  background-size: 200% 100%;
+  background-repeat: repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  animation: oracle-chroma-flow 4.2s linear infinite;
+  will-change: background-position;
+}
+
+.oracle-thinking.is-active .oracle-think-time {
+  animation-delay: -3.75s;
+}
+
+.oracle-thinking.is-settled .oracle-think-label {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
+  color: var(--mute);
+  -webkit-text-fill-color: currentColor;
+  animation: none;
 }
 
 .oracle-thinking.is-settled .oracle-think-time {
+  background: none;
+  -webkit-background-clip: border-box;
+  background-clip: border-box;
   color: var(--ink-dim);
+  -webkit-text-fill-color: currentColor;
   text-shadow: none;
+  animation: none;
 }
 
-.oracle-think-wave {
-  position: relative;
-  flex: 1;
-  max-width: 180px;
-  height: 1px;
-  background: rgba(186, 212, 242, 0.12);
-  overflow: hidden;
-  transition: opacity 0.35s ease;
+@keyframes oracle-chroma-flow {
+  0% {
+    background-position: 200% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
 }
 
-.oracle-thinking.is-active .oracle-think-wave::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 45%;
-  background: linear-gradient(90deg, transparent, var(--cyan), var(--amber), transparent);
-  animation: oracle-think-scan 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+@keyframes oracle-orb-chroma {
+  0% {
+    filter: hue-rotate(0deg);
+  }
+  100% {
+    filter: hue-rotate(360deg);
+  }
 }
 
-.oracle-thinking.is-settled .oracle-think-wave {
-  opacity: 0;
-}
-
-@keyframes oracle-think-scan {
-  0% { transform: translateX(-110%); }
-  100% { transform: translateX(320%); }
-}
-
-/* Live Qdrant Semantic Vector Signal Strip */
+/* Live Semantic Signal Strip */
 .oracle-signals {
   display: flex;
   flex-wrap: wrap;
@@ -1207,6 +1245,64 @@ h1 {
   opacity: 1;
 }
 
+.oracle-token {
+  display: inline-block;
+  animation: oracle-token-in 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: opacity, transform, filter;
+}
+
+.oracle-token.is-static {
+  animation: none;
+}
+
+@keyframes oracle-token-in {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+    filter: blur(5px);
+    color: #7dd3fc;
+    text-shadow: 0 0 18px rgba(56, 189, 248, 0.9), 0 0 8px rgba(251, 146, 60, 0.45);
+  }
+  45% {
+    opacity: 0.96;
+    transform: translateY(0);
+    filter: blur(0.6px);
+    color: #e0f4ff;
+    text-shadow: 0 0 12px rgba(56, 189, 248, 0.42);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+    color: #f4f8ff;
+    text-shadow: 0 2px 24px rgba(4, 7, 12, 0.85);
+  }
+}
+
+/* Sleek Trailing Plasma Light Node (replaces boxy terminal caret) */
+.oracle-stream-orb {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 7px;
+  vertical-align: 0.14em;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 15%, var(--cyan) 65%, var(--amber) 100%);
+  box-shadow: 0 0 10px var(--cyan), 0 0 20px rgba(56, 189, 248, 0.65), 0 0 28px rgba(251, 146, 60, 0.35);
+  animation: oracle-orb-breathe 0.95s ease-in-out infinite;
+}
+
+@keyframes oracle-orb-breathe {
+  0%, 100% {
+    transform: scale(0.88);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scale(1.25);
+    opacity: 0.45;
+  }
+}
+
 .oracle-foot {
   display: flex;
   flex-wrap: wrap;
@@ -1271,9 +1367,13 @@ h1 {
 @media (prefers-reduced-motion: reduce) {
   .registry-pulse::after,
   .portal-link.is-oracle-focused .oracle-lock-dot::after,
+  .oracle-thinking.is-active .oracle-think-orb,
   .oracle-thinking.is-active .oracle-think-orb::after,
-  .oracle-thinking.is-active .oracle-think-wave::after,
+  .oracle-thinking.is-active .oracle-think-label,
+  .oracle-thinking.is-active .oracle-think-time,
+  .oracle-token,
   .oracle-signal,
+  .oracle-stream-orb,
   .portal-link.is-oracle-focused::before {
     animation: none;
   }
