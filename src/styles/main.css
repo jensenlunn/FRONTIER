@@ -1095,7 +1095,11 @@ h1 {
   flex-wrap: wrap;
   gap: 10px 16px;
   margin-bottom: 18px;
-  min-height: 22px;
+}
+
+.oracle-signals:empty {
+  display: none;
+  margin-bottom: 0;
 }
 
 .oracle-signal {
@@ -1169,10 +1173,23 @@ h1 {
   opacity: 0.85;
 }
 
-/* Luminous Quantum-Condensation Streaming Prose */
+/* Quantum Particle-to-Glyph Streaming Answer Stage */
+.oracle-answer-stage {
+  position: relative;
+  min-height: 52px;
+}
+
+.oracle-particle-canvas {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+}
+
 .oracle-answer {
+  position: relative;
+  z-index: 1;
   margin: 0;
-  min-height: 48px;
+  min-height: 52px;
   font-size: clamp(16px, 1.7vw, 19.5px);
   font-weight: 400;
   line-height: 1.78;
@@ -1181,62 +1198,13 @@ h1 {
   text-shadow: 0 2px 24px rgba(4, 7, 12, 0.85);
 }
 
-.oracle-token {
-  display: inline-block;
-  animation: oracle-token-in 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  will-change: opacity, transform, filter;
+.oracle-ptoken {
+  display: inline;
+  opacity: 0;
 }
 
-.oracle-token.is-static {
-  animation: none;
-}
-
-@keyframes oracle-token-in {
-  0% {
-    opacity: 0;
-    transform: translateY(4px);
-    filter: blur(5px);
-    color: #7dd3fc;
-    text-shadow: 0 0 18px rgba(56, 189, 248, 0.9), 0 0 8px rgba(251, 146, 60, 0.45);
-  }
-  45% {
-    opacity: 0.96;
-    transform: translateY(0);
-    filter: blur(0.6px);
-    color: #e0f4ff;
-    text-shadow: 0 0 12px rgba(56, 189, 248, 0.42);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-    color: #f4f8ff;
-    text-shadow: 0 2px 24px rgba(4, 7, 12, 0.85);
-  }
-}
-
-/* Sleek Trailing Plasma Light Node (replaces boxy terminal caret) */
-.oracle-stream-orb {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 7px;
-  vertical-align: 0.14em;
-  border-radius: 50%;
-  background: radial-gradient(circle, #ffffff 15%, var(--cyan) 65%, var(--amber) 100%);
-  box-shadow: 0 0 10px var(--cyan), 0 0 20px rgba(56, 189, 248, 0.65), 0 0 28px rgba(251, 146, 60, 0.35);
-  animation: oracle-orb-breathe 0.95s ease-in-out infinite;
-}
-
-@keyframes oracle-orb-breathe {
-  0%, 100% {
-    transform: scale(0.88);
-    opacity: 0.95;
-  }
-  50% {
-    transform: scale(1.25);
-    opacity: 0.45;
-  }
+.oracle-ptoken.is-solid {
+  opacity: 1;
 }
 
 .oracle-foot {
@@ -1305,9 +1273,7 @@ h1 {
   .portal-link.is-oracle-focused .oracle-lock-dot::after,
   .oracle-thinking.is-active .oracle-think-orb::after,
   .oracle-thinking.is-active .oracle-think-wave::after,
-  .oracle-token,
   .oracle-signal,
-  .oracle-stream-orb,
   .portal-link.is-oracle-focused::before {
     animation: none;
   }

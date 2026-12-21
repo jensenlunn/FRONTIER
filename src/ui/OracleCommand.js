@@ -3,10 +3,12 @@
  *
  * Opens via the top-right ORACLE trigger or '/' shortcut.
  * Streams real-time SSE tokens from /api/ask (Cloudflare Workers AI + Qdrant Cloud)
- * with live thinking telemetry (THINKING 0.0s), kinetic luminous token condensation,
- * clickable vector-match signals, and cross-page spotlight linkage to
- * MagneticScrollController + SwarmTextMorph.
+ * with live thinking telemetry (THINKING 0.0s), quantum particle-to-glyph streaming
+ * condensation (ParticleTextStream), clickable vector-match signals, and cross-page
+ * spotlight linkage to MagneticScrollController + SwarmTextMorph.
  */
+
+import { ParticleTextStream } from './ParticleTextStream.js';
 
 const PRESET_PROMPTS = [
   { label: 'Coding & Agents', query: 'Which flagship model leads in coding and long-horizon agents?' },
@@ -26,7 +28,6 @@ export class OracleCommand {
     this._thinkElapsedSec = 0;
     this._thinkRaf = null;
     this._hasFirstToken = false;
-    this._streamOrbEl = null;
 
     this.triggerEl = document.getElementById('oracle-trigger');
     this.veilEl = document.getElementById('oracle-veil');
@@ -39,11 +40,19 @@ export class OracleCommand {
     this.thinkLabelEl = document.getElementById('oracle-think-label');
     this.thinkTimeEl = document.getElementById('oracle-think-time');
     this.signalsEl = document.getElementById('oracle-signals');
+    this.answerStageEl = document.getElementById('oracle-answer-stage');
+    this.particleCanvasEl = document.getElementById('oracle-particle-canvas');
     this.answerEl = document.getElementById('oracle-answer');
     this.metaEl = document.getElementById('oracle-meta');
     this.actionsEl = document.getElementById('oracle-actions');
 
     if (!this.veilEl || !this.formEl || !this.inputEl) return;
+
+    this.particleStream = new ParticleTextStream(
+      this.answerStageEl,
+      this.answerEl,
+      this.particleCanvasEl
+    );
 
     this._renderPresets();
     this._bindEvents();
@@ -125,7 +134,7 @@ export class OracleCommand {
     }
     this._stopThinkingTimer();
     this._setStreamingState(false);
-    this._removeStreamOrb();
+    this.particleStream.finish();
   }
 
   toggle() {
@@ -199,82 +208,32 @@ export class OracleCommand {
     }
   }
 
-  _resetAnswerStream() {
-    this.answerEl.innerHTML = '';
-    this._streamOrbEl = null;
-  }
-
-  _ensureStreamOrb() {
-    if (!this._streamOrbEl) {
-      const orb = document.createElement('span');
-      orb.className = 'oracle-stream-orb';
-      orb.setAttribute('aria-hidden', 'true');
-      this._streamOrbEl = orb;
-    }
-    this.answerEl.appendChild(this._streamOrbEl);
-  }
-
-  _removeStreamOrb() {
-    if (this._streamOrbEl && this._streamOrbEl.parentNode) {
-      this._streamOrbEl.parentNode.removeChild(this._streamOrbEl);
-    }
-    this._streamOrbEl = null;
-  }
-
   _appendStreamDelta(chunk) {
     if (!chunk) return;
     if (!this._hasFirstToken) {
       this._finishThinkingPhase();
     }
-
-    const pieces = chunk.match(/\S+|\s+/g) || [chunk];
-    const frag = document.createDocumentFragment();
-    for (const piece of pieces) {
-      if (/^\s+$/.test(piece)) {
-        frag.appendChild(document.createTextNode(piece));
-      } else {
-        const span = document.createElement('span');
-        span.className = 'oracle-token';
-        span.textContent = piece;
-        frag.appendChild(span);
-      }
-    }
-
-    if (this._streamOrbEl && this._streamOrbEl.parentNode === this.answerEl) {
-      this.answerEl.insertBefore(frag, this._streamOrbEl);
-    } else {
-      this.answerEl.appendChild(frag);
-      this._ensureStreamOrb();
-    }
+    this.particleStream.append(chunk);
   }
 
   _finalizeAnswer(finalText, streamedText) {
     this._finishThinkingPhase();
-    this._removeStreamOrb();
-
     const cleanFinal = String(finalText || '').trim();
     const cleanStreamed = String(streamedText || '').trim();
 
     if (cleanStreamed && cleanFinal === cleanStreamed) {
+      this.particleStream.finish();
       return;
     }
 
-    this.answerEl.innerHTML = '';
-    if (!cleanFinal) return;
-
-    const pieces = cleanFinal.match(/\S+|\s+/g) || [cleanFinal];
-    const frag = document.createDocumentFragment();
-    for (const piece of pieces) {
-      if (/^\s+$/.test(piece)) {
-        frag.appendChild(document.createTextNode(piece));
-      } else {
-        const span = document.createElement('span');
-        span.className = 'oracle-token is-static';
-        span.textContent = piece;
-        frag.appendChild(span);
-      }
+    if (!cleanStreamed && cleanFinal) {
+      this.particleStream.startStreaming();
+      this.particleStream.append(cleanFinal);
+      this.particleStream.finish();
+      return;
     }
-    this.answerEl.appendChild(frag);
+
+    this.particleStream.setStatic(cleanFinal);
   }
 
   _renderSignals(matches = [], activeLab = null) {
@@ -327,7 +286,7 @@ export class OracleCommand {
 
     this.resultEl.classList.add('is-visible');
     this._setStreamingState(true);
-    this._resetAnswerStream();
+    this.particleStream.startStreaming();
     if (this.signalsEl) this.signalsEl.innerHTML = '';
     this.actionsEl.innerHTML = '';
     this.metaEl.textContent = 'ANALYZING QUERY · FRONTIER ORACLE';
@@ -431,8 +390,7 @@ export class OracleCommand {
       if (err.name === 'AbortError') return;
       this._hideThinkingBar();
       this._setStreamingState(false);
-      this._removeStreamOrb();
-      this.answerEl.textContent = `Oracle offline: ${err.message}`;
+      this.particleStream.setStatic(`Oracle offline: ${err.message}`);
       this.metaEl.textContent = 'CHECK WORKER AI & QDRANT SECRETS';
     } finally {
       this.abortController = null;
