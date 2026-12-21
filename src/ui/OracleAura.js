@@ -1,14 +1,13 @@
 /**
- * OracleAura — Borderless Apple Intelligence-style WebGL Liquid-Light Aura
+ * OracleAura — Restrained, Borderless Apple Intelligence Laminar Edge Aura (WebGL1)
  *
- * Renders an organic, borderless, domain-warped Simplex fBM liquid-light glow
- * along the viewport perimeter plus a full-screen chromatic activation wave
- * whenever FRONTIER Oracle opens.
+ * Calibrated in CSS pixels via uDpr so the glow hugs the screen perimeter cleanly
+ * on mobile, laptop, and ultrawide displays without invading the center content.
  *
  * States:
  *  - 'idle'    : Oracle closed — fades smoothly to transparent and pauses RAF.
- *  - 'ambient' : Oracle open (before asking & after answering) — subtle living flow.
- *  - 'active'  : Query submitted through full answer completion — vivid surging flow.
+ *  - 'ambient' : Oracle open (before asking & after answering) — whisper-quiet silk glow (~17–22px).
+ *  - 'active'  : Query submitted through full answer completion — vivid surging edge glow (~34–45px).
  */
 
 const VERTEX_SHADER_SRC = `
@@ -26,90 +25,26 @@ precision highp float;
 precision mediump float;
 #endif
 
-uniform float uTime;        // Integrated liquid flow phase (CPU-accumulated for seamless speed changes)
+uniform float uTime;        // Integrated laminar glide phase (CPU-accumulated)
 uniform vec2  uResolution;  // Drawing buffer size in device pixels (width, height)
-uniform float uIntensity;   // [0.0..1.0] — ~0.34 ambient, 1.0 active/generating
+uniform float uDpr;         // Canvas DPR (capped <= 1.5)
+uniform float uIntensity;   // [0.0..1.0] — 0.0 ambient, 1.0 active/generating
 uniform float uVisibility;  // [0.0..1.0] — 0.0 closed/transparent, 1.0 open
-uniform float uOpenWave;    // [0.0..1.0] — decaying pulse: 1.0 on open -> 0.0 over ~0.95s
+uniform float uOpenWave;    // [0.0..1.0] — decaying pulse: 1.0 on open -> 0.0 over 750ms
 
-// GLSL ES 1.00 safe 2D Simplex Noise (Ashima / Gustavson, no bitwise ops)
-vec3 mod289v3(vec3 x) {
-  return x - floor(x * (1.0 / 289.0)) * 289.0;
-}
-
-vec2 mod289v2(vec2 x) {
-  return x - floor(x * (1.0 / 289.0)) * 289.0;
-}
-
-vec3 permute3(vec3 x) {
-  return mod289v3(((x * 34.0) + 1.0) * x);
-}
-
-float snoise(vec2 v) {
-  const vec4 C = vec4(
-    0.211324865405187,   // (3.0 - sqrt(3.0)) / 6.0
-    0.366025403784439,   // 0.5 * (sqrt(3.0) - 1.0)
-   -0.577350269189626,   // -1.0 + 2.0 * C.x
-    0.024390243902439    // 1.0 / 41.0
-  );
-
-  vec2 i  = floor(v + dot(v, C.yy));
-  vec2 x0 = v - i + dot(i, C.xx);
-
-  vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
-  vec4 x12 = x0.xyxy + C.xxzz;
-  x12.xy -= i1;
-
-  i = mod289v2(i);
-  vec3 p = permute3(
-    permute3(i.y + vec3(0.0, i1.y, 1.0))
-    + i.x + vec3(0.0, i1.x, 1.0)
-  );
-
-  vec3 m = max(
-    0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)),
-    0.0
-  );
-  m = m * m;
-  m = m * m;
-
-  vec3 x  = 2.0 * fract(p * C.www) - 1.0;
-  vec3 h  = abs(x) - 0.5;
-  vec3 ox = floor(x + 0.5);
-  vec3 a0 = x - ox;
-
-  m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
-
-  vec3 g;
-  g.x  = a0.x  * x0.x   + h.x  * x0.y;
-  g.yz = a0.yz * x12.xz + h.yz * x12.yw;
-  return 130.0 * dot(m, g);
-}
-
-// 2-octave rotated fBM (organic liquid motion, mobile-friendly ALU budget)
-float fbm2(vec2 p) {
-  float v = 0.62 * snoise(p);
-  vec2 r = vec2(
-    1.62 * p.x - 1.18 * p.y + 11.7,
-    1.18 * p.x + 1.62 * p.y - 7.3
-  );
-  v += 0.38 * snoise(r);
-  return v;
-}
-
-// Seamless 6-stop Apple Intelligence liquid spectrum
-vec3 applePalette(float t) {
+// Smooth 6-stop Apple Intelligence Siri pastel-luminous palette
+vec3 siriPalette(float t) {
   float p = fract(t) * 6.0;
   float idx = floor(p);
   float f = p - idx;
   float s = f * f * (3.0 - 2.0 * f);
 
-  const vec3 c0 = vec3(0.0314, 0.5804, 1.0000); // #0894FF electric blue
-  const vec3 c1 = vec3(0.4824, 0.3804, 1.0000); // #7B61FF indigo-violet
-  const vec3 c2 = vec3(0.8471, 0.3608, 1.0000); // #D85CFF orchid-magenta
-  const vec3 c3 = vec3(1.0000, 0.1804, 0.3882); // #FF2E63 coral-rose
-  const vec3 c4 = vec3(1.0000, 0.5804, 0.1412); // #FF9424 solar amber
-  const vec3 c5 = vec3(0.2196, 0.7412, 0.9725); // #38BDF8 cyan-ice
+  const vec3 c0 = vec3(0.7373, 0.5098, 0.9529); // #BC82F3 soft violet
+  const vec3 c1 = vec3(0.5529, 0.6235, 1.0000); // #8D9FFF periwinkle
+  const vec3 c2 = vec3(0.3098, 0.6745, 0.9961); // #4FACFE sky blue
+  const vec3 c3 = vec3(0.9608, 0.7255, 0.9176); // #F5B9EA blush pearl
+  const vec3 c4 = vec3(1.0000, 0.4039, 0.4706); // #FF6778 coral rose
+  const vec3 c5 = vec3(1.0000, 0.7294, 0.4431); // #FFBA71 warm peach
 
   if (idx < 1.0) return mix(c0, c1, s);
   if (idx < 2.0) return mix(c1, c2, s);
@@ -119,6 +54,12 @@ vec3 applePalette(float t) {
   return mix(c5, c0, s);
 }
 
+// Feather-soft Gaussian-exponential falloff: 1.000 at edge, 0.223 at w, 0.009 at 2w
+float edgeFalloff(float dPx, float widthPx) {
+  float s = max(dPx, 0.0) / max(widthPx, 0.001);
+  return exp(-s * (0.65 + 0.85 * s));
+}
+
 void main() {
   float vis = clamp(uVisibility, 0.0, 1.0);
   if (vis <= 0.001) {
@@ -126,138 +67,103 @@ void main() {
     return;
   }
 
-  vec2 res = max(uResolution, vec2(1.0));
-  float minDim = min(res.x, res.y);
-  vec2 halfExt = 0.5 * res / minDim;
+  float dpr = max(uDpr, 1.0);
+  vec2 resCss = max(uResolution / dpr, vec2(1.0));
+  vec2 fragCss = gl_FragCoord.xy / dpr;
+  float minDimCss = min(resCss.x, resCss.y);
 
-  // Aspect-corrected coordinates centered at (0, 0) in shorter-dimension units
-  vec2 p = (gl_FragCoord.xy - 0.5 * res) / minDim;
-  float lenP = sqrt(max(dot(p, p), 0.0));
-  vec2 dir = p / max(lenP, 0.0001);
+  // Normalized elliptical coordinates & seamless perimeter direction (no atan seam, aspect-safe)
+  vec2 nPos = (fragCss - 0.5 * resCss) / max(0.5 * resCss, vec2(1.0));
+  float nLen = sqrt(max(dot(nPos, nPos), 0.0));
+  vec2 qDir = nPos / max(nLen, 0.0001);
 
-  // Distances from all 4 viewport edges in shorter-dimension units
-  float edgeL = gl_FragCoord.x / minDim;
-  float edgeR = (res.x - gl_FragCoord.x) / minDim;
-  float edgeB = gl_FragCoord.y / minDim;
-  float edgeT = (res.y - gl_FragCoord.y) / minDim;
+  // Exact CSS-pixel distances to all 4 viewport edges
+  float edgeL = fragCss.x;
+  float edgeR = resCss.x - fragCss.x;
+  float edgeB = fragCss.y;
+  float edgeT = resCss.y - fragCss.y;
 
-  // C-infinity Log-Sum-Exp smooth perimeter distance (no corner kink, no hard border)
-  const float refW = 0.085;
+  // C-infinity Log-Sum-Exp smooth perimeter distance in CSS px (soft corners, zero hard border)
+  const float refW = 12.0;
   float invSum =
     exp(-edgeL / refW) +
     exp(-edgeR / refW) +
     exp(-edgeB / refW) +
     exp(-edgeT / refW);
-  float dPerim = -log(max(invSum, 0.000001)) * refW;
+  float dPerimPx = max(-log(max(invSum, 0.000001)) * refW, 0.0);
 
-  // Normalized elliptical distance to center (0 center, ~1 mid-edge, ~1.414 corner)
-  vec2 nPos = p / max(halfExt, vec2(0.0001));
-  float dCenter = sqrt(max(dot(nPos, nPos), 0.0));
+  // Gentle clamped scale so ultrawide stays razor-sleek and mobile stays proportionate
+  float scale = clamp(minDimCss / 900.0, 0.85, 1.12);
 
   float inten = clamp(uIntensity, 0.0, 1.0);
   float openW = clamp(uOpenWave, 0.0, 1.0);
   float t = uTime;
 
-  // Domain-warped 2D Simplex fBM for genuine liquid color advection
-  vec2 ns = p * 1.65 + dir * 0.45;
-  vec2 q = vec2(
-    fbm2(ns + vec2( 0.35 * t, -0.27 * t)),
-    fbm2(ns + vec2(-0.29 * t + 3.1, 0.31 * t + 1.9))
-  );
-  float warpAmt = mix(0.45, 0.80, inten);
-  float flowField = fbm2(ns + warpAmt * q + vec2(0.19 * t, -0.23 * t));
+  // Broad, silky harmonic thickness breathing (+/-24% depth glide, zero noise/blobs)
+  float h1 = sin(qDir.x * 2.0 + qDir.y * 1.0 - t * 1.15);
+  float h2 = sin(-qDir.x * 1.0 + qDir.y * 2.0 + t * 0.85 + 1.3);
+  float breath = 1.0 + 0.24 * (0.60 * h1 + 0.40 * h2);
 
-  // Seamless travelling perimeter harmonic lobes (zero atan seam)
-  float w1 = sin(dir.x * 3.0 + dir.y * 2.0 - t * 2.15 + q.x * 1.8);
-  float w2 = sin(-dir.x * 2.0 + dir.y * 4.0 + t * 1.65 + q.y * 1.5);
-  float lobeWave = 0.5 + 0.5 * (0.55 * w1 + 0.45 * w2);
+  // CSS-pixel calibrated edge glow widths (ambient: ~17-22px | active: ~34-45px)
+  float wc = mix(10.0, 19.0, inten) * scale * breath;
+  float wb = mix(16.0, 29.0, inten) * scale * breath;
 
-  // Organic non-uniform inward lobe swelling
-  float lobeReach = mix(0.032, 0.098, inten);
-  float dMod = dPerim - lobeReach * (0.55 * flowField + 0.65 * lobeWave - 0.18);
-  float dPos = max(dMod, 0.0);
+  float coreGlow  = edgeFalloff(dPerimPx, wc);
+  float bloomGlow = edgeFalloff(dPerimPx, wb);
+  float edgeMask  = 0.60 * coreGlow + 0.40 * bloomGlow;
 
-  // Layer 1: Wide soft atmospheric bloom
-  float widthWide = mix(0.115, 0.215, inten);
-  float sWide = dPos / max(widthWide, 0.0001);
-  float glowWide = exp(-sWide * (0.95 + 0.35 * sWide));
-
-  // Layer 2: Soft luminous inner core (borderless shoulder, NO hard 2px ring)
-  float widthCore = mix(0.034, 0.066, inten);
-  float sCore = dPos / max(widthCore, 0.0001);
-  float glowCore = exp(-sCore * (0.72 + 0.58 * sCore));
-  glowCore *= 0.52 + 0.48 * smoothstep(-0.45, 0.65, flowField + 0.35 * w1);
-
-  // Layer 3: Iridescent caustic filaments where warped liquid currents meet
-  float ridge = exp(-4.8 * abs(flowField));
-  float caustic = ridge * exp(-dPos / mix(0.085, 0.155, inten));
-
-  // Flowing chromatic phase around perimeter + domain warp
+  // Smooth laminar color progression gliding around all 4 edges
   float huePhase =
-    0.16 * (dir.x * 1.3 + dir.y * 1.1) +
-    0.28 * flowField +
-    0.14 * q.x +
-    0.085 * t +
-    0.16 * dPerim;
+    0.26 * (qDir.x * 0.85 + qDir.y * 0.72) +
+    0.07 * sin(qDir.x * 2.0 - qDir.y * 2.0 + t * 0.6) +
+    0.095 * t;
 
-  vec3 cBase  = applePalette(huePhase);
-  vec3 cShift = applePalette(huePhase + 0.18 + 0.08 * w2);
-  vec3 cCore  = mix(cBase, cShift, 0.45) + vec3(0.22 * caustic);
+  vec3 cEdge  = siriPalette(huePhase);
+  vec3 cBloom = siriPalette(huePhase + 0.14);
+  vec3 baseCol = mix(cBloom, cEdge, coreGlow * 0.65 + 0.35);
 
-  float ampWide    = mix(0.24, 0.64, inten);
-  float ampCore    = mix(0.36, 0.94, inten);
-  float ampCaustic = mix(0.14, 0.48, inten);
+  // Restrained luminous silk intensity (ambient: 0.40 | active: 0.84)
+  float peakAlpha = mix(0.40, 0.84, inten);
+  float alpha = edgeMask * peakAlpha;
+  vec3 col = baseCol * (0.94 + 0.10 * coreGlow) * alpha;
 
-  vec3 col =
-    cBase  * (glowWide * ampWide) +
-    cCore  * (glowCore * ampCore) +
-    cShift * (caustic  * ampCaustic);
-
-  // Full-screen Apple Intelligence activation sweep on dialog open (uOpenWave: 1.0 -> 0.0)
+  // Refined Apple-style opening activation pulse (uOpenWave: 1.0 -> 0.0 over 750ms)
   if (openW > 0.001) {
     float prog = 1.0 - openW;
-    // Sweeps inward from viewport edges (1.42) to center (0.0), then retracts to edges (1.48)
-    float sweepIn  = smoothstep(0.0, 0.48, prog);
-    float sweepOut = smoothstep(0.42, 1.0, prog);
-    float waveRadius = mix(1.42, 0.0, sweepIn) + mix(0.0, 1.48, sweepOut);
+    float sinProg = clamp(sin(clamp(prog, 0.0, 1.0) * 3.14159265), 0.0, 1.0);
+    float env = pow(max(sinProg, 0.0001), 1.35) * step(0.0005, sinProg);
 
-    float dWave = dCenter + 0.16 * flowField + 0.08 * q.y;
-    float distToFront = abs(dWave - waveRadius);
+    // Delicate borderless silk shimmer reaching max ~16% inward, capped <= 0.08 alpha
+    float dNorm = dPerimPx / max(minDimCss, 1.0);
+    float front = 0.02 + 0.14 * sinProg;
+    float bandW = mix(0.045, 0.075, env);
+    float sBand = (dNorm - front) / bandW;
+    float shimmerBand = exp(-sBand * sBand * 2.2) * (1.0 - smoothstep(0.14, 0.24, dNorm));
+    float shimmerAlpha = shimmerBand * env * 0.08;
 
-    float envSin = sin(clamp(prog, 0.0, 1.0) * 3.14159265);
-    float ringW = mix(0.38, 0.56, envSin);
-    float sRing = distToFront / max(ringW, 0.0001);
-    float waveRing = exp(-sRing * sRing * 1.45);
+    // Brief silk perimeter ignition that settles crisply into ambient edge glow
+    float rem = max(1.0 - prog, 0.0);
+    float igniteEnv = (prog < 0.18)
+      ? sin((prog / 0.18) * 1.5707963)
+      : pow(max(rem, 0.0001), 1.6) * step(0.0005, rem);
+    float igniteAlpha = edgeFalloff(dPerimPx, 24.0 * scale) * igniteEnv * 0.28;
 
-    float envelope = envSin * (0.74 + 0.26 * openW);
-    float shimmer = 0.5 + 0.5 * sin(dCenter * 9.0 - prog * 14.0 + flowField * 3.2);
-    // Lush full-screen chromatic wash capped to preserve dark glass text contrast
-    float interiorWash = envelope * (0.11 + 0.075 * shimmer) * (1.0 - smoothstep(0.0, 1.45, dCenter) * 0.18);
-    float edgeFlash = exp(-dPos / 0.18) * openW * openW * 0.48;
-
-    vec3 cWave  = applePalette(huePhase + 0.35 * prog + 0.22 * dWave);
-    vec3 cWave2 = applePalette(huePhase + 0.35 * prog + 0.22 * dWave + 0.15);
-    float wMix  = mix(0.28 * envelope, 0.40 * envelope, 0.5 + 0.5 * w1);
-
-    col += cWave  * (waveRing * wMix)
-         + cWave2 * interiorWash
-         + cBase  * edgeFlash;
+    vec3 cPulse = siriPalette(huePhase + 0.20 * prog + dNorm * 1.2);
+    col += cPulse * shimmerAlpha + baseCol * igniteAlpha;
+    alpha += shimmerAlpha + igniteAlpha;
   }
 
-  // Soft HDR shoulder tone-map
-  col = col / (vec3(1.0) + 0.42 * col);
-
-  // Global visibility fade + strict premultiplied-alpha invariant (rgb <= alpha)
-  col = clamp(col * vis, 0.0, 1.0);
-  float alpha = clamp(max(col.r, max(col.g, col.b)), 0.0, 1.0);
+  // Strict premultiplied-alpha invariant (rgb <= alpha)
+  alpha = clamp(alpha * vis, 0.0, 1.0);
+  col = clamp(col * vis, 0.0, alpha);
 
   gl_FragColor = vec4(col, alpha);
 }
 `;
 
-const AMBIENT_INTENSITY = 0.34;
+const AMBIENT_INTENSITY = 0.0;
 const ACTIVE_INTENSITY = 1.0;
-const OPEN_WAVE_DURATION_MS = 950;
+const OPEN_WAVE_DURATION_MS = 750;
 const PHASE_WRAP = 628.3185307;
 
 export class OracleAura {
@@ -274,6 +180,7 @@ export class OracleAura {
     this._curVisibility = 0.0;
     this._curIntensity = AMBIENT_INTENSITY;
     this._phase = 0.0;
+    this._dpr = 1.0;
     this._openWaveStartMs = -1;
 
     this._rafId = 0;
@@ -350,6 +257,7 @@ export class OracleAura {
     this.uniforms = {
       uTime: gl.getUniformLocation(program, 'uTime'),
       uResolution: gl.getUniformLocation(program, 'uResolution'),
+      uDpr: gl.getUniformLocation(program, 'uDpr'),
       uIntensity: gl.getUniformLocation(program, 'uIntensity'),
       uVisibility: gl.getUniformLocation(program, 'uVisibility'),
       uOpenWave: gl.getUniformLocation(program, 'uOpenWave'),
@@ -408,6 +316,8 @@ export class OracleAura {
     const cssW = rect.width || window.innerWidth || 1;
     const cssH = rect.height || window.innerHeight || 1;
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    this._dpr = dpr;
+
     const w = Math.max(1, Math.floor(cssW * dpr));
     const h = Math.max(1, Math.floor(cssH * dpr));
 
@@ -469,17 +379,17 @@ export class OracleAura {
 
     // Smooth exponential damping for visibility and intensity
     const visRate = this._targetVisibility > this._curVisibility ? 7.0 : 4.2;
-    const intRate = this._targetIntensity > this._curIntensity ? 6.5 : 3.2;
+    const intRate = this._targetIntensity > this._curIntensity ? 6.0 : 3.2;
     this._curVisibility += (this._targetVisibility - this._curVisibility) * (1.0 - Math.exp(-visRate * dt));
     this._curIntensity += (this._targetIntensity - this._curIntensity) * (1.0 - Math.exp(-intRate * dt));
 
-    // Integrate flow phase smoothly on CPU so intensity changes accelerate/decelerate cleanly
+    // Integrate laminar glide phase smoothly on CPU (calm 0.22 -> alive 0.62 rad/s)
     if (!this._reducedMotion) {
-      const flowSpeed = 0.28 + (0.88 - 0.28) * this._curIntensity;
+      const flowSpeed = 0.22 + 0.40 * this._curIntensity;
       this._phase = (this._phase + dt * flowSpeed) % PHASE_WRAP;
     }
 
-    // Decaying full-screen activation pulse (1.0 -> 0.0 over ~950ms)
+    // Decaying opening activation pulse (1.0 -> 0.0 over 750ms)
     let openWave = 0.0;
     if (!this._reducedMotion && this._openWaveStartMs >= 0) {
       const elapsed = nowMs - this._openWaveStartMs;
@@ -494,6 +404,7 @@ export class OracleAura {
     const u = this.uniforms;
     gl.uniform1f(u.uTime, this._phase);
     gl.uniform2f(u.uResolution, this.canvas.width, this.canvas.height);
+    gl.uniform1f(u.uDpr, this._dpr);
     gl.uniform1f(u.uIntensity, this._curIntensity);
     gl.uniform1f(u.uVisibility, this._curVisibility);
     gl.uniform1f(u.uOpenWave, openWave);
