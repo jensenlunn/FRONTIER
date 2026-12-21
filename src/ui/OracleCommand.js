@@ -2,9 +2,9 @@
  * OracleCommand — Zero-Card Atmospheric Streaming Command Line for FRONTIER
  *
  * Opens via the top-right ORACLE trigger or '/' shortcut.
- * Streams real-time SSE tokens from /api/ask with live thinking telemetry
- * (THINKING 0.0s), quantum particle-to-glyph streaming condensation
- * (ParticleTextStream), clickable verified-metric signals, and cross-page
+ * Streams real-time SSE tokens from /api/ask (Cloudflare Workers AI + Qdrant Cloud)
+ * with live thinking telemetry (THINKING 0.0s), quantum particle-to-glyph streaming
+ * condensation (ParticleTextStream), clickable vector-match signals, and cross-page
  * spotlight linkage to MagneticScrollController + SwarmTextMorph.
  */
 
@@ -31,6 +31,7 @@ export class OracleCommand {
 
     this.triggerEl = document.getElementById('oracle-trigger');
     this.veilEl = document.getElementById('oracle-veil');
+    this.auraEl = document.getElementById('oracle-aura');
     this.formEl = document.getElementById('oracle-form');
     this.inputEl = document.getElementById('oracle-input');
     this.closeEl = document.getElementById('oracle-close');
@@ -110,12 +111,18 @@ export class OracleCommand {
     });
   }
 
+  _setAuraState(state) {
+    if (!this.auraEl) return;
+    this.auraEl.dataset.state = state;
+  }
+
   open() {
     if (this.isOpen) return;
     this.isOpen = true;
     this.veilEl.classList.add('is-open');
     this.veilEl.setAttribute('aria-hidden', 'false');
     if (this.triggerEl) this.triggerEl.setAttribute('aria-expanded', 'true');
+    this._setAuraState('awake');
     requestAnimationFrame(() => {
       this.inputEl.focus();
       this.inputEl.select();
@@ -134,6 +141,7 @@ export class OracleCommand {
     }
     this._stopThinkingTimer();
     this._setStreamingState(false);
+    this._setAuraState('idle');
     this.particleStream.finish();
   }
 
@@ -158,6 +166,7 @@ export class OracleCommand {
     this.thinkingEl.setAttribute('aria-hidden', 'false');
     this.thinkingEl.classList.remove('is-settled');
     this.thinkingEl.classList.add('is-active');
+    this._setAuraState('thinking');
     if (this.thinkLabelEl) this.thinkLabelEl.textContent = label;
     if (this.thinkTimeEl) this.thinkTimeEl.textContent = '0.0s';
 
@@ -190,6 +199,9 @@ export class OracleCommand {
     if (!this.thinkingEl) return;
     this.thinkingEl.classList.remove('is-active');
     this.thinkingEl.classList.add('is-settled');
+    if (this.isStreaming) {
+      this._setAuraState('streaming');
+    }
     if (this.thinkLabelEl) this.thinkLabelEl.textContent = 'THOUGHT FOR';
     if (this.thinkTimeEl) this.thinkTimeEl.textContent = `${this._thinkElapsedSec.toFixed(1)}s`;
   }
@@ -321,6 +333,7 @@ export class OracleCommand {
         this._finalizeAnswer(data.answer || 'No recommendation returned.', '');
         this._updateMeta(data);
         this._renderActions(data);
+        this._setAuraState('idle');
         return;
       }
 
@@ -382,6 +395,7 @@ export class OracleCommand {
             this._renderSignals(payload.matches || [], payload.recommendedLab);
             this._updateMeta(payload);
             this._renderActions(payload);
+            this._setAuraState('idle');
           }
         }
       }
@@ -389,11 +403,13 @@ export class OracleCommand {
       if (this.isStreaming) {
         this._setStreamingState(false);
         this._finalizeAnswer(streamedText, streamedText);
+        this._setAuraState('idle');
       }
     } catch (err) {
       if (err.name === 'AbortError') return;
       this._hideThinkingBar();
       this._setStreamingState(false);
+      this._setAuraState('idle');
       this.particleStream.setStatic(`Oracle offline: ${err.message}`);
       this.metaEl.textContent = 'ORACLE TEMPORARILY UNAVAILABLE';
     } finally {

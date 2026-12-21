@@ -1381,17 +1381,211 @@ h1 {
   text-shadow: 0 0 16px rgba(251, 146, 60, 0.45);
 }
 
+
+/* ==========================================================================
+   Apple Intelligence-inspired Full-Viewport Chromatic Edge Aura
+   States: idle (hidden) | awake (Oracle opened) | thinking (vivid) | streaming (calm)
+   ========================================================================== */
+@property --aura-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.oracle-aura {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0.9s;
+  will-change: opacity;
+}
+
+.oracle-aura[data-state='awake'],
+.oracle-aura[data-state='thinking'],
+.oracle-aura[data-state='streaming'] {
+  visibility: visible;
+  transition:
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+
+.oracle-aura[data-state='awake'] {
+  opacity: 0.52;
+}
+
+.oracle-aura[data-state='thinking'] {
+  opacity: 1;
+}
+
+.oracle-aura[data-state='streaming'] {
+  opacity: 0.44;
+  transition:
+    opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+
+/* Layer 1: Wide inward-diffused organic bloom (static 4-edge mask + dual spinning 200vmax discs) */
+.oracle-aura-bloom {
+  position: absolute;
+  inset: -14px;
+  --aura-depth: clamp(40px, 7.2vmin, 84px);
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 0px, rgba(0, 0, 0, 0.52) calc(var(--aura-depth) * 0.42), transparent var(--aura-depth)),
+    linear-gradient(to top,    #000 0px, rgba(0, 0, 0, 0.52) calc(var(--aura-depth) * 0.42), transparent var(--aura-depth)),
+    linear-gradient(to right,  #000 0px, rgba(0, 0, 0, 0.52) calc(var(--aura-depth) * 0.42), transparent var(--aura-depth)),
+    linear-gradient(to left,   #000 0px, rgba(0, 0, 0, 0.52) calc(var(--aura-depth) * 0.42), transparent var(--aura-depth));
+  mask-image:
+    linear-gradient(to bottom, #000 0px, rgba(0, 0, 0, 0.52) calc(var(--aura-depth) * 0.42), transparent var(--aura-depth)),
+    linear-gradient(to top,    #000 0px, rgba(0, 0, 0, 0.52) calc(var(--aura-depth) * 0.42), transparent var(--aura-depth)),
+    linear-gradient(to right,  #000 0px, rgba(0, 0, 0, 0.52) calc(var(--aura-depth) * 0.42), transparent var(--aura-depth)),
+    linear-gradient(to left,   #000 0px, rgba(0, 0, 0, 0.52) calc(var(--aura-depth) * 0.42), transparent var(--aura-depth));
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  filter: blur(18px) saturate(150%);
+  transition: filter 0.6s ease;
+}
+
+.oracle-aura[data-state='thinking'] .oracle-aura-bloom {
+  --aura-depth: clamp(54px, 9.5vmin, 110px);
+  filter: blur(22px) saturate(170%);
+}
+
+.oracle-aura-disc {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 200vmax;
+  height: 200vmax;
+  margin-top: -100vmax;
+  margin-left: -100vmax;
+  border-radius: 50%;
+  will-change: transform;
+}
+
+.oracle-aura-disc-a {
+  background: conic-gradient(
+    from 0deg,
+    #0894ff 0deg,
+    #6d7bff 58deg,
+    #c959dd 124deg,
+    #ff2e54 196deg,
+    #ff9004 264deg,
+    #38bdf8 320deg,
+    #0894ff 360deg
+  );
+  opacity: 0.92;
+  animation: oracle-aura-spin-a 4.8s linear infinite;
+}
+
+.oracle-aura-disc-b {
+  background: conic-gradient(
+    from 140deg,
+    #bc82f3 0deg,
+    #f5b9ea 65deg,
+    #8d9fff 135deg,
+    #ff6778 210deg,
+    #ffba71 285deg,
+    #bc82f3 360deg
+  );
+  opacity: 0.58;
+  mix-blend-mode: screen;
+  animation: oracle-aura-spin-b 7.4s linear infinite reverse;
+}
+
+.oracle-aura[data-state='thinking'] .oracle-aura-disc-a {
+  animation-duration: 2.6s;
+}
+
+.oracle-aura[data-state='thinking'] .oracle-aura-disc-b {
+  animation-duration: 4.1s;
+  opacity: 0.78;
+}
+
+/* Layer 2: Crisp 2px chromatic perimeter ring */
+.oracle-aura-ring {
+  position: absolute;
+  inset: 0;
+  padding: 2px;
+  background: conic-gradient(
+    from var(--aura-angle),
+    #0894ff 0deg,
+    #8d9fff 64deg,
+    #c959dd 132deg,
+    #ff2e54 204deg,
+    #ff9004 274deg,
+    #38bdf8 326deg,
+    #0894ff 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.72;
+  animation: oracle-aura-angle 3.8s linear infinite;
+  transition: opacity 0.55s ease;
+}
+
+.oracle-aura[data-state='thinking'] .oracle-aura-ring {
+  opacity: 0.96;
+  animation-duration: 2.1s;
+}
+
+.oracle-aura[data-state='streaming'] .oracle-aura-ring {
+  opacity: 0.5;
+}
+
+@keyframes oracle-aura-spin-a {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(180deg) scale(1.04);
+  }
+  100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes oracle-aura-spin-b {
+  0% {
+    transform: rotate(0deg) scale(1.03);
+  }
+  50% {
+    transform: rotate(180deg) scale(0.97);
+  }
+  100% {
+    transform: rotate(360deg) scale(1.03);
+  }
+}
+
+@keyframes oracle-aura-angle {
+  to {
+    --aura-angle: 360deg;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .registry-pulse::after,
   .portal-link.is-oracle-focused .oracle-lock-dot::after,
-  .oracle-thinking.is-active .oracle-think-orb,
   .oracle-thinking.is-active .oracle-think-orb::after,
-  .oracle-thinking.is-active .oracle-think-label,
-  .oracle-thinking.is-active .oracle-think-time,
+  .oracle-thinking.is-active .oracle-think-wave::after,
   .oracle-token,
   .oracle-signal,
   .oracle-stream-orb,
-  .portal-link.is-oracle-focused::before {
+  .portal-link.is-oracle-focused::before,
+  .oracle-aura-disc-a,
+  .oracle-aura-disc-b,
+  .oracle-aura-ring {
     animation: none;
   }
   .registry-pulse::after {
@@ -1439,6 +1633,12 @@ h1 {
   .oracle-veil {
     align-items: flex-start;
     padding: 76px 20px 36px;
+  }
+  .oracle-aura-bloom {
+    --aura-depth: clamp(30px, 7.6vmin, 56px);
+  }
+  .oracle-aura[data-state='thinking'] .oracle-aura-bloom {
+    --aura-depth: clamp(40px, 9.6vmin, 72px);
   }
   .horizon-bar {
     grid-template-columns: 1fr 1fr;
