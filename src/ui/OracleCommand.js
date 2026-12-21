@@ -2,7 +2,7 @@
  * OracleCommand — Zero-Card Atmospheric Streaming Command Line for FRONTIER
  *
  * Opens via the top-right ORACLE trigger or '/' shortcut.
- * Streams real-time SSE tokens from /api/ask (Cloudflare Workers AI + Qdrant Cloud)
+ * Streams real-time SSE tokens from /api/ask
  * with live thinking telemetry (THINKING 0.0s), quantum particle-to-glyph streaming
  * condensation (ParticleTextStream), clickable vector-match signals, and cross-page
  * spotlight linkage to MagneticScrollController + SwarmTextMorph.

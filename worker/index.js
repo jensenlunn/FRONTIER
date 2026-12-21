@@ -10,7 +10,11 @@ const FALLBACK_CHAT_MODELS = [
 const MAX_QUERY_LENGTH = 400;
 const QDRANT_MIN_TOP_SCORE = 0.54;
 
-const ALLOWED_HOST_SUFFIXES = ['loop.gv.uy', '.workers.dev', 'localhost', '127.0.0.1'];
+const ALLOWED_EXACT_HOSTS = new Set(['loop.gv.uy', 'localhost', '127.0.0.1']);
+const ALLOWED_DOMAIN_SUFFIXES = ['.loop.gv.uy'];
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX_REQUESTS = 20;
+const rateLimitBuckets = new Map();
 
 const FRONTIER_SITE_FACTS = [
   'FRONTIER is an interactive 3D portal and daily-verified flagship AI model index.',
@@ -114,17 +118,75 @@ function json(data, status = 200, extraHeaders = {}) {
   });
 }
 
+function isAllowedHostname(hostname) {
+  const normalized = String(hostname || '').toLowerCase();
+  if (!normalized) return false;
+  if (ALLOWED_EXACT_HOSTS.has(normalized)) return true;
+  return ALLOWED_DOMAIN_SUFFIXES.some((suffix) => normalized.endsWith(suffix));
+}
+
 function isAllowedOrigin(request) {
   const origin = request.headers.get('origin');
-  if (!origin) return true;
-  try {
-    const { hostname } = new URL(origin);
-    return ALLOWED_HOST_SUFFIXES.some(
-      (suffix) => hostname === suffix || hostname.endsWith(suffix)
-    );
-  } catch {
-    return false;
+  if (origin) {
+    try {
+      const { hostname } = new URL(origin);
+      return isAllowedHostname(hostname);
+    } catch {
+      return false;
+    }
   }
+
+  const referer = request.headers.get('referer');
+  if (referer) {
+    try {
+      const { hostname } = new URL(referer);
+      return isAllowedHostname(hostname);
+    } catch {
+      return false;
+    }
+  }
+
+  return request.headers.get('sec-fetch-site') === 'same-origin';
+}
+
+function checkRateLimit(request) {
+  const ip =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    'unknown';
+  const now = Date.now();
+  const cutoff = now - RATE_LIMIT_WINDOW_MS;
+
+  if (rateLimitBuckets.size > 1000) {
+    for (const [key, timestamps] of rateLimitBuckets.entries()) {
+      const recent = timestamps.filter((t) => t > cutoff);
+      if (recent.length === 0) rateLimitBuckets.delete(key);
+      else rateLimitBuckets.set(key, recent);
+    }
+  }
+
+  const timestamps = (rateLimitBuckets.get(ip) || []).filter((t) => t > cutoff);
+  if (timestamps.length >= RATE_LIMIT_MAX_REQUESTS) {
+    const retryAfterSec = Math.max(1, Math.ceil((timestamps[0] + RATE_LIMIT_WINDOW_MS - now) / 1000));
+    rateLimitBuckets.set(ip, timestamps);
+    return { allowed: false, retryAfterSec };
+  }
+
+  timestamps.push(now);
+  rateLimitBuckets.set(ip, timestamps);
+  return { allowed: true, retryAfterSec: 0 };
+}
+
+function timingSafeEqual(a, b) {
+  const encoder = new TextEncoder();
+  const bufA = encoder.encode(String(a || ''));
+  const bufB = encoder.encode(String(b || ''));
+  const len = Math.max(bufA.length, bufB.length);
+  let diff = bufA.length ^ bufB.length;
+  for (let i = 0; i < len; i++) {
+    diff |= (bufA[i] || 0) ^ (bufB[i] || 0);
+  }
+  return diff === 0;
 }
 
 function normalizeQdrantUrl(raw) {
@@ -585,10 +647,10 @@ async function openChatStreamWithFallback(env, messages) {
 
 async function syncQdrantIndex(env) {
   if (!env.AI) {
-    return { ok: false, status: 503, error: 'Workers AI binding (AI) is not configured.' };
+    return { ok: false, status: 503, error: 'AI service is not configured.' };
   }
   if (!normalizeQdrantUrl(env.QDRANT_URL) || !env.QDRANT_API_KEY) {
-    return { ok: false, status: 503, error: 'QDRANT_URL or QDRANT_API_KEY secret is missing.' };
+    return { ok: false, status: 503, error: 'Index backend is not configured.' };
   }
 
   const collection = env.QDRANT_COLLECTION || DEFAULT_COLLECTION;
@@ -615,8 +677,7 @@ async function syncQdrantIndex(env) {
       }),
     });
     if (!createRes || !createRes.ok) {
-      const detail = createRes ? await createRes.text() : 'no response';
-      return { ok: false, status: 502, error: 'Failed to create Qdrant collection', detail };
+      return { ok: false, status: 502, error: 'Failed to initialize index collection.' };
     }
   }
 
@@ -650,8 +711,7 @@ async function syncQdrantIndex(env) {
   );
 
   if (!upsertRes || !upsertRes.ok) {
-    const detail = upsertRes ? await upsertRes.text() : 'no response';
-    return { ok: false, status: 502, error: 'Failed to upsert points into Qdrant', detail };
+    return { ok: false, status: 502, error: 'Failed to update index records.' };
   }
 
   return {
@@ -664,60 +724,48 @@ async function syncQdrantIndex(env) {
   };
 }
 
-async function handleHealth(env) {
-  const collection = env.QDRANT_COLLECTION || DEFAULT_COLLECTION;
-  const qdrantConfigured = Boolean(normalizeQdrantUrl(env.QDRANT_URL) && env.QDRANT_API_KEY);
-  let qdrantReachable = false;
-  let pointsCount = null;
-
-  if (qdrantConfigured) {
-    try {
-      const res = await qdrantFetch(env, `/collections/${encodeURIComponent(collection)}`, {
-        method: 'GET',
-      });
-      if (res && res.ok) {
-        const data = await res.json();
-        qdrantReachable = true;
-        pointsCount = data?.result?.points_count ?? null;
-      }
-    } catch {
-      qdrantReachable = false;
-    }
-  }
-
+async function handleHealth() {
   return json({
     ok: true,
-    collection,
     lastChecked: LAST_CHECKED,
     profilesLoaded: MODEL_PROFILES.length,
-    aiConfigured: Boolean(env.AI),
-    qdrantConfigured,
-    qdrantReachable,
-    pointsCount,
   });
 }
 
 async function handleSync(request, env) {
   const secret = String(env.SYNC_SECRET || '').trim();
   if (!secret) {
-    return json({ error: 'SYNC_SECRET is not configured on this Worker.' }, 503);
+    return json({ error: 'Sync endpoint is not configured.' }, 503);
   }
 
   const auth = request.headers.get('authorization') || '';
-  if (auth !== `Bearer ${secret}`) {
+  if (!timingSafeEqual(auth, `Bearer ${secret}`)) {
     return json({ error: 'Unauthorized' }, 401);
   }
 
   const result = await syncQdrantIndex(env);
   if (!result.ok) {
-    return json({ error: result.error, detail: result.detail }, result.status || 500);
+    return json({ error: result.error }, result.status || 500);
   }
-  return json(result, 200);
+  return json({
+    ok: true,
+    indexed: result.indexed,
+    lastChecked: result.lastChecked,
+  }, 200);
 }
 
 async function handleAsk(request, env) {
   if (!isAllowedOrigin(request)) {
     return json({ error: 'Forbidden origin' }, 403);
+  }
+
+  const rateLimit = checkRateLimit(request);
+  if (!rateLimit.allowed) {
+    return json(
+      { error: 'Too many requests. Please try again shortly.' },
+      429,
+      { 'retry-after': String(rateLimit.retryAfterSec) }
+    );
   }
 
   if (!env.AI) {
@@ -963,7 +1011,7 @@ export default {
       const url = new URL(request.url);
 
       if (url.pathname === '/api/health' && request.method === 'GET') {
-        return await handleHealth(env);
+        return await handleHealth();
       }
 
       if (url.pathname === '/api/sync' && request.method === 'POST') {
