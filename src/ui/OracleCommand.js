@@ -103,9 +103,12 @@ export class OracleCommand {
       const tag = document.activeElement?.tagName;
       const inField = tag === 'INPUT' || tag === 'TEXTAREA' || document.activeElement?.isContentEditable;
 
-      if (e.key === '/' && !inField && !this.isOpen && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        this.open();
+      const isCmdK = (e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k';
+      if ((e.key === '/' && !inField && !e.metaKey && !e.ctrlKey && !e.altKey) || isCmdK) {
+        if (!this.isOpen) {
+          e.preventDefault();
+          this.open();
+        }
       } else if (e.key === 'Escape' && this.isOpen) {
         e.preventDefault();
         this.close();
@@ -123,7 +126,8 @@ export class OracleCommand {
   }
 
   _getTriggerOrigin() {
-    const el = this.triggerEl || document.getElementById('oracle-trigger');
+    const trigger = this.triggerEl || document.getElementById('oracle-trigger');
+    const el = (trigger && trigger.querySelector('.oracle-dot')) || trigger;
     if (el) {
       const rect = el.getBoundingClientRect();
       if (rect.width > 0 || rect.height > 0) {

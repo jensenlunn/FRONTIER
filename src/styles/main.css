@@ -774,16 +774,18 @@ h1 {
   opacity: 1;
 }
 
-/* Top-Right Whisper Oracle Trigger */
+/* Top-Right Whisper Oracle Trigger — Bare Mirror + Iridescent Micro-Orb */
 .oracle-trigger {
+  position: relative;
   appearance: none;
   border: none;
   background: transparent;
-  padding: 6px 0;
-  margin: 0;
+  min-height: 44px;
+  padding: 10px 4px;
+  margin: -10px -4px;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   cursor: pointer;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
@@ -792,40 +794,116 @@ h1 {
   transition: color 0.3s ease, letter-spacing 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.oracle-trigger:focus-visible {
+  outline: 1.5px solid rgba(141, 159, 255, 0.78);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
 .oracle-dot {
-  width: 5px;
-  height: 5px;
+  position: relative;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  background: var(--cyan);
-  box-shadow: 0 0 10px var(--cyan);
-  transition: transform 0.35s ease, background-color 0.35s ease;
+  flex-shrink: 0;
+  overflow: hidden;
+  box-shadow:
+    0 0 10px rgba(141, 159, 255, 0.52),
+    0 0 18px rgba(79, 172, 254, 0.28);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.38s ease;
 }
 
-.oracle-kbd {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0;
-  padding: 1px 5px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-  color: var(--mute);
-  transition: border-color 0.3s ease, color 0.3s ease;
+.oracle-dot::before {
+  content: '';
+  position: absolute;
+  inset: -35%;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    #bc82f3,
+    #8d9fff,
+    #4facfe,
+    #f5b9ea,
+    #ff6778,
+    #ffba71,
+    #bc82f3
+  );
+  animation: oracle-orb-spin 7.5s linear infinite;
+  will-change: transform;
 }
 
-.oracle-trigger:hover {
+.oracle-dot::after {
+  content: '';
+  position: absolute;
+  inset: 1.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.08) 58%, transparent 100%);
+}
+
+@keyframes oracle-orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.oracle-trigger:hover,
+.oracle-trigger:focus-visible {
   color: #ffffff;
   letter-spacing: 0.26em;
 }
 
-.oracle-trigger:hover .oracle-dot {
-  transform: scale(1.35);
-  background: var(--amber);
-  box-shadow: 0 0 12px var(--amber);
+.oracle-trigger:hover .oracle-dot,
+.oracle-trigger:focus-visible .oracle-dot {
+  transform: scale(1.26);
+  box-shadow:
+    0 0 12px rgba(245, 185, 234, 0.72),
+    0 0 22px rgba(141, 159, 255, 0.48);
 }
 
-.oracle-trigger:hover .oracle-kbd {
-  border-color: rgba(56, 189, 248, 0.45);
-  color: var(--cyan);
+.oracle-trigger:hover .oracle-dot::before {
+  animation-duration: 4.5s;
+}
+
+/* Progressive Desktop-Only Hover/Focus Shortcut Hint */
+.oracle-tip {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  padding: 4px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(186, 212, 242, 0.16);
+  background: rgba(8, 12, 20, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: rgba(232, 240, 252, 0.88);
+  white-space: nowrap;
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .oracle-trigger:hover .oracle-tip,
+  .oracle-trigger:focus-visible .oracle-tip {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  .oracle-trigger[aria-expanded="true"] .oracle-tip {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .oracle-tip {
+    display: none;
+  }
 }
 
 /* Zero-Card Atmospheric Oracle Command Veil */
@@ -1407,6 +1485,7 @@ h1 {
   .oracle-token,
   .oracle-signal,
   .oracle-stream-orb,
+  .oracle-dot::before,
   .portal-link.is-oracle-focused::before {
     animation: none;
   }
