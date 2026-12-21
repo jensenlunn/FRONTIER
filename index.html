@@ -21,6 +21,12 @@
       <span class="brand-dot"></span>
       <span>FRONTIER</span>
     </a>
+
+    <button class="oracle-trigger" id="oracle-trigger" type="button" aria-expanded="false" aria-controls="oracle-veil">
+      <span class="oracle-dot" aria-hidden="true"></span>
+      <span>ORACLE</span>
+      <kbd class="oracle-kbd" aria-hidden="true">/</kbd>
+    </button>
   </header>
 
   <main>
@@ -121,6 +127,38 @@
       </div>
     </section>
   </main>
+
+  <!-- Zero-Card Atmospheric Oracle Command Veil (Workers AI + Qdrant) -->
+  <div class="oracle-veil" id="oracle-veil" aria-hidden="true" role="dialog" aria-label="FRONTIER Oracle">
+    <div class="oracle-stage">
+      <div class="oracle-head">
+        <span class="oracle-eyebrow">FRONTIER ORACLE · SEMANTIC MODEL ADVISOR</span>
+        <button class="oracle-close" id="oracle-close" type="button" aria-label="Close Oracle">ESC</button>
+      </div>
+
+      <form class="oracle-form" id="oracle-form" autocomplete="off">
+        <input
+          class="oracle-input"
+          id="oracle-input"
+          type="text"
+          maxlength="400"
+          placeholder="Ask which flagship model fits your task..."
+          aria-label="Ask Frontier Oracle"
+        />
+        <button class="oracle-submit" type="submit" aria-label="Submit question">↵</button>
+      </form>
+
+      <div class="oracle-presets" id="oracle-presets"></div>
+
+      <div class="oracle-result" id="oracle-result" aria-live="polite">
+        <p class="oracle-answer" id="oracle-answer"></p>
+        <div class="oracle-foot">
+          <span class="oracle-meta" id="oracle-meta"></span>
+          <div class="oracle-actions" id="oracle-actions"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

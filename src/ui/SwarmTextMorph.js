@@ -46,6 +46,7 @@ class MorphInstance {
     this.isActive = false;
     this.isCanvasReady = false;
     this.time = Math.random() * 100;
+    this._focusTimer = null;
 
     // Flat typed-array particle buffers for zero-GC 120fps iteration
     this.count = 0;
@@ -108,6 +109,10 @@ class MorphInstance {
 
   _bindEvents() {
     this._onEnter = () => {
+      if (this._focusTimer) {
+        clearTimeout(this._focusTimer);
+        this._focusTimer = null;
+      }
       this.isHovered = true;
       this.targetProgress = 1;
       if (this.reducedMotion) {
@@ -135,6 +140,33 @@ class MorphInstance {
     this.linkEl.addEventListener('pointerleave', this._onLeave);
     this.linkEl.addEventListener('focus', this._onEnter);
     this.linkEl.addEventListener('blur', this._onLeave);
+  }
+
+  pulseFocus(durationMs = 4600) {
+    if (this._focusTimer) {
+      clearTimeout(this._focusTimer);
+      this._focusTimer = null;
+    }
+    this.targetProgress = 1;
+    if (this.reducedMotion) {
+      this.labelEl.textContent = this.targetText;
+    } else {
+      if (!this.count) this.sample();
+      this.isActive = true;
+      this._syncWidth(true);
+    }
+
+    this._focusTimer = setTimeout(() => {
+      this._focusTimer = null;
+      if (!this.isHovered) {
+        this.targetProgress = 0;
+        if (this.reducedMotion) {
+          this.labelEl.textContent = this.sourceText;
+        } else {
+          this._syncWidth(false);
+        }
+      }
+    }, durationMs);
   }
 
   _renderResting() {
@@ -205,7 +237,7 @@ class MorphInstance {
     const offsetTop = labelRect.height > 1 ? (labelRect.top - nameRect.top) : 0;
     this.baselineY = this.padY + offsetTop + halfLeading + ascent;
 
-    if (prevWidth && this.isHovered) {
+    if (prevWidth && (this.isHovered || this.targetProgress > 0.5)) {
       this.nameEl.style.width = `${Math.ceil(this.dstWidth)}px`;
     } else {
       this.nameEl.style.width = `${this.srcWidth.toFixed(2)}px`;
@@ -239,7 +271,6 @@ class MorphInstance {
     this._buildParticles(srcPts, dstPts, totalW);
     this._buildEmbers(dstPts);
 
-    // Paint synchronously before hiding DOM label (zero-frame gap on boot & resize)
     if (this.isActive || this.progress > 0.0005) {
       this._render();
     } else {
@@ -564,6 +595,10 @@ class MorphInstance {
   }
 
   destroy() {
+    if (this._focusTimer) {
+      clearTimeout(this._focusTimer);
+      this._focusTimer = null;
+    }
     this.linkEl.removeEventListener('pointerenter', this._onEnter);
     this.linkEl.removeEventListener('pointerleave', this._onLeave);
     this.linkEl.removeEventListener('focus', this._onEnter);
@@ -610,6 +645,15 @@ export class SwarmTextMorph {
       this._resizeTimer = setTimeout(sampleAll, 160);
     };
     window.addEventListener('resize', this._onResize, { passive: true });
+  }
+
+  focusLab(labName, durationMs = 4600) {
+    if (!labName) return false;
+    const target = String(labName).trim().toLowerCase();
+    const match = this.instances.find((inst) => inst.sourceText.toLowerCase() === target);
+    if (!match) return false;
+    match.pulseFocus(durationMs);
+    return true;
   }
 
   update(dt) {

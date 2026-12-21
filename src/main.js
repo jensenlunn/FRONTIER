@@ -3,6 +3,7 @@ import { AetherScene } from './scene/AetherScene.js';
 import { InteractionEngine } from './ui/InteractionEngine.js';
 import { SwarmTextMorph } from './ui/SwarmTextMorph.js';
 import { MagneticScrollController } from './ui/MagneticScrollController.js';
+import { OracleCommand } from './ui/OracleCommand.js';
 import { FLAGSHIP_MODELS, LAST_CHECKED } from './data/flagshipModels.js';
 
 // Free-flowing, unhurried autonomous rhythms (seconds)
@@ -24,6 +25,18 @@ function boot() {
   const interaction = new InteractionEngine();
   const swarmText = new SwarmTextMorph(FLAGSHIP_MODELS);
   const magneticScroll = new MagneticScrollController();
+
+  // Zero-card Frontier Oracle (Cloudflare Workers AI + Qdrant Cloud)
+  new OracleCommand({
+    onLocate: ({ lab, stage }) => {
+      const targetStage = stage === 2 ? 2 : 1;
+      magneticScroll.glideToStage(targetStage);
+      scene.triggerPulse();
+      setTimeout(() => {
+        swarmText.focusLab(lab, 4800);
+      }, 320);
+    },
+  });
 
   let isBlueprint = false;
   let activeFormation = 0;
