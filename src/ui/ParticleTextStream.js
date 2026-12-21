@@ -13,15 +13,15 @@ function smootherstep(x) {
 }
 
 const BUCKET_STROKE = [
-  'rgba(224, 242, 254, 0.88)', // 0: ice starlight
-  'rgba(56, 189, 248, 0.94)',  // 1: electric cyan
-  'rgba(251, 146, 60, 0.90)',  // 2: plasma amber
+  'rgba(216, 228, 237, 0.86)', // 0: glacial starlight (exact handoff match to #d8e4ed)
+  'rgba(56, 189, 248, 0.72)',  // 1: restrained Aether cyan seed
+  'rgba(232, 173, 126, 0.68)', // 2: muted Fresnel amber whisper
 ];
 
 const BUCKET_FILL = [
-  'rgba(244, 248, 255, 0.96)',
-  'rgba(125, 211, 252, 0.95)',
-  'rgba(253, 186, 116, 0.92)',
+  'rgba(216, 228, 237, 0.94)',
+  'rgba(142, 202, 230, 0.90)', // frosted aqua-ice condensation
+  'rgba(243, 230, 214, 0.84)', // warm alabaster micro-glint
 ];
 
 const PAD_X = 36;
@@ -368,7 +368,7 @@ export class ParticleTextStream {
         t.el.style.opacity = reveal.toFixed(3);
         const glow = Math.sin(Math.PI * reveal);
         if (glow > 0.04) {
-          t.el.style.textShadow = `0 0 ${(14 * glow).toFixed(1)}px rgba(56, 189, 248, ${(0.72 * glow).toFixed(2)}), 0 2px 24px rgba(4, 7, 12, 0.85)`;
+          t.el.style.textShadow = `0 0 ${(10 * glow).toFixed(1)}px rgba(142, 202, 230, ${(0.42 * glow).toFixed(2)}), 0 1px 14px rgba(4, 7, 12, 0.75)`;
         }
       }
     }
