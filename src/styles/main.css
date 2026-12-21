@@ -68,7 +68,7 @@ body {
   background: linear-gradient(90deg, var(--cyan), var(--amber));
 }
 
-/* Minimal Top Bar — Wordmark + Whisper Oracle Trigger */
+/* Minimal Top Bar — Unified Right-Anchored FRONTIER AI Trigger */
 .hud-top {
   position: fixed;
   top: 0;
@@ -77,32 +77,12 @@ body {
   z-index: 20;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 24px clamp(20px, 5vw, 64px);
+  justify-content: flex-end;
+  padding: max(20px, env(safe-area-inset-top)) max(clamp(20px, 5vw, 64px), env(safe-area-inset-right)) 16px max(clamp(20px, 5vw, 64px), env(safe-area-inset-left));
   pointer-events: none;
 }
 
 .hud-top > * { pointer-events: auto; }
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-family: 'Syne', sans-serif;
-  font-weight: 800;
-  font-size: 14px;
-  letter-spacing: 0.22em;
-  color: var(--ink);
-  text-decoration: none;
-}
-
-.brand-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--cyan);
-  box-shadow: 0 0 12px var(--cyan);
-}
 
 /* Content Layer — Zero Opaque Containers */
 main {
@@ -774,30 +754,33 @@ h1 {
   opacity: 1;
 }
 
-/* Top-Right Whisper Oracle Trigger — Bare Mirror + Iridescent Micro-Orb */
+/* Unified Top-Right FRONTIER -> FRONTIER AI Trigger */
 .oracle-trigger {
+  --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   appearance: none;
   border: none;
   background: transparent;
   min-height: 44px;
+  min-width: 44px;
   padding: 10px 4px;
   margin: -10px -4px;
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  justify-content: flex-end;
+  gap: 10px;
   cursor: pointer;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  letter-spacing: 0.22em;
-  color: var(--ink-dim);
-  transition: color 0.3s ease, letter-spacing 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+  contain: layout style;
+  transition: color 0.3s ease;
 }
 
 .oracle-trigger:focus-visible {
   outline: 1.5px solid rgba(141, 159, 255, 0.78);
-  outline-offset: 4px;
-  border-radius: 4px;
+  outline-offset: 6px;
+  border-radius: 6px;
 }
 
 .oracle-dot {
@@ -808,10 +791,10 @@ h1 {
   flex-shrink: 0;
   overflow: hidden;
   box-shadow:
-    0 0 10px rgba(141, 159, 255, 0.52),
-    0 0 18px rgba(79, 172, 254, 0.28);
-  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 0.38s ease;
+    0 0 10px rgba(141, 159, 255, 0.56),
+    0 0 20px rgba(79, 172, 254, 0.30);
+  transition: transform 0.38s var(--ease-luxury),
+              box-shadow 0.38s var(--ease-luxury);
 }
 
 .oracle-dot::before {
@@ -838,7 +821,7 @@ h1 {
   position: absolute;
   inset: 1.5px;
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.08) 58%, transparent 100%);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.80), rgba(255, 255, 255, 0.08) 58%, transparent 100%);
 }
 
 @keyframes oracle-orb-spin {
@@ -847,45 +830,146 @@ h1 {
   }
 }
 
-.oracle-trigger:hover,
-.oracle-trigger:focus-visible {
+.frontier-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 14px;
+  line-height: 1;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  margin-right: -0.22em;
+  text-shadow: 0 2px 16px rgba(4, 7, 12, 0.65);
+}
+
+.frontier-base {
+  transition: color 0.3s ease;
+}
+
+/* Right-anchored zero-jitter intrinsic expansion (FRONTIER -> FRONTIER AI) */
+.frontier-ai-track {
+  display: inline-grid;
+  grid-template-columns: 0fr;
+  transition: grid-template-columns 360ms var(--ease-exit);
+}
+
+.frontier-ai-inner {
+  min-width: 0;
+  overflow: hidden;
+  padding-block: 4px;
+  margin-block: -4px;
+  padding-left: 0;
+  transition: padding-left 360ms var(--ease-exit);
+}
+
+.frontier-ai-text {
+  display: inline-block;
+  color: #dce4ff;
+  opacity: 0;
+  transform: translateX(-6px);
+  filter: blur(2.5px);
+  will-change: opacity, transform;
+  transition:
+    opacity 190ms var(--ease-exit),
+    transform 240ms var(--ease-exit),
+    filter 200ms var(--ease-exit);
+}
+
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .frontier-ai-text {
+    background-image: linear-gradient(
+      115deg,
+      #ffffff 0%,
+      #cdd9ff 36%,
+      #e6c3f7 68%,
+      #ffd1a8 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 16px rgba(141, 159, 255, 0.28);
+  }
+}
+
+.oracle-trigger:hover .frontier-base,
+.oracle-trigger:focus-visible .frontier-base {
   color: #ffffff;
-  letter-spacing: 0.26em;
 }
 
 .oracle-trigger:hover .oracle-dot,
 .oracle-trigger:focus-visible .oracle-dot {
-  transform: scale(1.26);
+  transform: scale(1.24);
   box-shadow:
-    0 0 12px rgba(245, 185, 234, 0.72),
-    0 0 22px rgba(141, 159, 255, 0.48);
+    0 0 14px rgba(245, 185, 234, 0.74),
+    0 0 26px rgba(141, 159, 255, 0.50);
 }
 
 .oracle-trigger:hover .oracle-dot::before {
   animation-duration: 4.5s;
 }
 
-/* Progressive Desktop-Only Hover/Focus Shortcut Hint */
+@media (hover: hover) and (pointer: fine) {
+  .oracle-trigger:hover .frontier-ai-track,
+  .oracle-trigger:focus-visible .frontier-ai-track {
+    grid-template-columns: 1fr;
+    transition-timing-function: var(--ease-luxury);
+  }
+
+  .oracle-trigger:hover .frontier-ai-inner,
+  .oracle-trigger:focus-visible .frontier-ai-inner {
+    padding-left: 0.34em;
+    transition-timing-function: var(--ease-luxury);
+  }
+
+  .oracle-trigger:hover .frontier-ai-text,
+  .oracle-trigger:focus-visible .frontier-ai-text {
+    opacity: 1;
+    transform: translateX(0);
+    filter: blur(0);
+    transition:
+      opacity 280ms var(--ease-luxury) 70ms,
+      transform 380ms var(--ease-luxury) 35ms,
+      filter 300ms var(--ease-luxury) 55ms;
+  }
+}
+
+/* Touch devices cannot hover: show FRONTIER AI cleanly by default */
+@media (hover: none), (pointer: coarse) {
+  .frontier-ai-track {
+    grid-template-columns: 1fr;
+  }
+  .frontier-ai-inner {
+    padding-left: 0.34em;
+  }
+  .frontier-ai-text {
+    opacity: 0.92;
+    transform: none;
+    filter: none;
+  }
+}
+
+/* Beat-2 Progressive Desktop-Only Hover/Focus Shortcut Hint */
 .oracle-tip {
   position: absolute;
   top: calc(100% + 2px);
-  right: 0;
-  padding: 4px 8px;
-  border-radius: 5px;
-  border: 1px solid rgba(186, 212, 242, 0.16);
-  background: rgba(8, 12, 20, 0.88);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  right: 4px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  border: 1px solid rgba(186, 212, 242, 0.14);
+  background: rgba(8, 12, 20, 0.84);
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   letter-spacing: 0.12em;
-  color: rgba(232, 240, 252, 0.88);
+  color: rgba(232, 240, 252, 0.72);
   white-space: nowrap;
   opacity: 0;
   transform: translateY(-4px);
   pointer-events: none;
-  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-              transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    opacity 120ms ease-out 0ms,
+    transform 120ms ease-out 0ms;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -893,10 +977,16 @@ h1 {
   .oracle-trigger:focus-visible .oracle-tip {
     opacity: 1;
     transform: translateY(0);
+    transition:
+      opacity 180ms ease-out 480ms,
+      transform 200ms var(--ease-luxury) 480ms;
   }
   .oracle-trigger[aria-expanded="true"] .oracle-tip {
     opacity: 0;
     transform: translateY(-4px);
+    transition:
+      opacity 100ms ease-out 0ms,
+      transform 100ms ease-out 0ms;
   }
 }
 
@@ -1491,6 +1581,21 @@ h1 {
   }
   .registry-pulse::after {
     opacity: 0;
+  }
+  .frontier-ai-track,
+  .frontier-ai-inner {
+    transition-duration: 0.01ms;
+  }
+  .frontier-ai-text,
+  .oracle-trigger:hover .frontier-ai-text,
+  .oracle-trigger:focus-visible .frontier-ai-text {
+    filter: none;
+    transform: none;
+    transition: opacity 150ms ease;
+  }
+  .oracle-trigger:hover .oracle-dot,
+  .oracle-trigger:focus-visible .oracle-dot {
+    transform: none;
   }
 }
 

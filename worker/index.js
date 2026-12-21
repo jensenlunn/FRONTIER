@@ -16,7 +16,7 @@ const FRONTIER_SITE_FACTS = [
   'FRONTIER is an interactive 3D portal and daily-verified flagship AI model index.',
   `It curates the latest flagship models and multi-dimensional benchmark evaluations (verified ${LAST_CHECKED}) across 10 leading global and Chinese AI labs: OpenAI, Anthropic, DeepMind, xAI, Mistral, DeepSeek, Qwen, Kimi, Zhipu, and MiniMax.`,
   'Hovering any lab name reveals its current flagship model, and the portal also connects to open model hubs (Hugging Face, ModelScope, Ollama, Civitai) and the Briarhold 3D game world under BEYOND.',
-  'FRONTIER Oracle is the built-in AI model advisor that compares flagship models across verified capability dimensions and jumps straight to the matching lab.',
+  'FRONTIER AI is the built-in AI model advisor that compares flagship models across verified capability dimensions and jumps straight to the matching lab.',
 ].join(' ');
 
 const SITE_META_REGEX = new RegExp(
@@ -478,7 +478,7 @@ function formatEvidenceBlock(matches, intent, appliedFilters) {
 function buildMessages(query, mode, matches, intent, appliedFilters) {
   if (mode === 'site_info') {
     const systemPrompt = [
-      'You are FRONTIER Oracle, the built-in semantic guide for the FRONTIER AI Portal.',
+      'You are FRONTIER AI, the built-in semantic guide for the FRONTIER AI Portal.',
       `Portal Facts: ${FRONTIER_SITE_FACTS}`,
       'Answer the user question about this website directly, accurately, and concisely in 2 to 3 crisp sentences (under 90 words) in the exact same language as the user question.',
       'Do NOT recommend a specific AI model unless the user asked for one.',
@@ -494,10 +494,10 @@ function buildMessages(query, mode, matches, intent, appliedFilters) {
 
   if (mode === 'off_topic') {
     const systemPrompt = [
-      'You are FRONTIER Oracle, a specialized flagship AI model advisor embedded in the FRONTIER AI Portal.',
+      'You are FRONTIER AI, a specialized flagship AI model advisor embedded in the FRONTIER AI Portal.',
       `Portal Facts: ${FRONTIER_SITE_FACTS}`,
       'The user asked a question that appears unrelated to comparing or choosing flagship AI models.',
-      'Politely and concisely clarify in 1 to 2 crisp sentences (under 65 words), in the exact same language as the user question, that FRONTIER Oracle specializes in comparing and recommending flagship AI models tracked on this portal, and invite them to ask about a task such as coding, long-horizon agents, reasoning, speed, value, or open-weight deployment.',
+      'Politely and concisely clarify in 1 to 2 crisp sentences (under 65 words), in the exact same language as the user question, that FRONTIER AI specializes in comparing and recommending flagship AI models tracked on this portal, and invite them to ask about a task such as coding, long-horizon agents, reasoning, speed, value, or open-weight deployment.',
       'Do NOT recommend any specific AI lab or model name.',
       'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, JSON files, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
       'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists.',
@@ -512,7 +512,7 @@ function buildMessages(query, mode, matches, intent, appliedFilters) {
   const contextBlock = formatEvidenceBlock(matches, intent, appliedFilters);
 
   const systemPrompt = [
-    'You are FRONTIER Oracle, a concise, evidence-grounded flagship AI model advisor embedded in the FRONTIER portal.',
+    'You are FRONTIER AI, a concise, evidence-grounded flagship AI model advisor embedded in the FRONTIER portal.',
     `Portal Facts: ${FRONTIER_SITE_FACTS}`,
     `Registry verified date: ${LAST_CHECKED}.`,
     'Reply in the exact same language as the user question in 2 to 3 crisp sentences (under 110 words).',
@@ -721,7 +721,7 @@ async function handleAsk(request, env) {
   }
 
   if (!env.AI) {
-    return json({ error: 'Oracle service is temporarily unavailable.' }, 503);
+    return json({ error: 'FRONTIER AI is temporarily unavailable.' }, 503);
   }
 
   let body;
@@ -899,7 +899,7 @@ async function handleAsk(request, env) {
           const fallbackText =
             mode === 'model_advisor' && matches[0]
               ? `${matches[0].lab}'s ${matches[0].model} leads this query: ${matches[0].summary}`
-              : 'Oracle is temporarily unavailable. Please try again in a moment.';
+              : 'FRONTIER AI is temporarily unavailable. Please try again in a moment.';
           const top = mode === 'model_advisor' ? matches[0] || null : null;
           sendEvent('delta', { text: fallbackText });
           sendEvent('done', {
@@ -938,7 +938,7 @@ async function handleAsk(request, env) {
     if (top) {
       answer = `${top.lab}'s ${top.model}: ${top.summary}`;
     } else {
-      return json({ error: 'Oracle is temporarily unavailable.' }, 502);
+      return json({ error: 'FRONTIER AI is temporarily unavailable.' }, 502);
     }
   }
 

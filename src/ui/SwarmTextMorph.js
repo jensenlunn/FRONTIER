@@ -7,7 +7,7 @@
  * in-flight particle culling (zero additive overexposure), and 3-bucket batched paths.
  *
  * Also coordinates cross-page Oracle spotlight linkage: dims sibling labs,
- * illuminates the targeted lab with a luminous arrival beam + ORACLE telemetry tag,
+ * illuminates the targeted lab with a luminous arrival beam + FRONTIER AI telemetry tag,
  * and seamlessly hands control back on user pointer hover.
  */
 
@@ -117,7 +117,7 @@ class MorphInstance {
     const tag = document.createElement('span');
     tag.className = 'oracle-lock-tag';
     tag.setAttribute('aria-hidden', 'true');
-    tag.innerHTML = '<span class="oracle-lock-dot"></span><span>ORACLE</span>';
+    tag.innerHTML = '<span class="oracle-lock-dot"></span><span>FRONTIER AI</span>';
     if (this.alignRight) {
       this.linkEl.insertBefore(tag, this.linkEl.firstChild);
     } else {

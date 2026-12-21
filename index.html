@@ -17,14 +17,16 @@
   </div>
 
   <header class="hud-top">
-    <a href="#vista" class="brand">
-      <span class="brand-dot"></span>
-      <span>FRONTIER</span>
-    </a>
-
-    <button class="oracle-trigger" id="oracle-trigger" type="button" aria-expanded="false" aria-controls="oracle-veil" aria-describedby="oracle-tip" aria-keyshortcuts="/ Meta+k Control+k">
+    <button class="oracle-trigger" id="oracle-trigger" type="button" aria-label="FRONTIER AI" aria-haspopup="dialog" aria-expanded="false" aria-controls="oracle-veil" aria-describedby="oracle-tip" aria-keyshortcuts="/ Meta+K Control+K">
       <span class="oracle-dot" aria-hidden="true"></span>
-      <span>ORACLE</span>
+      <span class="frontier-wordmark" aria-hidden="true">
+        <span class="frontier-base">FRONTIER</span>
+        <span class="frontier-ai-track">
+          <span class="frontier-ai-inner">
+            <span class="frontier-ai-text">AI</span>
+          </span>
+        </span>
+      </span>
       <span class="oracle-tip" id="oracle-tip" role="tooltip">Press /</span>
     </button>
   </header>
@@ -129,11 +131,11 @@
   </main>
 
   <!-- Zero-Card Atmospheric Oracle Command Veil -->
-  <div class="oracle-veil" id="oracle-veil" aria-hidden="true" role="dialog" aria-label="FRONTIER Oracle">
+  <div class="oracle-veil" id="oracle-veil" aria-hidden="true" role="dialog" aria-label="FRONTIER AI">
     <div class="oracle-stage">
       <div class="oracle-head">
-        <span class="oracle-eyebrow">FRONTIER ORACLE · SEMANTIC MODEL ADVISOR</span>
-        <button class="oracle-close" id="oracle-close" type="button" aria-label="Close Oracle">ESC</button>
+        <span class="oracle-eyebrow">FRONTIER AI · SEMANTIC MODEL ADVISOR</span>
+        <button class="oracle-close" id="oracle-close" type="button" aria-label="Close FRONTIER AI">ESC</button>
       </div>
 
       <form class="oracle-form" id="oracle-form" autocomplete="off">
@@ -143,7 +145,7 @@
           type="text"
           maxlength="400"
           placeholder="Ask which flagship model fits your task..."
-          aria-label="Ask Frontier Oracle"
+          aria-label="Ask FRONTIER AI"
         />
         <button class="oracle-submit" type="submit" aria-label="Submit question">↵</button>
       </form>

@@ -1,7 +1,7 @@
 /**
  * OracleCommand — Zero-Card Atmospheric Streaming Command Line for FRONTIER
  *
- * Opens via the top-right ORACLE trigger or '/' shortcut.
+ * Opens via the top-right FRONTIER AI trigger or '/' shortcut.
  * Streams real-time SSE tokens from /api/ask (Cloudflare Workers AI + Qdrant Cloud)
  * with live thinking telemetry (THINKING 0.0s), quantum particle-to-glyph streaming
  * condensation (ParticleTextStream), clickable vector-match signals, and cross-page
@@ -171,6 +171,9 @@ export class OracleCommand {
     this._setStreamingState(false);
     this._setAuraState('idle');
     this.particleStream.finish();
+    if (this.triggerEl && typeof this.triggerEl.focus === 'function') {
+      this.triggerEl.focus({ preventScroll: true });
+    }
   }
 
   toggle() {
@@ -332,7 +335,7 @@ export class OracleCommand {
     this.particleStream.startStreaming();
     if (this.signalsEl) this.signalsEl.innerHTML = '';
     this.actionsEl.innerHTML = '';
-    this.metaEl.textContent = 'ANALYZING QUERY · FRONTIER ORACLE';
+    this.metaEl.textContent = 'ANALYZING QUERY · FRONTIER AI';
     this._startThinkingTimer('THINKING');
 
     try {
@@ -406,9 +409,9 @@ export class OracleCommand {
             if (payload.mode === 'site_info') {
               this.metaEl.textContent = 'FRONTIER · SYNTHESIZING';
             } else if (payload.mode === 'off_topic') {
-              this.metaEl.textContent = 'FRONTIER ORACLE · SYNTHESIZING';
+              this.metaEl.textContent = 'FRONTIER AI · SYNTHESIZING';
             } else {
-              this.metaEl.textContent = 'FRONTIER ORACLE · SYNTHESIZING';
+              this.metaEl.textContent = 'FRONTIER AI · SYNTHESIZING';
             }
           } else if (eventName === 'delta') {
             const delta = payload.text || '';
@@ -438,8 +441,8 @@ export class OracleCommand {
       this._hideThinkingBar();
       this._setStreamingState(false);
       this._settleAura();
-      this.particleStream.setStatic(`Oracle offline: ${err.message}`);
-      this.metaEl.textContent = 'ORACLE TEMPORARILY UNAVAILABLE';
+      this.particleStream.setStatic(`FRONTIER AI offline: ${err.message}`);
+      this.metaEl.textContent = 'FRONTIER AI TEMPORARILY UNAVAILABLE';
     } finally {
       if (this.abortController === controller) {
         this.abortController = null;
@@ -448,11 +451,11 @@ export class OracleCommand {
   }
 
   _updateMeta(data) {
-    let sourceLabel = 'FRONTIER ORACLE';
+    let sourceLabel = 'FRONTIER AI';
     if (data.mode === 'site_info') {
       sourceLabel = 'FRONTIER PORTAL';
     } else if (data.mode === 'model_advisor') {
-      sourceLabel = 'FRONTIER ORACLE · VERIFIED';
+      sourceLabel = 'FRONTIER AI · VERIFIED';
     }
     const dateLabel = String(data.lastChecked || '').replace(/-/g, '.');
     this.metaEl.textContent = dateLabel ? `${sourceLabel} · ${dateLabel}` : sourceLabel;
