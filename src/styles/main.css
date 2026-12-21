@@ -6,6 +6,21 @@
   --line: rgba(186, 212, 242, 0.14);
   --cyan: #38bdf8;
   --amber: #fb923c;
+
+  /* FRONTIER AI Dialog — Warm-Key / Cold-Echo Optical Palette */
+  --oracle-q-ink: #f3e6d6;
+  --oracle-q-placeholder: #867b70;
+  --oracle-q-caret: #fb923c;
+  --oracle-q-line: rgba(243, 230, 214, 0.20);
+  --oracle-q-line-focus: rgba(251, 146, 60, 0.62);
+  --oracle-a-ink: #d8e4ed;
+  --oracle-a-model: #e8f4fc;
+  --oracle-a-metric: #7cc8f0;
+  --oracle-think: #7ea3b8;
+  --oracle-meta: #788d9d;
+  --oracle-signal-text: #90cde8;
+  --oracle-signal-score: #e8ad7e;
+  --oracle-action: #8293a1;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -1035,9 +1050,9 @@ h1 {
   overflow-x: hidden;
   overflow-y: auto;
   background:
-    radial-gradient(ellipse 68% 48% at 50% 42%, rgba(56, 189, 248, 0.08), transparent 68%),
-    radial-gradient(ellipse 46% 36% at 62% 58%, rgba(251, 146, 60, 0.06), transparent 70%),
-    rgba(4, 7, 12, 0.78);
+    radial-gradient(ellipse 68% 48% at 50% 42%, rgba(56, 189, 248, 0.07), transparent 68%),
+    radial-gradient(ellipse 46% 36% at 62% 58%, rgba(251, 146, 60, 0.05), transparent 70%),
+    rgba(4, 7, 12, 0.82);
   backdrop-filter: blur(22px) saturate(135%);
   -webkit-backdrop-filter: blur(22px) saturate(135%);
   opacity: 0;
@@ -1086,8 +1101,8 @@ h1 {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10.5px;
   letter-spacing: 0.24em;
-  color: var(--cyan);
-  text-shadow: 0 0 16px rgba(56, 189, 248, 0.4);
+  color: var(--oracle-a-metric);
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.24);
 }
 
 .oracle-close {
@@ -1100,13 +1115,13 @@ h1 {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   letter-spacing: 0.16em;
-  color: var(--mute);
+  color: var(--oracle-meta);
   transition: color 0.25s ease, border-color 0.25s ease;
 }
 
 .oracle-close:hover {
-  color: var(--ink);
-  border-color: var(--cyan);
+  color: var(--oracle-q-ink);
+  border-color: var(--oracle-q-line-focus);
 }
 
 .oracle-form {
@@ -1115,7 +1130,12 @@ h1 {
   align-items: center;
   gap: 12px;
   padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--oracle-q-line);
+  transition: border-color 0.3s ease;
+}
+
+.oracle-form:focus-within {
+  border-bottom-color: var(--oracle-q-line-focus);
 }
 
 .oracle-form::after {
@@ -1125,7 +1145,7 @@ h1 {
   right: 0;
   bottom: -1px;
   height: 1.5px;
-  background: linear-gradient(90deg, var(--cyan), #e0f4ff, var(--amber));
+  background: linear-gradient(90deg, rgba(251, 146, 60, 0.78), rgba(243, 230, 214, 0.88), rgba(56, 189, 248, 0.78));
   background-size: 200% 100%;
   transform: scaleX(0);
   transform-origin: left center;
@@ -1154,16 +1174,22 @@ h1 {
   border: none;
   outline: none;
   background: transparent;
-  color: #ffffff;
+  color: var(--oracle-q-ink);
+  caret-color: var(--oracle-q-caret);
   font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: clamp(19px, 2.5vw, 28px);
   font-weight: 500;
   letter-spacing: -0.015em;
-  text-shadow: 0 2px 24px rgba(4, 7, 12, 0.8);
+  text-shadow: 0 2px 18px rgba(4, 7, 12, 0.72);
 }
 
 .oracle-input::placeholder {
-  color: var(--mute);
+  color: var(--oracle-q-placeholder);
+}
+
+.oracle-input::selection {
+  background: rgba(251, 146, 60, 0.24);
+  color: #fff6ec;
 }
 
 .oracle-submit {
@@ -1174,14 +1200,14 @@ h1 {
   cursor: pointer;
   font-family: 'JetBrains Mono', monospace;
   font-size: 20px;
-  color: var(--cyan);
+  color: var(--oracle-q-caret);
   transition: transform 0.25s ease, color 0.25s ease, text-shadow 0.25s ease;
 }
 
 .oracle-submit:hover {
   transform: translateX(3px);
-  color: var(--amber);
-  text-shadow: 0 0 14px rgba(251, 146, 60, 0.65);
+  color: var(--oracle-q-ink);
+  text-shadow: 0 0 12px rgba(251, 146, 60, 0.45);
 }
 
 .oracle-presets {
@@ -1200,15 +1226,15 @@ h1 {
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
   letter-spacing: 0.14em;
-  color: var(--mute);
+  color: var(--oracle-q-placeholder);
   border-bottom: 1px solid transparent;
   transition: color 0.25s ease, border-color 0.25s ease, text-shadow 0.25s ease;
 }
 
 .oracle-chip:hover {
-  color: #ffffff;
-  border-color: rgba(56, 189, 248, 0.6);
-  text-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+  color: var(--oracle-q-ink);
+  border-color: rgba(251, 146, 60, 0.55);
+  text-shadow: 0 0 12px rgba(251, 146, 60, 0.25);
 }
 
 .oracle-result {
@@ -1319,7 +1345,7 @@ h1 {
   background: none;
   -webkit-background-clip: border-box;
   background-clip: border-box;
-  color: var(--mute);
+  color: var(--oracle-meta);
   -webkit-text-fill-color: currentColor;
   animation: none;
 }
@@ -1328,7 +1354,7 @@ h1 {
   background: none;
   -webkit-background-clip: border-box;
   background-clip: border-box;
-  color: var(--ink-dim);
+  color: var(--oracle-think);
   -webkit-text-fill-color: currentColor;
   text-shadow: none;
   animation: none;
@@ -1408,32 +1434,32 @@ h1 {
   font-weight: 700;
   font-size: 12.5px;
   letter-spacing: 0.04em;
-  color: var(--ink-dim);
+  color: rgba(216, 228, 237, 0.78);
   transition: color 0.25s ease;
 }
 
 .oracle-signal.is-primary .oracle-signal-lab,
 .oracle-signal:hover .oracle-signal-lab {
-  color: #ffffff;
-  text-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+  color: var(--oracle-a-model);
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.28);
 }
 
 .oracle-signal-model {
   font-size: 11px;
   letter-spacing: 0.06em;
-  color: var(--mute);
+  color: var(--oracle-meta);
 }
 
 .oracle-signal.is-primary .oracle-signal-model {
-  color: var(--cyan);
+  color: var(--oracle-signal-text);
 }
 
 .oracle-signal-score {
   font-size: 10px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.08em;
-  color: var(--amber);
-  opacity: 0.85;
+  color: var(--oracle-signal-score);
+  opacity: 0.92;
 }
 
 /* Quantum Particle-to-Glyph Streaming Answer Stage */
@@ -1456,9 +1482,15 @@ h1 {
   font-size: clamp(16px, 1.7vw, 19.5px);
   font-weight: 400;
   line-height: 1.78;
-  letter-spacing: -0.005em;
-  color: #f4f8ff;
-  text-shadow: 0 2px 24px rgba(4, 7, 12, 0.85);
+  letter-spacing: 0.005em;
+  color: var(--oracle-a-ink);
+  text-shadow: 0 1px 14px rgba(4, 7, 12, 0.75);
+}
+
+.oracle-answer::selection,
+.oracle-answer *::selection {
+  background: rgba(56, 189, 248, 0.24);
+  color: var(--oracle-a-model);
 }
 
 .oracle-ptoken {
@@ -1499,8 +1531,8 @@ h1 {
     opacity: 1;
     transform: translateY(0);
     filter: blur(0);
-    color: #f4f8ff;
-    text-shadow: 0 2px 24px rgba(4, 7, 12, 0.85);
+    color: var(--oracle-a-ink);
+    text-shadow: 0 1px 14px rgba(4, 7, 12, 0.75);
   }
 }
 
@@ -1543,11 +1575,11 @@ h1 {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
   letter-spacing: 0.2em;
-  color: var(--mute);
+  color: var(--oracle-meta);
 }
 
 .oracle-result.is-streaming .oracle-meta {
-  color: var(--cyan);
+  color: var(--oracle-a-metric);
 }
 
 .oracle-actions {
@@ -1567,26 +1599,26 @@ h1 {
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
   letter-spacing: 0.18em;
-  color: var(--ink-dim);
+  color: var(--oracle-action);
   border-bottom: 1px solid var(--line);
   transition: color 0.25s ease, border-color 0.25s ease, text-shadow 0.25s ease;
 }
 
 .oracle-action:hover {
-  color: #ffffff;
-  border-color: var(--cyan);
+  color: var(--oracle-q-ink);
+  border-color: var(--oracle-q-line-focus);
 }
 
 .oracle-action-primary {
-  color: var(--cyan);
-  border-color: rgba(56, 189, 248, 0.55);
-  text-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
+  color: var(--oracle-a-metric);
+  border-color: rgba(56, 189, 248, 0.38);
+  text-shadow: 0 0 10px rgba(56, 189, 248, 0.22);
 }
 
 .oracle-action-primary:hover {
-  color: var(--amber);
-  border-color: var(--amber);
-  text-shadow: 0 0 16px rgba(251, 146, 60, 0.45);
+  color: var(--oracle-q-ink);
+  border-color: var(--oracle-q-line-focus);
+  text-shadow: 0 0 12px rgba(251, 146, 60, 0.32);
 }
 
 
