@@ -1,7 +1,7 @@
 /**
  * OracleCommand — Zero-Card Atmospheric Streaming Command Line for FRONTIER
  *
- * Opens via the top-right FRONTIER AI trigger or '/' shortcut.
+ * Opens via the top-right ORACLE trigger or '/' shortcut.
  * Streams real-time SSE tokens from /api/ask (Cloudflare Workers AI + Qdrant Cloud)
  * with live thinking telemetry (THINKING 0.0s), quantum particle-to-glyph streaming
  * condensation (ParticleTextStream), clickable vector-match signals, and cross-page
@@ -29,6 +29,7 @@ export class OracleCommand {
     this._thinkElapsedSec = 0;
     this._thinkRaf = null;
     this._hasFirstToken = false;
+    this._absorbTimer = null;
 
     this.triggerEl = document.getElementById('oracle-trigger');
     this.veilEl = document.getElementById('oracle-veil');
@@ -143,9 +144,32 @@ export class OracleCommand {
     };
   }
 
+  _clearOrbAbsorb() {
+    if (this._absorbTimer) {
+      clearTimeout(this._absorbTimer);
+      this._absorbTimer = null;
+    }
+    if (this.triggerEl) {
+      this.triggerEl.classList.remove('is-absorbing');
+    }
+  }
+
+  _triggerOrbAbsorb() {
+    if (!this.triggerEl) return;
+    this._clearOrbAbsorb();
+    // Restart keyframe cleanly on rapid re-close
+    void this.triggerEl.offsetWidth;
+    this.triggerEl.classList.add('is-absorbing');
+    this._absorbTimer = setTimeout(() => {
+      this._absorbTimer = null;
+      if (this.triggerEl) this.triggerEl.classList.remove('is-absorbing');
+    }, 960);
+  }
+
   open() {
     if (this.isOpen) return;
     this.isOpen = true;
+    this._clearOrbAbsorb();
     this.veilEl.classList.add('is-open');
     this.veilEl.setAttribute('aria-hidden', 'false');
     if (this.triggerEl) this.triggerEl.setAttribute('aria-expanded', 'true');
@@ -160,6 +184,7 @@ export class OracleCommand {
   close() {
     if (!this.isOpen) return;
     this.isOpen = false;
+    const origin = this._getTriggerOrigin();
     this.veilEl.classList.remove('is-open');
     this.veilEl.setAttribute('aria-hidden', 'true');
     if (this.triggerEl) this.triggerEl.setAttribute('aria-expanded', 'false');
@@ -169,7 +194,9 @@ export class OracleCommand {
     }
     this._stopThinkingTimer();
     this._setStreamingState(false);
+    if (this.aura) this.aura.triggerDeactivationWave(origin);
     this._setAuraState('idle');
+    this._triggerOrbAbsorb();
     this.particleStream.finish();
     if (this.triggerEl && typeof this.triggerEl.focus === 'function') {
       this.triggerEl.focus({ preventScroll: true });

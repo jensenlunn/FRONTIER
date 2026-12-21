@@ -5,8 +5,8 @@
  * on mobile, laptop, and ultrawide displays without invading the center content.
  *
  * States:
- *  - 'idle'    : Oracle closed — fades smoothly to transparent and pauses RAF.
- *  - 'ambient' : Oracle open (before asking & after answering) — whisper-quiet silk glow (~19–24px).
+ *  - 'idle'    : Closed — retracts smoothly into the trigger orb (or fades cleanly) and pauses RAF.
+ *  - 'ambient' : Open (before asking & after answering) — whisper-quiet silk glow (~19–24px).
  *  - 'active'  : Query submitted through full answer completion — vivid surging edge glow (~36–48px).
  */
 
@@ -31,6 +31,7 @@ uniform float uDpr;         // Canvas DPR (capped <= 1.5)
 uniform float uIntensity;   // [0.0..1.0] — 0.0 ambient, 1.0 active/generating
 uniform float uVisibility;  // [0.0..1.0] — 0.0 closed/transparent, 1.0 open
 uniform float uOpenWave;    // [0.0..1.0] — decaying pulse: 1.0 on open -> 0.0 over 1250ms
+uniform float uCloseWave;   // [0.0..1.0] — decaying pulse: 1.0 on close -> 0.0 over 920ms
 uniform vec2  uOrigin;      // Trigger center in CSS px (DOM top-left coordinates)
 
 // Smooth 6-stop Apple Intelligence Siri pastel-luminous palette
@@ -98,6 +99,7 @@ void main() {
 
   float inten = clamp(uIntensity, 0.0, 1.0);
   float openW = clamp(uOpenWave, 0.0, 1.0);
+  float closeW = clamp(uCloseWave, 0.0, 1.0);
   float t = uTime;
 
   // Broad, silky harmonic thickness breathing (+/-24% depth glide, zero noise/blobs)
@@ -177,6 +179,60 @@ void main() {
 
     col += min(cBloomWave * 1.12, vec3(1.0)) * waveAlpha + cWash * washAlpha + baseCol * igniteAlpha;
     alpha += waveAlpha + washAlpha + igniteAlpha;
+  } else if (closeW > 0.001) {
+    // Origin-anchored inward radial retraction (uCloseWave: 1.0 -> 0.0 over 920ms)
+    float prog = clamp(1.0 - closeW, 0.0, 1.0);
+    float rem = max(1.0 - prog, 0.0);
+
+    // Monotonic inward glide: gentle gather at perimeter -> fluid sweep -> cushioned absorption
+    float sCurve = prog * prog * (3.0 - 2.0 * prog);
+    float easeIn = prog * prog;
+    float easeClose = mix(sCurve, easeIn, 0.28);
+
+    // Convert DOM top-left CSS px uOrigin into WebGL bottom-left CSS px space
+    vec2 originCss = vec2(uOrigin.x, resCss.y - uOrigin.y);
+    vec2 farCorner = max(abs(originCss), abs(resCss - originCss));
+    float maxDist = max(length(farCorner), 1.0);
+    float dOrig = length(fragCss - originCss);
+
+    // Collapse smoothly from farthest viewport corner directly into the orb center
+    float waveR = (1.0 - easeClose) * maxDist * 1.14;
+    float waveW = max(mix(0.26, 0.085, easeClose) * maxDist, 18.0);
+
+    // Peel baseline perimeter aura away cleanly as the inward wavefront passes each edge
+    float edgeRemain = smoothstep(dOrig - waveW * 0.42, dOrig + waveW * 0.88, waveR);
+    float endFade = pow(max(rem, 0.0001), 0.72) * step(0.0005, rem);
+    float edgeMaskRetract = edgeRemain * endFade;
+    alpha *= edgeMaskRetract;
+    col *= edgeMaskRetract;
+
+    // Feathery inward-converging Gaussian wavefront
+    float sFront = (dOrig - waveR) / waveW;
+    float frontGlow = exp(-sFront * sFront * 1.55);
+
+    float fadeIn = smoothstep(0.0, 0.13, prog);
+    float frontEnv = fadeIn * pow(max(rem, 0.0001), 1.02) * step(0.0005, rem);
+    float washEnv = fadeIn * pow(max(rem, 0.0001), 1.42) * step(0.0005, rem);
+
+    // Subtle iridescent optical veil pulling inward inside the collapsing radius
+    float washMask = 1.0 - smoothstep(waveR - waveW * 0.50, waveR + waveW * 0.46, dOrig);
+
+    // Brief luminous condensation halo right at the orb as the wave finishes returning
+    float absorbPhase = smoothstep(0.56, 0.82, prog) * (1.0 - smoothstep(0.82, 1.0, prog));
+    float absorbR = mix(38.0, 14.0, smoothstep(0.56, 1.0, prog)) * scale;
+    float sAbs = dOrig / max(absorbR, 1.0);
+    float orbAbsorb = exp(-sAbs * sAbs * 1.55) * absorbPhase * 0.44;
+
+    float radNorm = dOrig / maxDist;
+    vec3 cCloseWave = siriPalette(huePhase - 0.18 * prog + 0.34 * radNorm);
+    vec3 cCloseWash = siriPalette(huePhase + 0.08 + 0.24 * radNorm);
+    vec3 cOrbPulse  = min(siriPalette(huePhase + 0.30) * 1.18, vec3(1.0));
+
+    float waveAlpha = frontGlow * frontEnv * 0.35;
+    float washAlpha = washMask * washEnv * 0.17;
+
+    col += min(cCloseWave * 1.12, vec3(1.0)) * waveAlpha + cCloseWash * washAlpha + cOrbPulse * orbAbsorb;
+    alpha += waveAlpha + washAlpha + orbAbsorb;
   }
 
   // Strict premultiplied-alpha invariant (rgb <= alpha)
@@ -190,6 +246,7 @@ void main() {
 const AMBIENT_INTENSITY = 0.0;
 const ACTIVE_INTENSITY = 1.0;
 const OPEN_WAVE_DURATION_MS = 1250;
+const CLOSE_WAVE_DURATION_MS = 920;
 const PHASE_WRAP = 628.3185307;
 
 export class OracleAura {
@@ -208,6 +265,8 @@ export class OracleAura {
     this._phase = 0.0;
     this._dpr = 1.0;
     this._openWaveStartMs = -1;
+    this._closeWaveStartMs = -1;
+    this._closeStartVis = 1.0;
     this._originX = -1;
     this._originY = -1;
 
@@ -224,7 +283,10 @@ export class OracleAura {
     this._onContextRestored = this._handleContextRestored.bind(this);
     this._onMotionChange = (e) => {
       this._reducedMotion = e.matches;
-      if (this._reducedMotion) this._openWaveStartMs = -1;
+      if (this._reducedMotion) {
+        this._openWaveStartMs = -1;
+        this._closeWaveStartMs = -1;
+      }
     };
 
     if (!this.canvas) return;
@@ -289,6 +351,7 @@ export class OracleAura {
       uIntensity: gl.getUniformLocation(program, 'uIntensity'),
       uVisibility: gl.getUniformLocation(program, 'uVisibility'),
       uOpenWave: gl.getUniformLocation(program, 'uOpenWave'),
+      uCloseWave: gl.getUniformLocation(program, 'uCloseWave'),
       uOrigin: gl.getUniformLocation(program, 'uOrigin'),
     };
 
@@ -333,7 +396,7 @@ export class OracleAura {
     this._contextLost = false;
     if (this._initWebGL()) {
       this._resize();
-      if (this._targetVisibility > 0 || this._curVisibility > 0.002) {
+      if (this._targetVisibility > 0 || this._curVisibility > 0.002 || this._closeWaveStartMs >= 0) {
         this._ensureLoop();
       }
     }
@@ -357,28 +420,7 @@ export class OracleAura {
     }
   }
 
-  setState(state) {
-    this._state = state;
-    if (state === 'active') {
-      this._targetVisibility = 1.0;
-      this._targetIntensity = ACTIVE_INTENSITY;
-    } else if (state === 'ambient') {
-      this._targetVisibility = 1.0;
-      this._targetIntensity = AMBIENT_INTENSITY;
-    } else {
-      this._targetVisibility = 0.0;
-      this._targetIntensity = AMBIENT_INTENSITY;
-      this._openWaveStartMs = -1;
-    }
-
-    if (this.gl && !this._contextLost && (this._targetVisibility > 0 || this._curVisibility > 0.002)) {
-      this._resize();
-      this._ensureLoop();
-    }
-  }
-
-  triggerActivationWave(origin) {
-    if (this._reducedMotion) return;
+  _setOrigin(origin) {
     const rect = this.canvas.getBoundingClientRect();
     if (origin && Number.isFinite(origin.x) && Number.isFinite(origin.y)) {
       this._originX = origin.x - rect.left;
@@ -387,7 +429,52 @@ export class OracleAura {
       this._originX = (rect.width || window.innerWidth || 1) * 0.5;
       this._originY = (rect.height || window.innerHeight || 1) * 0.5;
     }
+  }
+
+  setState(state) {
+    this._state = state;
+    if (state === 'active') {
+      this._targetVisibility = 1.0;
+      this._targetIntensity = ACTIVE_INTENSITY;
+      this._closeWaveStartMs = -1;
+    } else if (state === 'ambient') {
+      this._targetVisibility = 1.0;
+      this._targetIntensity = AMBIENT_INTENSITY;
+      this._closeWaveStartMs = -1;
+    } else {
+      this._targetVisibility = 0.0;
+      this._targetIntensity = AMBIENT_INTENSITY;
+      this._openWaveStartMs = -1;
+    }
+
+    if (
+      this.gl &&
+      !this._contextLost &&
+      (this._targetVisibility > 0 || this._curVisibility > 0.002 || this._closeWaveStartMs >= 0)
+    ) {
+      this._resize();
+      this._ensureLoop();
+    }
+  }
+
+  triggerActivationWave(origin) {
+    if (this._reducedMotion) return;
+    this._setOrigin(origin);
+    this._closeWaveStartMs = -1;
     this._openWaveStartMs = performance.now();
+    if (this.gl && !this._contextLost) {
+      this._resize();
+      this._ensureLoop();
+    }
+  }
+
+  triggerDeactivationWave(origin) {
+    if (this._reducedMotion) return;
+    if (this._curVisibility <= 0.01) return;
+    this._setOrigin(origin);
+    this._openWaveStartMs = -1;
+    this._closeStartVis = Math.min(Math.max(this._curVisibility, 0.05), 1.0);
+    this._closeWaveStartMs = performance.now();
     if (this.gl && !this._contextLost) {
       this._resize();
       this._ensureLoop();
@@ -414,10 +501,30 @@ export class OracleAura {
     const dt = Math.min(Math.max((nowMs - this._lastMs) * 0.001, 0.0), 0.05);
     this._lastMs = nowMs;
 
+    // Decaying closing retraction pulse (1.0 -> 0.0 over 920ms)
+    let closeWave = 0.0;
+    if (!this._reducedMotion && this._closeWaveStartMs >= 0) {
+      const elapsed = nowMs - this._closeWaveStartMs;
+      if (elapsed < CLOSE_WAVE_DURATION_MS) {
+        closeWave = 1.0 - elapsed / CLOSE_WAVE_DURATION_MS;
+      } else {
+        this._closeWaveStartMs = -1;
+        if (this._targetVisibility <= 0.0) {
+          this._curVisibility = 0.0;
+        }
+      }
+    }
+
     // Smooth exponential damping for visibility and intensity
-    const visRate = this._targetVisibility > this._curVisibility ? 11.0 : 4.2;
+    if (closeWave > 0.001 && this._targetVisibility <= 0.0) {
+      // Hold visibility while the shader's inward radial envelope extinguishes light to 0
+      this._curVisibility = this._closeStartVis;
+    } else {
+      const visRate = this._targetVisibility > this._curVisibility ? 11.0 : 4.2;
+      this._curVisibility += (this._targetVisibility - this._curVisibility) * (1.0 - Math.exp(-visRate * dt));
+    }
+
     const intRate = this._targetIntensity > this._curIntensity ? 6.0 : 3.2;
-    this._curVisibility += (this._targetVisibility - this._curVisibility) * (1.0 - Math.exp(-visRate * dt));
     this._curIntensity += (this._targetIntensity - this._curIntensity) * (1.0 - Math.exp(-intRate * dt));
 
     // Integrate laminar glide phase smoothly on CPU (unhurried 0.16 -> alive 0.44 rad/s)
@@ -449,10 +556,11 @@ export class OracleAura {
     const oy = this._originY >= 0 ? this._originY : cssH * 0.5;
     gl.uniform1f(u.uVisibility, this._curVisibility);
     gl.uniform1f(u.uOpenWave, openWave);
+    gl.uniform1f(u.uCloseWave, closeWave);
     gl.uniform2f(u.uOrigin, ox, oy);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    if (this._curVisibility > 0.002 || this._targetVisibility > 0.0) {
+    if (this._curVisibility > 0.002 || this._targetVisibility > 0.0 || closeWave > 0.001) {
       this._rafId = requestAnimationFrame(this._onFrame);
     } else {
       this._curVisibility = 0.0;
