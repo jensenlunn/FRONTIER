@@ -70,8 +70,9 @@ float snoise(vec3 v) {
 }
 `;
 
-// Periodic Large-Scale Liquid-Silky Antarctic Aurora (Aurora Australis)
-// 100% analytical per-pixel spherical sky-dome shader: zero 3D ribbon polygons, zero hard creases, water-ripple smoothness
+// Periodic Full-Sky Liquid-Silk Antarctic Aurora (Aurora Australis)
+// 100% C-infinity rotated harmonic fluid waves + isotropic 3D Simplex (ZERO Cartesian grid/value noise, ZERO blocks)
+// Continuously migrating diagonal/arching celestial ribbons (never fixed horizontally)
 const AURORA_VERT = /* glsl */ `
 varying vec3 vWorldDir;
 
@@ -83,160 +84,135 @@ void main() {
 `;
 
 const AURORA_FRAG = /* glsl */ `
-precision highp float;
+${SIMPLEX_3D_GLSL}
 
 uniform float uTime;
 uniform float uMaterialize;
 uniform float uPulse;
-uniform float uAuroraOverride; // < 0.0 = autonomous 28s cycle, >= 0.0 = manual override (0..1)
+uniform float uAuroraOverride; // < 0.0 = autonomous 32s cycle, >= 0.0 = manual override (0..1)
 
 varying vec3 vWorldDir;
 
-float hash21(vec2 p) {
-  p = fract(p * vec2(127.1, 311.7));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
-// C2-continuous quintic interpolation (zero derivative kinks or blocky facets)
 float smootherstep(float e0, float e1, float x) {
   float t = clamp((x - e0) / (e1 - e0), 0.0, 1.0);
   return t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
 }
 
-float snoise2D(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  // Quintic C2 Hermite curve for liquid-silky gradients
-  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-  float a = hash21(i);
-  float b = hash21(i + vec2(1.0, 0.0));
-  float c = hash21(i + vec2(0.0, 1.0));
-  float d = hash21(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+mat2 rot2(float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return mat2(c, -s, s, c);
 }
 
-float fbmSilky(vec2 p) {
+// 1-LSB Interleaved Gradient Noise solely to eliminate 8-bit dark-sky banding (zero visible grain)
+float ign(vec2 fragCoord) {
+  return fract(52.9829189 * fract(dot(fragCoord, vec2(0.06711056, 0.00583715))));
+}
+
+// Pure C-infinity water-ripple-smooth rotated wave FBM (zero grid cells, zero sharp creases, 60fps fast)
+float liquidWave(vec2 p, float t) {
   float v = 0.0;
   float amp = 0.52;
-  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
   for (int i = 0; i < 4; i++) {
-    v += amp * snoise2D(p);
-    p = rot * p * 2.02 + vec2(13.7, 29.3);
-    amp *= 0.48;
+    vec2 q = p + vec2(sin(p.y * 1.15 + t * 0.24), cos(p.x * 1.10 - t * 0.21)) * 0.45;
+    v += amp * (sin(q.x * 1.55 + t * 0.18) * cos(q.y * 1.35 - t * 0.14));
+    p = m * p * 1.58 + vec2(2.3, -1.7);
+    amp *= 0.50;
   }
-  return v;
+  return v; // smooth continuous range approx [-1, 1]
 }
 
-// Authentic polar aurora vertical emission palette (smooth continuous transitions)
-vec3 auroraPalette(float h, float hueShift, float surge) {
-  vec3 cFringe  = vec3(0.76, 0.24, 0.58); // ~95 km energetic N2 magenta-rose lower whisper
-  vec3 cEmerald = vec3(0.11, 0.94, 0.58); // ~110 km O 557.7 nm luminous aurora emerald
-  vec3 cCyan    = vec3(0.08, 0.72, 0.88); // mid-curtain glacial aqua-cyan
-  vec3 cIndigo  = vec3(0.36, 0.24, 0.86); // upper polar sapphire-violet
-  vec3 cCrown   = vec3(0.62, 0.19, 0.56); // high-altitude O 630.0 nm soft plum-magenta
+// Authentic Antarctic Aurora (Aurora Australis) vertical altitude emission ramp
+vec3 auroraPalette(float alt, float hueShift, float surge) {
+  vec3 cFringe  = vec3(0.76, 0.24, 0.66); // ~95 km N2 soft magenta-violet lower whisper
+  vec3 cEmerald = vec3(0.08, 0.96, 0.62); // ~110 km O 557.7 nm luminous polar emerald
+  vec3 cTeal    = vec3(0.07, 0.74, 0.92); // mid-curtain glacial cyan-teal
+  vec3 cIndigo  = vec3(0.34, 0.26, 0.88); // upper polar sapphire-indigo
+  vec3 cCrown   = vec3(0.60, 0.20, 0.62); // high-altitude O 630.0 nm soft plum veil
 
-  vec3 coreCol  = mix(cEmerald, cCyan, clamp(0.18 + hueShift * 0.48, 0.0, 0.72));
-  vec3 upperCol = mix(cIndigo, cCrown, smoothstep(0.55, 0.95, h + hueShift * 0.2));
+  vec3 coreCol  = mix(cEmerald, cTeal, clamp(0.18 + hueShift * 0.48, 0.0, 0.72));
+  vec3 upperCol = mix(cIndigo, cCrown, smootherstep(0.46, 0.96, alt + hueShift * 0.18));
 
-  // Subtle magenta whisper only at the very bottom luminous edge during strong crests
-  vec3 col = mix(cFringe, coreCol, smoothstep(0.00, 0.11, h));
-  col = mix(col, coreCol, clamp(1.0 - surge * 0.65, 0.0, 1.0) * (1.0 - smoothstep(0.0, 0.12, h)));
-  col = mix(col, cCyan, smoothstep(0.24, 0.50, h));
-  col = mix(col, upperCol, smoothstep(0.46, 0.86, h));
+  vec3 col = mix(cFringe, coreCol, smootherstep(0.0, 0.16, alt));
+  col = mix(coreCol, col, clamp(surge * 0.62, 0.0, 0.70) * (1.0 - smootherstep(0.0, 0.18, alt)));
+  col = mix(col, cTeal, smootherstep(0.22, 0.50, alt));
+  col = mix(col, upperCol, smootherstep(0.44, 0.86, alt));
   return col;
 }
 
-// Evaluates one continuous, irregular, liquid-flowing aurora curtain in spherical (az, elev) space
-vec3 evalSilkyCurtain(
-  float az,
-  float elev,
+// Evaluates one sweeping, unfixed, liquid-silk aurora sheet in curved sky-plane space
+float evalSilkRibbon(
+  vec2 p,
   float t,
   float seed,
-  float baseElev,
-  float heightScale,
-  float waveAmp,
-  float hueShift,
-  float weight,
-  float envCore,
-  float envVeil
+  float spineOffset,
+  float width,
+  float altFrac,
+  float macroWarp
 ) {
-  // 1. Irregular, liquid S-curve lower rim contour flowing continuously across the sky
-  float drift = t * (0.14 + 0.03 * sin(seed));
-  float nMacro = fbmSilky(vec2(az * 0.72 - drift * 0.45, seed * 2.1 + drift * 0.18));
-  float nFlow  = fbmSilky(vec2(az * 1.45 + drift * 0.32 + nMacro * 1.1, seed * 4.3 - drift * 0.15));
+  // Fluid C-infinity wave spine bending organically across the sky (no horizontal lock)
+  float w1 = liquidWave(p * 0.46 + vec2(seed, -seed * 0.6), t * 0.85);
+  float spine =
+    sin(p.x * 0.78 - t * 0.16 + seed) * 0.48 +
+    cos(p.x * 1.38 + t * 0.11 - seed * 1.4) * 0.22 +
+    w1 * 0.58 +
+    macroWarp * 0.42;
 
-  float rimCurve =
-    sin(az * 1.65 - drift * 0.95 + seed) * waveAmp * 0.52 +
-    cos(az * 2.85 + drift * 0.65 - seed * 1.4) * waveAmp * 0.28 +
-    (nMacro - 0.5) * waveAmp * 1.35 +
-    (nFlow - 0.5) * waveAmp * 0.65;
+  float d = (p.y - spineOffset) - spine;
 
-  float lowerRim = baseElev + rimCurve;
+  // Water-ripple-smooth asymmetric silk curtain: luminous lower silk fold + dreamy feathery upper veil
+  float wCore = d < 0.0 ? width * 0.42 : width * (1.15 + altFrac * 0.78);
+  float wHalo = width * (2.25 + altFrac * 0.95);
+  float coreFold = exp(-(d * d) / max(wCore * wCore, 0.012));
+  float softHalo = exp(-(d * d) / max(wHalo * wHalo, 0.040));
+  float body = coreFold * 1.28 + softHalo * 0.36;
 
-  // Local curtain height increases organically at sweeping crests
-  float localHeight = heightScale * (0.78 + 0.48 * nFlow);
-  float h = (elev - lowerRim) / max(localHeight, 0.05);
+  // Silky velvety light pleats (100% pure C-infinity wave interference, zero grid blocks)
+  float silk = 0.5 + 0.5 * sin(p.x * 4.2 + w1 * 3.2 - t * 0.56 + seed)
+                         * cos(p.x * 2.15 - p.y * 0.55 + t * 0.36 + macroWarp * 2.1);
+  float fine = 0.5 + 0.5 * sin(p.x * 9.5 - t * 0.82 + w1 * 4.2 + altFrac * 0.75);
+  float pleats = pow(clamp(silk * 0.64 + fine * 0.36, 0.0, 1.0), 1.45);
+  float textureMod = mix(0.28, 1.52, pleats);
 
-  if (h <= -0.04 || h >= 1.15) return vec3(0.0);
-
-  // 2. Water-ripple-smooth vertical envelope: silky glowing lower rim -> tall feathery upward decay
-  float hClamped = clamp(h, 0.0, 1.0);
-  float bottomSoft = smootherstep(0.0, 0.13, h);
-  float rimGlow    = exp(-pow((h - 0.11) / 0.10, 2.0)) * 1.18;
-  float veilDecay  = exp(-hClamped * 2.85) * 1.05;
-  float topSoft    = 1.0 - smootherstep(0.58, 1.05, h);
-  float vertEnv    = bottomSoft * (rimGlow + veilDecay) * topSoft;
-
-  // 3. Perspective-converging silky vertical light curtains (pure C2 smooth noise, zero sharp creases)
-  // Slight magnetic-zenith fan convergence as rays climb higher
-  float fanAz = az * (1.0 + elev * 0.55) + (nFlow - 0.5) * 0.42;
-
-  // Liquid rippling curtains (water-ripple-like flowing interference + smooth FBM filaments)
-  float rippleFlow =
-    0.5 + 0.5 * sin(fanAz * 7.5 - t * 0.72 + nMacro * 4.2 + seed) *
-                cos(fanAz * 3.8 + t * 0.44 - hClamped * 1.2 + seed * 1.7);
-
-  float rayA = snoise2D(vec2(fanAz * 4.8 - t * 0.34, hClamped * 0.55 + seed));
-  float rayB = snoise2D(vec2(fanAz * 11.5 + t * 0.28 + rayA * 0.75, hClamped * 0.85 - t * 0.10 + seed * 2.3));
-  float rayC = snoise2D(vec2(fanAz * 22.0 - t * 0.42, hClamped * 0.65 + seed * 3.1));
-
-  // Silky velvety light pillars (gentle power curve keeps transitions buttery smooth)
-  float silkRays = mix(0.32, 1.15, pow(clamp(rayA * 0.50 + rayB * 0.34 + rayC * 0.16, 0.0, 1.0), 1.35));
-  silkRays *= mix(0.68, 1.24, rippleFlow);
-
-  // Irregular large-scale sky openings so dark starry pockets breathe naturally between ribbons
-  float skyBreakup = smootherstep(0.18, 0.74, fbmSilky(vec2(az * 0.95 + drift * 0.24, seed * 5.7 + nMacro * 0.6)));
-
-  // Traveling liquid brightness surge along the ribbon spine
-  float surge = smootherstep(0.25, 0.92, 0.5 + 0.5 * sin(az * 2.6 - t * 0.55 + nMacro * 2.8 + seed));
-
-  float sliceEnv = mix(envCore, envVeil, smootherstep(0.14, 0.68, hClamped));
-  float hc = clamp(hClamped + (nFlow - 0.5) * 0.14, 0.0, 1.0);
-  vec3 col = auroraPalette(hc, hueShift, surge);
-
-  float intensity = vertEnv * silkRays * skyBreakup * (0.72 + 0.42 * surge) * weight * sliceEnv;
-  return col * intensity;
+  return body * textureMod;
 }
 
 void main() {
   vec3 rd = normalize(vWorldDir);
-  if (rd.y <= 0.002) discard;
+  if (rd.y <= 0.001) discard;
 
-  // Cleanly fade out in Blueprint mode (matches MIST_FRAG uMaterialize curve)
+  // Cleanly fade out in Blueprint mode
   float realityVis = smootherstep(0.18, 0.95, uMaterialize);
   if (realityVis < 0.002) discard;
 
-  // Continuous spherical coordinates across the forward sky (-PI..+PI, 0 = -Z)
-  float az = atan(rd.x, -rd.z);
-  float elev = rd.y;
-  float spatialU = clamp(0.5 + az / 3.14159265, 0.0, 1.0);
+  // 32.0s substorm-inspired periodic breathing cycle:
+  // 0..5.5s calm dark starry sky -> 5.5..12.2s silky diagonal unfurl -> 12.2..22.5s living peak -> 22.5..32.0s dissolve
+  // Offset +4.5s so the first gentle emergence begins ~1s after landing
+  float masterT   = uTime + 4.5;
+  float cycleLen  = 32.0;
+  float cycleTime = mod(masterT, cycleLen);
+  float cycleIdx  = floor(masterT / cycleLen);
+  float tau       = cycleTime / cycleLen;
 
-  // 28.0s periodic breathing cycle with alternating spatial unfurl
-  // Offset +6.0s so first gentle emergence starts ~1s after landing, then settles into full 28s cycle
-  float masterT = uTime + 6.0;
-  float cycleTime = mod(masterT, 28.0);
-  float cycleIdx  = floor(masterT / 28.0);
+  // 4 distinct full-sky migration choreographies (swapped invisibly during the dark rest phase)
+  float mode = mod(cycleIdx, 4.0);
+  float rollBase  = (mode < 0.5) ?  0.44 : (mode < 1.5) ? -0.48 : (mode < 2.5) ?  0.20 : -0.34;
+  float pitchBase = (mode < 0.5) ?  0.16 : (mode < 1.5) ?  0.22 : (mode < 2.5) ?  0.30 :  0.14;
+  float yawBase   = (mode < 0.5) ? -0.25 : (mode < 1.5) ?  0.32 : (mode < 2.5) ?  0.05 : -0.40;
+  vec2  driftVel  = (mode < 0.5) ? vec2( 0.68,  0.34)
+                  : (mode < 1.5) ? vec2(-0.72,  0.30)
+                  : (mode < 2.5) ? vec2( 0.42, -0.44)
+                  :                vec2(-0.55,  0.40);
+
+  // Continuous dynamic tilt & orbital drift so the aurora NEVER freezes into a flat horizontal bar
+  vec3 rdTilted = rd;
+  rdTilted.xy = rot2(rollBase + 0.14 * sin(uTime * 0.08 + cycleIdx)) * rdTilted.xy;
+  rdTilted.yz = rot2(pitchBase + 0.08 * cos(uTime * 0.06 + cycleIdx * 1.7)) * rdTilted.yz;
+  rdTilted.xz = rot2(yawBase + (tau - 0.5) * 0.36) * rdTilted.xz;
+
+  // Diagonal spatial unfurl coordinate (sweeps obliquely across the sky, not flat left-to-right)
+  float diagU = clamp(0.5 + rdTilted.x * 0.55 + rdTilted.y * 0.30, 0.0, 1.0);
 
   float envCore;
   float envVeil;
@@ -244,51 +220,83 @@ void main() {
     envCore = clamp(uAuroraOverride, 0.0, 1.0);
     envVeil = clamp(uAuroraOverride, 0.0, 1.0);
   } else {
-    float dirFlip = mod(cycleIdx, 2.0) < 0.5 ? spatialU : (1.0 - spatialU);
-    float sweepDelay = dirFlip * 2.6;
+    float dirFlip = mod(cycleIdx, 2.0) < 0.5 ? diagU : (1.0 - diagU);
+    float sweepDelay = dirFlip * 3.2;
 
-    // 0..7.0s dark starry sky dwell -> 7.0..12.8s silky unfurl -> 12.8..21.5s full flowing dance -> 21.5..28.0s dissolve
-    float riseCore = smootherstep(7.0 + sweepDelay * 0.72, 11.8 + sweepDelay * 0.72, cycleTime);
-    float fallCore = 1.0 - smootherstep(21.2 + sweepDelay * 0.52, 26.5 + sweepDelay * 0.52, cycleTime);
+    float riseCore = smootherstep(5.5 + sweepDelay * 0.72, 11.6 + sweepDelay * 0.72, cycleTime);
+    float fallCore = 1.0 - smootherstep(21.6 + sweepDelay * 0.52, 28.6 + sweepDelay * 0.52, cycleTime);
     envCore = riseCore * fallCore;
 
-    float riseVeil = smootherstep(8.1 + sweepDelay * 0.72, 13.0 + sweepDelay * 0.72, cycleTime);
-    float fallVeil = 1.0 - smootherstep(20.4 + sweepDelay * 0.52, 25.8 + sweepDelay * 0.52, cycleTime);
+    float riseVeil = smootherstep(6.7 + sweepDelay * 0.72, 13.0 + sweepDelay * 0.72, cycleTime);
+    float fallVeil = 1.0 - smootherstep(20.6 + sweepDelay * 0.52, 27.6 + sweepDelay * 0.52, cycleTime);
     envVeil = riseVeil * fallVeil;
 
-    float breath = 0.90 + 0.10 * sin(uTime * 0.46 + cycleIdx * 1.9) * (0.65 + 0.35 * sin(uTime * 0.19));
+    float breath = 0.88 + 0.12 * sin(uTime * 0.44 + cycleIdx * 2.1) * (0.62 + 0.38 * sin(uTime * 0.17));
     envCore *= breath;
     envVeil *= breath;
   }
 
   if (max(envCore, envVeil) < 0.002) discard;
 
-  // Cycle-unique seed mutates strictly during dark dwell so every bloom sweeps a fresh irregular path
-  float cycleSeed = fract(sin(cycleIdx * 127.1 + 3.1) * 43758.5453) * 6.28318;
-  float t = uTime + cycleSeed * 0.5;
+  // Curved parabolic sky-dome projection: breaks flat horizon line & arches smoothly overhead
+  float denom = max(0.36, rdTilted.y * 1.32 + 0.54 + 0.16 * dot(rdTilted.xz, rdTilted.xz));
+  vec2 baseSkyP = rdTilted.xz / denom;
 
-  // 4 layered, asymmetric, large-scale analytical silk curtains spanning rd.y in [0.02, 0.48]
+  // Continuous anchor migration across the full upper sky over the 32s cycle
+  vec2 anchorDrift = driftVel * (tau - 0.5) * 1.15;
+  float cycleSeed = mod(cycleIdx * 1.6180339, 10.0) * 3.14159;
+  float t = uTime + cycleSeed * 0.4;
+
+  // Single isotropic 3D Simplex macro-field per pixel for organic non-repeating curvature & starry openings
+  float macroWarp = snoise(vec3(baseSkyP * 0.55 - anchorDrift * 0.3, t * 0.045 + cycleSeed));
+  float skyPocket = smootherstep(-0.52, 0.38, snoise(vec3(baseSkyP * 0.42 + vec2(t * 0.03, -t * 0.02), cycleSeed + 4.7)));
+  float surge     = smootherstep(-0.35, 0.65, snoise(vec3(baseSkyP * 0.62 - vec2(t * 0.11, 0.0), cycleSeed + 8.3)));
+
+  // 5 smooth volumetric altitude slices (pure C-infinity silk curtains rising toward magnetic zenith)
   vec3 acc = vec3(0.0);
-  acc += evalSilkyCurtain(az, elev, t * 0.92, 1.1 + cycleSeed, 0.065, 0.30, 0.085, 0.00, 0.62, envCore, envVeil);
-  acc += evalSilkyCurtain(az, elev, t * 0.76, 3.7 + cycleSeed, 0.115, 0.34, 0.105, 0.24, 0.52, envCore, envVeil);
-  acc += evalSilkyCurtain(az, elev, t * 0.62, 6.4 + cycleSeed, 0.165, 0.36, 0.115, -0.14, 0.42, envCore, envVeil);
-  acc += evalSilkyCurtain(az, elev, t * 0.48, 9.2 + cycleSeed, 0.040, 0.22, 0.060, 0.42, 0.34, envCore, envVeil);
+  const int SLICES = 5;
+  for (int i = 0; i < SLICES; i++) {
+    float fi = float(i) / float(SLICES - 1); // 0.0 (bright lower silk rim) -> 1.0 (tall feathery upper veil)
 
-  // Silky atmospheric polar glow hugging the distant horizon above the obsidian water
-  float horizonWash = exp(-elev * 10.5) * (0.55 + 0.45 * snoise2D(vec2(az * 1.2 - uTime * 0.05, 1.5)));
-  acc += vec3(0.05, 0.38, 0.34) * horizonWash * 0.24 * envCore;
+    float altScale = 1.0 + fi * 0.42;
+    vec2 p = baseSkyP * altScale - anchorDrift + vec2(fi * 0.12, -fi * 0.24);
 
-  // Smooth horizon & high-zenith framing (zero hard seams)
-  float horizonFade = smootherstep(0.004, 0.055, elev);
-  float zenithFade  = 1.0 - smootherstep(0.46, 0.88, elev);
+    // 3 asymmetric sweeping diagonal silk ribbons spanning upper-left, overhead zenith, and upper-right sky
+    float r1 = evalSilkRibbon(p, t * 0.92, 1.3 + cycleSeed, -0.82, 0.24, fi, macroWarp) * 0.95;
+    float r2 = evalSilkRibbon(rot2(0.38) * p, t * 0.74, 4.7 + cycleSeed, -0.18, 0.30, fi, macroWarp) * 0.78;
+    float r3 = evalSilkRibbon(rot2(-0.32) * p, t * 0.60, 8.2 + cycleSeed, -1.36, 0.34, fi, macroWarp) * 0.62;
+
+    float density = (r1 + r2 + r3) * (0.28 + 0.72 * skyPocket);
+
+    float altWeight = exp(-fi * 1.35) * (0.64 + 0.85 * exp(-pow((fi - 0.14) / 0.20, 2.0)));
+    float sliceEnv  = mix(envCore, envVeil, smootherstep(0.14, 0.72, fi));
+    vec3 sliceCol   = auroraPalette(fi, 0.28 * sin(p.x * 0.62 + t * 0.09 + cycleSeed), surge);
+
+    acc += sliceCol * density * altWeight * sliceEnv * (0.80 + 0.46 * surge);
+  }
+
+  acc *= 0.66;
+
+  // Soft horizon clearance (never forms a hard horizontal wall above the obsidian water) & zenith feathering
+  float horizonFade = smootherstep(0.015, 0.15, rd.y);
+  float zenithFade  = 1.0 - smootherstep(0.68, 0.97, rd.y);
+
+  // Subtle framing relief directly behind the central iridescent monolith so centerpiece rim light stays crisp
+  vec3 monoDir = normalize(vec3(0.0, 0.09, -1.0));
+  float centerRelief = mix(0.76, 1.0, smootherstep(0.08, 0.42, length(rd - monoDir)));
+
   float pulseWhisper = 1.0 + uPulse * 0.07;
+  vec3 col = acc * horizonFade * zenithFade * centerRelief * realityVis * pulseWhisper;
 
-  vec3 col = acc * horizonFade * zenithFade * realityVis * pulseWhisper;
+  // Silky HDR roll-off keeps emerald/teal/indigo rich without blowing out the starry sky
+  col = col / (vec3(1.0) + col * 0.76);
 
-  // Silky HDR shoulder preserves vivid emerald/cyan/violet gradients without harsh white clipping
-  col = col / (vec3(1.0) + col * 0.78);
+  float peak = max(col.r, max(col.g, col.b));
+  if (peak < 0.002) discard;
 
-  if (max(col.r, max(col.g, col.b)) < 0.002) discard;
+  // 1-LSB IGN debanding strictly on lit pixels to eliminate 8-bit dark-sky banding
+  col += (ign(gl_FragCoord.xy) - 0.5) / 255.0;
+  col = max(col, vec3(0.0));
 
   gl_FragColor = vec4(col, 1.0);
 }
@@ -924,7 +932,7 @@ export class AetherScene {
     this.camera.lookAt(this._cameraPoints[0].look);
   }
 
-  // Single smooth sky-dome running 100% analytical per-pixel silky Antarctic Aurora (zero mesh creases)
+  // Single smooth sky-dome running 100% C-infinity + 3D Simplex aurora (zero blocks, full-sky migration)
   _buildAurora() {
     const auroraGeo = new THREE.SphereGeometry(165, 64, 48);
     this._auroraMat = new THREE.ShaderMaterial({
