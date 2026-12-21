@@ -30,9 +30,12 @@ uniform vec2  uResolution;  // Drawing buffer size in device pixels (width, heig
 uniform float uDpr;         // Canvas DPR (capped <= 1.5)
 uniform float uIntensity;   // [0.0..1.0] — 0.0 ambient, 1.0 active/generating
 uniform float uVisibility;  // [0.0..1.0] — 0.0 closed/transparent, 1.0 open
-uniform float uOpenWave;    // [0.0..1.0] — decaying pulse: 1.0 on open -> 0.0 over 1250ms
-uniform float uCloseWave;   // [0.0..1.0] — decaying pulse: 1.0 on close -> 0.0 over 920ms
-uniform vec2  uOrigin;      // Trigger center in CSS px (DOM top-left coordinates)
+uniform float uOpenWave;        // [0.0..1.0] — decaying pulse: 1.0 on open -> 0.0 over 1250ms
+uniform float uCloseWave;       // [0.0..1.0] — decaying pulse: 1.0 on close -> 0.0 over 920ms
+uniform float uSubmitWave;      // [0.0..1.0] — decaying pulse: 1.0 on submit -> 0.0 over 1150ms
+uniform vec2  uOrigin;          // Trigger center in CSS px (DOM top-left coordinates)
+uniform vec3  uSubmitOrigin;    // Input baseline (centerX, baselineY, halfWidth) in CSS px
+uniform float uSubmitBaseInten; // Intensity snapshot at submit time for causal edge surge
 
 // Smooth 6-stop Apple Intelligence Siri pastel-luminous palette
 vec3 siriPalette(float t) {
@@ -54,6 +57,20 @@ vec3 siriPalette(float t) {
   if (idx < 4.0) return mix(c3, c4, s);
   if (idx < 5.0) return mix(c4, c5, s);
   return mix(c5, c0, s);
+}
+
+// Proposal A optical bridge: Warm-Key (#fb923c / #f3e6d6) -> Glacial Ice (#d8e4ed) -> Cold-Echo (#7cc8f0 / #38bdf8)
+vec3 warmKeyColdEcho(float u) {
+  const vec3 cAmber = vec3(0.9843, 0.5725, 0.2353); // #fb923c Fresnel Amber
+  const vec3 cIvory = vec3(0.9529, 0.9020, 0.8392); // #f3e6d6 Warm Alabaster
+  const vec3 cIce   = vec3(0.8471, 0.8941, 0.9294); // #d8e4ed Glacial Starlight
+  const vec3 cMist  = vec3(0.4863, 0.7843, 0.9412); // #7cc8f0 Cool Mist
+  const vec3 cCyan  = vec3(0.2196, 0.7412, 0.9725); // #38bdf8 Sky Cyan
+
+  if (u < 0.22) return mix(cAmber, cIvory, smoothstep(0.0, 0.22, u));
+  if (u < 0.46) return mix(cIvory, cIce,   smoothstep(0.22, 0.46, u));
+  if (u < 0.72) return mix(cIce,   cMist,  smoothstep(0.46, 0.72, u));
+  return mix(cMist, cCyan, smoothstep(0.72, 1.0, u));
 }
 
 // Feather-soft Gaussian-exponential falloff: 1.000 at edge, 0.223 at w, 0.009 at 2w
@@ -100,7 +117,47 @@ void main() {
   float inten = clamp(uIntensity, 0.0, 1.0);
   float openW = clamp(uOpenWave, 0.0, 1.0);
   float closeW = clamp(uCloseWave, 0.0, 1.0);
+  float submitW = clamp(uSubmitWave, 0.0, 1.0);
   float t = uTime;
+
+  // Pre-evaluate input-line capsule wavefront so perimeter edges surge ONLY as the wave arrives
+  float effInten = inten;
+  float subProg = 0.0;
+  float subRem = 0.0;
+  float subDSeg = 0.0;
+  float subMaxDist = 1.0;
+  float subWaveR = 0.0;
+  float subWaveW = 1.0;
+  float subEdgeSurge = 1.0;
+  bool hasSubmitWave = (submitW > 0.001 && openW <= 0.001 && closeW <= 0.001);
+
+  if (hasSubmitWave) {
+    subProg = clamp(1.0 - submitW, 0.0, 1.0);
+    subRem = max(1.0 - subProg, 0.0);
+
+    // Crisp tactile impulse on submit, monotonic silk deceleration at perimeter lock-in
+    float cubicOut = 1.0 - subRem * subRem * subRem;
+    float sCurve = subProg * subProg * (3.0 - 2.0 * subProg);
+    float easeSubmit = mix(sCurve, cubicOut, 0.65);
+
+    // Input-baseline horizontal capsule (stadium) SDF in WebGL bottom-left CSS px
+    vec2 baseCss = vec2(uSubmitOrigin.x, resCss.y - uSubmitOrigin.y);
+    float hw = max(uSubmitOrigin.z, 24.0);
+    float dx = max(abs(fragCss.x - baseCss.x) - hw, 0.0);
+    float dy = fragCss.y - baseCss.y;
+    subDSeg = length(vec2(dx, dy));
+
+    float farDx = max(max(baseCss.x - hw, resCss.x - (baseCss.x + hw)), 0.0);
+    float farDy = max(baseCss.y, resCss.y - baseCss.y);
+    subMaxDist = max(length(vec2(farDx, farDy)), 1.0);
+
+    subWaveR = easeSubmit * subMaxDist * 1.18;
+    subWaveW = max(mix(0.11, 0.27, easeSubmit) * subMaxDist, 1.0);
+
+    // Physical causality: each edge pixel stays at pre-submit intensity until kissed by the wave
+    subEdgeSurge = smoothstep(subDSeg - subWaveW * 1.10, subDSeg + subWaveW * 0.35, subWaveR);
+    effInten = mix(clamp(uSubmitBaseInten, 0.0, 1.0), inten, subEdgeSurge);
+  }
 
   // Broad, silky harmonic thickness breathing (+/-24% depth glide, zero noise/blobs)
   float h1 = sin(qDir.x * 2.0 + qDir.y * 1.0 - t * 1.15);
@@ -108,8 +165,8 @@ void main() {
   float breath = 1.0 + 0.24 * (0.60 * h1 + 0.40 * h2);
 
   // CSS-pixel calibrated edge glow widths (ambient: ~19-24px | active: ~36-48px)
-  float wc = mix(11.0, 20.0, inten) * scale * breath;
-  float wb = mix(18.0, 31.0, inten) * scale * breath;
+  float wc = mix(11.0, 20.0, effInten) * scale * breath;
+  float wb = mix(18.0, 31.0, effInten) * scale * breath;
 
   float coreGlow  = edgeFalloff(dPerimPx, wc);
   float bloomGlow = edgeFalloff(dPerimPx, wb);
@@ -126,7 +183,7 @@ void main() {
   vec3 baseCol = mix(cBloom, cEdge, coreGlow * 0.65 + 0.35);
 
   // Luminous silk intensity (ambient: 0.46 | active: 0.88)
-  float peakAlpha = mix(0.46, 0.88, inten);
+  float peakAlpha = mix(0.46, 0.88, effInten);
   float alpha = edgeMask * peakAlpha;
   vec3 col = baseCol * (0.94 + 0.10 * coreGlow) * alpha;
 
@@ -233,6 +290,35 @@ void main() {
 
     col += min(cCloseWave * 1.12, vec3(1.0)) * waveAlpha + cCloseWash * washAlpha + cOrbPulse * orbAbsorb;
     alpha += waveAlpha + washAlpha + orbAbsorb;
+  } else if (hasSubmitWave) {
+    // Input-baseline outward optical shockwave (uSubmitWave: 1.0 -> 0.0 over 1150ms)
+    // Departs in Proposal A Warm-Key (#fb923c / #f3e6d6), cools through Glacial Ice,
+    // and locks seamlessly into the active perimeter answering aura on impact.
+    float sFront = (subDSeg - subWaveR) / subWaveW;
+    float frontGlow = exp(-sFront * sFront * 1.55);
+
+    // Restrained inner wash dissolves quickly so center typography stays razor-crisp
+    float washMask = 1.0 - smoothstep(subWaveR - subWaveW * 0.55, subWaveR + subWaveW * 0.48, subDSeg);
+    float fadeIn = smoothstep(0.0, 0.07, subProg);
+    float frontEnv = fadeIn * pow(max(subRem, 0.0001), 1.15) * step(0.0005, subRem);
+    float washEnv = fadeIn * pow(max(subRem, 0.0001), 1.65) * step(0.0005, subRem);
+
+    // Subtle perimeter impact bloom (0.24 cap avoids double-flash over ambient 0.46)
+    float igniteEnv = subEdgeSurge * pow(max(subRem, 0.0001), 1.35) * step(0.0005, subRem);
+    float igniteAlpha = edgeFalloff(dPerimPx, 32.0 * scale) * igniteEnv * 0.24;
+
+    float radNorm = clamp(subDSeg / subMaxDist, 0.0, 1.0);
+    float chromaU = clamp(0.58 * radNorm + 0.42 * subProg, 0.0, 1.0);
+    vec3 cWarmCold = warmKeyColdEcho(chromaU);
+    vec3 cSiriWave = siriPalette(huePhase + 0.16 * subProg + 0.28 * radNorm);
+    vec3 cWave = mix(cWarmCold, cSiriWave, smoothstep(0.32, 0.88, radNorm));
+    vec3 cWash = mix(warmKeyColdEcho(chromaU * 0.82), baseCol, 0.35);
+
+    float waveAlpha = frontGlow * frontEnv * 0.34;
+    float washAlpha = washMask * washEnv * 0.11;
+
+    col += min(cWave * 1.08, vec3(1.0)) * waveAlpha + cWash * washAlpha + baseCol * igniteAlpha;
+    alpha += waveAlpha + washAlpha + igniteAlpha;
   }
 
   // Strict premultiplied-alpha invariant (rgb <= alpha)
@@ -247,6 +333,7 @@ const AMBIENT_INTENSITY = 0.0;
 const ACTIVE_INTENSITY = 1.0;
 const OPEN_WAVE_DURATION_MS = 1250;
 const CLOSE_WAVE_DURATION_MS = 920;
+const SUBMIT_WAVE_DURATION_MS = 1150;
 const PHASE_WRAP = 628.3185307;
 
 export class OracleAura {
@@ -266,9 +353,14 @@ export class OracleAura {
     this._dpr = 1.0;
     this._openWaveStartMs = -1;
     this._closeWaveStartMs = -1;
+    this._submitWaveStartMs = -1;
     this._closeStartVis = 1.0;
     this._originX = -1;
     this._originY = -1;
+    this._submitOriginX = -1;
+    this._submitOriginY = -1;
+    this._submitHalfW = 180;
+    this._submitBaseInten = AMBIENT_INTENSITY;
 
     this._rafId = 0;
     this._lastMs = 0;
@@ -286,6 +378,7 @@ export class OracleAura {
       if (this._reducedMotion) {
         this._openWaveStartMs = -1;
         this._closeWaveStartMs = -1;
+        this._submitWaveStartMs = -1;
       }
     };
 
@@ -352,7 +445,10 @@ export class OracleAura {
       uVisibility: gl.getUniformLocation(program, 'uVisibility'),
       uOpenWave: gl.getUniformLocation(program, 'uOpenWave'),
       uCloseWave: gl.getUniformLocation(program, 'uCloseWave'),
+      uSubmitWave: gl.getUniformLocation(program, 'uSubmitWave'),
       uOrigin: gl.getUniformLocation(program, 'uOrigin'),
+      uSubmitOrigin: gl.getUniformLocation(program, 'uSubmitOrigin'),
+      uSubmitBaseInten: gl.getUniformLocation(program, 'uSubmitBaseInten'),
     };
 
     gl.disable(gl.DEPTH_TEST);
@@ -431,6 +527,23 @@ export class OracleAura {
     }
   }
 
+  _setSubmitOrigin(origin) {
+    const rect = this.canvas.getBoundingClientRect();
+    const cssW = rect.width || window.innerWidth || 1;
+    const cssH = rect.height || window.innerHeight || 1;
+    if (origin && Number.isFinite(origin.x) && Number.isFinite(origin.y)) {
+      this._submitOriginX = origin.x - rect.left;
+      this._submitOriginY = origin.y - rect.top;
+      this._submitHalfW = Number.isFinite(origin.halfWidth)
+        ? Math.max(24, origin.halfWidth)
+        : Math.min(340, cssW * 0.32);
+    } else {
+      this._submitOriginX = cssW * 0.5;
+      this._submitOriginY = cssH * 0.45;
+      this._submitHalfW = Math.min(340, cssW * 0.32);
+    }
+  }
+
   setState(state) {
     this._state = state;
     if (state === 'active') {
@@ -445,6 +558,7 @@ export class OracleAura {
       this._targetVisibility = 0.0;
       this._targetIntensity = AMBIENT_INTENSITY;
       this._openWaveStartMs = -1;
+      this._submitWaveStartMs = -1;
     }
 
     if (
@@ -461,7 +575,22 @@ export class OracleAura {
     if (this._reducedMotion) return;
     this._setOrigin(origin);
     this._closeWaveStartMs = -1;
+    this._submitWaveStartMs = -1;
     this._openWaveStartMs = performance.now();
+    if (this.gl && !this._contextLost) {
+      this._resize();
+      this._ensureLoop();
+    }
+  }
+
+  triggerSubmitWave(origin) {
+    if (this._reducedMotion) return;
+    this._setSubmitOrigin(origin);
+    // Cancel any overlapping open/close wave to prevent additive whiteout
+    this._openWaveStartMs = -1;
+    this._closeWaveStartMs = -1;
+    this._submitBaseInten = this._curIntensity;
+    this._submitWaveStartMs = performance.now();
     if (this.gl && !this._contextLost) {
       this._resize();
       this._ensureLoop();
@@ -473,6 +602,7 @@ export class OracleAura {
     if (this._curVisibility <= 0.01) return;
     this._setOrigin(origin);
     this._openWaveStartMs = -1;
+    this._submitWaveStartMs = -1;
     this._closeStartVis = Math.min(Math.max(this._curVisibility, 0.05), 1.0);
     this._closeWaveStartMs = performance.now();
     if (this.gl && !this._contextLost) {
@@ -544,6 +674,17 @@ export class OracleAura {
       }
     }
 
+    // Decaying input-baseline submit shockwave (1.0 -> 0.0 over 1150ms)
+    let submitWave = 0.0;
+    if (!this._reducedMotion && this._submitWaveStartMs >= 0) {
+      const elapsed = nowMs - this._submitWaveStartMs;
+      if (elapsed < SUBMIT_WAVE_DURATION_MS) {
+        submitWave = 1.0 - elapsed / SUBMIT_WAVE_DURATION_MS;
+      } else {
+        this._submitWaveStartMs = -1;
+      }
+    }
+
     const gl = this.gl;
     const u = this.uniforms;
     gl.uniform1f(u.uTime, this._phase);
@@ -554,13 +695,23 @@ export class OracleAura {
     const cssH = this.canvas.height / Math.max(this._dpr, 1.0);
     const ox = this._originX >= 0 ? this._originX : cssW * 0.5;
     const oy = this._originY >= 0 ? this._originY : cssH * 0.5;
+    const sx = this._submitOriginX >= 0 ? this._submitOriginX : cssW * 0.5;
+    const sy = this._submitOriginY >= 0 ? this._submitOriginY : cssH * 0.45;
     gl.uniform1f(u.uVisibility, this._curVisibility);
     gl.uniform1f(u.uOpenWave, openWave);
     gl.uniform1f(u.uCloseWave, closeWave);
+    gl.uniform1f(u.uSubmitWave, submitWave);
     gl.uniform2f(u.uOrigin, ox, oy);
+    gl.uniform3f(u.uSubmitOrigin, sx, sy, this._submitHalfW);
+    gl.uniform1f(u.uSubmitBaseInten, this._submitBaseInten);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    if (this._curVisibility > 0.002 || this._targetVisibility > 0.0 || closeWave > 0.001) {
+    if (
+      this._curVisibility > 0.002 ||
+      this._targetVisibility > 0.0 ||
+      closeWave > 0.001 ||
+      submitWave > 0.001
+    ) {
       this._rafId = requestAnimationFrame(this._onFrame);
     } else {
       this._curVisibility = 0.0;

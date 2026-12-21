@@ -30,6 +30,7 @@ export class OracleCommand {
     this._thinkRaf = null;
     this._hasFirstToken = false;
     this._absorbTimer = null;
+    this._submitFlashTimer = null;
 
     this.triggerEl = document.getElementById('oracle-trigger');
     this.veilEl = document.getElementById('oracle-veil');
@@ -166,6 +167,47 @@ export class OracleCommand {
     }, 960);
   }
 
+  _getSubmitOrigin() {
+    const el = this.formEl || this.inputEl;
+    if (el) {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) {
+        return {
+          x: rect.left + rect.width * 0.5,
+          y: rect.bottom,
+          halfWidth: rect.width * 0.5,
+        };
+      }
+    }
+    return {
+      x: window.innerWidth * 0.5,
+      y: window.innerHeight * 0.45,
+      halfWidth: Math.min(340, window.innerWidth * 0.32),
+    };
+  }
+
+  _clearSubmitFlash() {
+    if (this._submitFlashTimer) {
+      clearTimeout(this._submitFlashTimer);
+      this._submitFlashTimer = null;
+    }
+    if (this.formEl) {
+      this.formEl.classList.remove('is-submitting');
+    }
+  }
+
+  _triggerSubmitFlash() {
+    if (!this.formEl) return;
+    this._clearSubmitFlash();
+    // Restart baseline ignition keyframe cleanly on rapid consecutive submits
+    void this.formEl.offsetWidth;
+    this.formEl.classList.add('is-submitting');
+    this._submitFlashTimer = setTimeout(() => {
+      this._submitFlashTimer = null;
+      if (this.formEl) this.formEl.classList.remove('is-submitting');
+    }, 680);
+  }
+
   open() {
     if (this.isOpen) return;
     this.isOpen = true;
@@ -192,7 +234,8 @@ export class OracleCommand {
       this.abortController.abort();
       this.abortController = null;
     }
-    this._stopThinkingTimer();
+    this._hideThinkingBar();
+    this._clearSubmitFlash();
     this._setStreamingState(false);
     if (this.aura) this.aura.triggerDeactivationWave(origin);
     this._setAuraState('idle');
@@ -350,6 +393,10 @@ export class OracleCommand {
   }
 
   async submit(query) {
+    const cleanQuery = String(query || '').trim();
+    if (!cleanQuery) return;
+    query = cleanQuery;
+
     if (this.abortController) {
       this.abortController.abort();
     }
@@ -357,7 +404,11 @@ export class OracleCommand {
     this.abortController = controller;
 
     this.resultEl.classList.add('is-visible');
+    this._triggerSubmitFlash();
     this._setStreamingState(true);
+    // Launch input-baseline shockwave before switching aura target to 'active'
+    // so the shader snapshots pre-submit intensity and ignites edges on wave arrival
+    if (this.aura) this.aura.triggerSubmitWave(this._getSubmitOrigin());
     this._setAuraState('active');
     this.particleStream.startStreaming();
     if (this.signalsEl) this.signalsEl.innerHTML = '';
