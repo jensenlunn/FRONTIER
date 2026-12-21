@@ -81,4 +81,4 @@ npm run preview
 
 ## 版本说明
 
-当前 `package.json` 版本为 `1.0.0`（里程碑变更见 Git Tags / Releases）。
+当前 `package.json` 版本为 `1.1.0`（里程碑变更见 Git Tags / Releases）。

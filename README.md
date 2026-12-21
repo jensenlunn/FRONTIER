@@ -81,4 +81,4 @@ npm run preview
 
 ## Versioning
 
-Current package version: `1.0.0` (see Git tags/releases for milestone notes).
+Current package version: `1.1.0` (see Git tags/releases for milestone notes).
