@@ -2,7 +2,11 @@ import { MODEL_PROFILES, LAST_CHECKED, buildProfileDocument } from '../src/data/
 
 const DEFAULT_COLLECTION = 'frontier_models';
 const DEFAULT_EMBED_MODEL = '@cf/baai/bge-m3';
-const DEFAULT_CHAT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+const DEFAULT_CHAT_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
+const FALLBACK_CHAT_MODELS = [
+  '@cf/meta/llama-4-scout-17b-16e-instruct',
+  '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
+];
 const MAX_QUERY_LENGTH = 400;
 
 const ALLOWED_HOST_SUFFIXES = ['loop.gv.uy', '.workers.dev', 'localhost', '127.0.0.1'];
@@ -44,6 +48,15 @@ function extractEmbeddingVector(aiResult) {
     return aiResult[0];
   }
   return null;
+}
+
+function extractChatText(aiResponse) {
+  if (!aiResponse) return '';
+  if (typeof aiResponse === 'string') return aiResponse.trim();
+  if (typeof aiResponse.response === 'string') return aiResponse.response.trim();
+  const choiceContent = aiResponse.choices?.[0]?.message?.content;
+  if (typeof choiceContent === 'string') return choiceContent.trim();
+  return '';
 }
 
 async function embedTexts(env, texts) {
@@ -133,6 +146,30 @@ function detectRecommendedLab(answerText, matches) {
   return matches[0] || null;
 }
 
+async function runChatWithFallback(env, messages) {
+  const preferred = env.CHAT_MODEL || DEFAULT_CHAT_MODEL;
+  const candidates = [preferred, ...FALLBACK_CHAT_MODELS.filter((m) => m !== preferred)];
+  let lastError = null;
+
+  for (const model of candidates) {
+    try {
+      const res = await env.AI.run(model, {
+        messages,
+        max_tokens: 260,
+        temperature: 0.3,
+      });
+      const text = extractChatText(res);
+      if (text) {
+        return { text, model };
+      }
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw lastError || new Error('All Workers AI chat models failed');
+}
+
 async function handleHealth(env) {
   const collection = env.QDRANT_COLLECTION || DEFAULT_COLLECTION;
   const qdrantConfigured = Boolean(normalizeQdrantUrl(env.QDRANT_URL) && env.QDRANT_API_KEY);
@@ -159,6 +196,7 @@ async function handleHealth(env) {
     collection,
     lastChecked: LAST_CHECKED,
     aiConfigured: Boolean(env.AI),
+    chatModel: env.CHAT_MODEL || DEFAULT_CHAT_MODEL,
     qdrantConfigured,
     qdrantReachable,
     pointsCount,
@@ -316,24 +354,32 @@ async function handleAsk(request, env) {
     'Do not use markdown tables, bullet lists, or greetings.',
   ].join(' ');
 
-  const chatModel = env.CHAT_MODEL || DEFAULT_CHAT_MODEL;
-  const aiResponse = await env.AI.run(chatModel, {
-    messages: [
+  let answer = '';
+  let usedModel = null;
+
+  try {
+    const result = await runChatWithFallback(env, [
       { role: 'system', content: systemPrompt },
       {
         role: 'user',
         content: `Retrieved Frontier Flagship Models:\n${contextBlock}\n\nUser Question: ${query}`,
       },
-    ],
-    max_tokens: 260,
-    temperature: 0.3,
-  });
+    ]);
+    answer = result.text;
+    usedModel = result.model;
+  } catch (err) {
+    const top = matches[0];
+    if (top) {
+      answer = `${top.lab} (${top.model}): ${top.summary}`;
+    } else {
+      return json({ error: `AI generation failed: ${err?.message || 'unknown error'}` }, 502);
+    }
+  }
 
-  const answer = String(aiResponse?.response || '').trim();
   const topMatch = detectRecommendedLab(answer, matches);
 
   return json({
-    answer: answer || `Top match: ${topMatch?.lab} (${topMatch?.model}).`,
+    answer,
     recommendedLab: topMatch?.lab || null,
     recommendedModel: topMatch?.model || null,
     recommendedStage: topMatch?.stage ?? null,
@@ -347,36 +393,41 @@ async function handleAsk(request, env) {
       score: m.score ?? null,
     })),
     source,
+    chatModel: usedModel,
     lastChecked: LAST_CHECKED,
   });
 }
 
 export default {
   async fetch(request, env) {
-    const url = new URL(request.url);
+    try {
+      const url = new URL(request.url);
 
-    if (url.pathname === '/api/health' && request.method === 'GET') {
-      return handleHealth(env);
-    }
-
-    if (url.pathname === '/api/sync' && request.method === 'POST') {
-      return handleSync(request, env);
-    }
-
-    if (url.pathname === '/api/ask') {
-      if (request.method === 'OPTIONS') {
-        return new Response(null, { status: 204 });
+      if (url.pathname === '/api/health' && request.method === 'GET') {
+        return await handleHealth(env);
       }
-      if (request.method === 'POST') {
-        return handleAsk(request, env);
+
+      if (url.pathname === '/api/sync' && request.method === 'POST') {
+        return await handleSync(request, env);
       }
-      return json({ error: 'Method not allowed' }, 405);
-    }
 
-    if (env.ASSETS) {
-      return env.ASSETS.fetch(request);
-    }
+      if (url.pathname === '/api/ask') {
+        if (request.method === 'OPTIONS') {
+          return new Response(null, { status: 204 });
+        }
+        if (request.method === 'POST') {
+          return await handleAsk(request, env);
+        }
+        return json({ error: 'Method not allowed' }, 405);
+      }
 
-    return new Response('Not Found', { status: 404 });
+      if (env.ASSETS) {
+        return await env.ASSETS.fetch(request);
+      }
+
+      return new Response('Not Found', { status: 404 });
+    } catch (err) {
+      return json({ error: err?.message || 'Internal Worker error' }, 500);
+    }
   },
 };
