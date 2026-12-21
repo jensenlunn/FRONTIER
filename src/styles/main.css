@@ -717,9 +717,12 @@ h1 {
   align-items: center;
   justify-content: center;
   padding: 24px clamp(20px, 6vw, 64px);
-  background: rgba(4, 7, 12, 0.74);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background:
+    radial-gradient(ellipse 68% 48% at 50% 42%, rgba(56, 189, 248, 0.08), transparent 68%),
+    radial-gradient(ellipse 46% 36% at 62% 58%, rgba(251, 146, 60, 0.06), transparent 70%),
+    rgba(4, 7, 12, 0.78);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
@@ -732,9 +735,9 @@ h1 {
 
 .oracle-stage {
   width: 100%;
-  max-width: 720px;
-  transform: translateY(14px);
-  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  max-width: 760px;
+  transform: translateY(16px);
+  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .oracle-veil.is-open .oracle-stage {
@@ -745,14 +748,15 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 18px;
+  margin-bottom: 20px;
 }
 
 .oracle-eyebrow {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10.5px;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.24em;
   color: var(--cyan);
+  text-shadow: 0 0 16px rgba(56, 189, 248, 0.4);
 }
 
 .oracle-close {
@@ -779,7 +783,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding-bottom: 12px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -790,14 +794,26 @@ h1 {
   right: 0;
   bottom: -1px;
   height: 1.5px;
-  background: linear-gradient(90deg, var(--cyan), var(--amber));
+  background: linear-gradient(90deg, var(--cyan), #e0f4ff, var(--amber));
+  background-size: 200% 100%;
   transform: scaleX(0);
   transform-origin: left center;
   transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.oracle-form:focus-within::after {
+.oracle-form:focus-within::after,
+.oracle-form.is-streaming::after {
   transform: scaleX(1);
+}
+
+.oracle-form.is-streaming::after {
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.65);
+  animation: oracle-beam 1.6s linear infinite;
+}
+
+@keyframes oracle-beam {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
 }
 
 .oracle-input {
@@ -805,11 +821,12 @@ h1 {
   border: none;
   outline: none;
   background: transparent;
-  color: var(--ink);
+  color: #ffffff;
   font-family: 'Plus Jakarta Sans', sans-serif;
-  font-size: clamp(18px, 2.4vw, 26px);
+  font-size: clamp(19px, 2.5vw, 28px);
   font-weight: 500;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
+  text-shadow: 0 2px 24px rgba(4, 7, 12, 0.8);
 }
 
 .oracle-input::placeholder {
@@ -825,18 +842,19 @@ h1 {
   font-family: 'JetBrains Mono', monospace;
   font-size: 20px;
   color: var(--cyan);
-  transition: transform 0.25s ease, color 0.25s ease;
+  transition: transform 0.25s ease, color 0.25s ease, text-shadow 0.25s ease;
 }
 
 .oracle-submit:hover {
   transform: translateX(3px);
   color: var(--amber);
+  text-shadow: 0 0 14px rgba(251, 146, 60, 0.65);
 }
 
 .oracle-presets {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 18px;
+  gap: 10px 20px;
   margin-top: 16px;
 }
 
@@ -848,22 +866,24 @@ h1 {
   cursor: pointer;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   color: var(--mute);
   border-bottom: 1px solid transparent;
-  transition: color 0.25s ease, border-color 0.25s ease;
+  transition: color 0.25s ease, border-color 0.25s ease, text-shadow 0.25s ease;
 }
 
 .oracle-chip:hover {
-  color: var(--ink);
-  border-color: rgba(56, 189, 248, 0.55);
+  color: #ffffff;
+  border-color: rgba(56, 189, 248, 0.6);
+  text-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
 }
 
 .oracle-result {
   margin-top: 28px;
   opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.35s ease, transform 0.35s ease;
+  transform: translateY(10px);
+  transition: opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .oracle-result.is-visible {
@@ -871,15 +891,97 @@ h1 {
   transform: translateY(0);
 }
 
-.oracle-result.is-loading .oracle-answer {
+/* Live Qdrant Semantic Vector Signal Strip */
+.oracle-signals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-bottom: 20px;
+  min-height: 22px;
+}
+
+.oracle-signal {
+  appearance: none;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  padding: 2px 0 5px;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  cursor: pointer;
+  font-family: 'JetBrains Mono', monospace;
+  transition: border-color 0.3s ease, transform 0.3s ease;
+}
+
+.oracle-signal:hover {
+  border-color: var(--cyan);
+  transform: translateY(-1px);
+}
+
+.oracle-signal.is-primary {
+  border-color: rgba(56, 189, 248, 0.72);
+}
+
+.oracle-signal-lab {
+  font-family: 'Syne', sans-serif;
+  font-weight: 700;
+  font-size: 12.5px;
+  letter-spacing: 0.04em;
+  color: var(--ink-dim);
+  transition: color 0.25s ease;
+}
+
+.oracle-signal.is-primary .oracle-signal-lab,
+.oracle-signal:hover .oracle-signal-lab {
+  color: #ffffff;
+  text-shadow: 0 0 16px rgba(56, 189, 248, 0.45);
+}
+
+.oracle-signal-model {
+  font-size: 11px;
+  letter-spacing: 0.06em;
   color: var(--mute);
 }
 
+.oracle-signal.is-primary .oracle-signal-model {
+  color: var(--cyan);
+}
+
+.oracle-signal-score {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  opacity: 0.85;
+}
+
+/* Luminous Editorial Streaming Prose + Plasma Caret */
 .oracle-answer {
   margin: 0;
-  font-size: clamp(15px, 1.5vw, 17px);
-  line-height: 1.72;
-  color: var(--ink);
+  min-height: 54px;
+  font-size: clamp(16px, 1.7vw, 19.5px);
+  font-weight: 400;
+  line-height: 1.78;
+  letter-spacing: -0.005em;
+  color: #f4f8ff;
+  text-shadow: 0 2px 28px rgba(4, 7, 12, 0.85), 0 0 24px rgba(56, 189, 248, 0.12);
+}
+
+.oracle-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1.12em;
+  margin-left: 4px;
+  vertical-align: -0.18em;
+  background: linear-gradient(180deg, var(--cyan), var(--amber));
+  box-shadow: 0 0 10px var(--cyan), 0 0 18px rgba(251, 146, 60, 0.55);
+  animation: oracle-caret-pulse 0.85s ease-in-out infinite;
+}
+
+@keyframes oracle-caret-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.18; }
 }
 
 .oracle-foot {
@@ -888,38 +990,42 @@ h1 {
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  margin-top: 18px;
-  padding-top: 14px;
+  margin-top: 22px;
+  padding-top: 16px;
   border-top: 1px solid var(--line);
 }
 
 .oracle-meta {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.2em;
   color: var(--mute);
+}
+
+.oracle-result.is-streaming .oracle-meta {
+  color: var(--cyan);
 }
 
 .oracle-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 20px;
 }
 
 .oracle-action {
   appearance: none;
   border: none;
   background: transparent;
-  padding: 2px 0 4px;
+  padding: 2px 0 5px;
   cursor: pointer;
   text-decoration: none;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.18em;
   color: var(--ink-dim);
   border-bottom: 1px solid var(--line);
-  transition: color 0.25s ease, border-color 0.25s ease;
+  transition: color 0.25s ease, border-color 0.25s ease, text-shadow 0.25s ease;
 }
 
 .oracle-action:hover {
@@ -929,12 +1035,14 @@ h1 {
 
 .oracle-action-primary {
   color: var(--cyan);
-  border-color: rgba(56, 189, 248, 0.45);
+  border-color: rgba(56, 189, 248, 0.55);
+  text-shadow: 0 0 14px rgba(56, 189, 248, 0.35);
 }
 
 .oracle-action-primary:hover {
   color: var(--amber);
   border-color: var(--amber);
+  text-shadow: 0 0 16px rgba(251, 146, 60, 0.45);
 }
 
 @media (max-width: 860px) {

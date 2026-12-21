@@ -1,23 +1,24 @@
 /**
- * OracleCommand — Zero-Card Atmospheric Command Line for FRONTIER
+ * OracleCommand — Zero-Card Atmospheric Streaming Command Line for FRONTIER
  *
  * Opens via the top-right ORACLE trigger or '/' shortcut.
- * Queries /api/ask (Cloudflare Workers AI + Qdrant Cloud) and links
- * recommendations directly to MagneticScrollController + SwarmTextMorph.
+ * Streams real-time SSE tokens from /api/ask (Cloudflare Workers AI + Qdrant Cloud),
+ * visualizes live vector-match signals, and links recommendations directly to
+ * MagneticScrollController + SwarmTextMorph.
  */
 
 const PRESET_PROMPTS = [
-  { label: 'Coding & Agents', query: '写代码和长程 Agent 任务目前最强的是哪个模型？' },
-  { label: '3D / WebGL', query: '做 3D WebGL 和游戏开发推荐哪家旗舰模型？' },
-  { label: 'Open-Weight', query: '可以自托管的开源最强旗舰模型有哪些？' },
-  { label: '1M Context', query: '支持百万上下文且中文能力强的旗舰推荐哪个？' },
+  { label: 'Coding & Agents', query: 'Which flagship model leads in coding and long-horizon agents?' },
+  { label: '3D / WebGL', query: 'Which flagship model is strongest for 3D WebGL and game development?' },
+  { label: 'Open-Weight', query: 'What are the strongest open-weight flagship models for self-hosting?' },
+  { label: '1M Context', query: 'Which flagship models combine a 1M context window with native vision?' },
 ];
 
 export class OracleCommand {
   constructor({ onLocate } = {}) {
     this.onLocate = onLocate;
     this.isOpen = false;
-    this.isLoading = false;
+    this.isStreaming = false;
     this.abortController = null;
 
     this.triggerEl = document.getElementById('oracle-trigger');
@@ -27,6 +28,7 @@ export class OracleCommand {
     this.closeEl = document.getElementById('oracle-close');
     this.presetsEl = document.getElementById('oracle-presets');
     this.resultEl = document.getElementById('oracle-result');
+    this.signalsEl = document.getElementById('oracle-signals');
     this.answerEl = document.getElementById('oracle-answer');
     this.metaEl = document.getElementById('oracle-meta');
     this.actionsEl = document.getElementById('oracle-actions');
@@ -111,6 +113,7 @@ export class OracleCommand {
       this.abortController.abort();
       this.abortController = null;
     }
+    this._setStreamingState(false);
   }
 
   toggle() {
@@ -118,48 +121,176 @@ export class OracleCommand {
     else this.open();
   }
 
+  _setStreamingState(active) {
+    this.isStreaming = active;
+    this.formEl.classList.toggle('is-streaming', active);
+    this.resultEl.classList.toggle('is-streaming', active);
+  }
+
+  _renderSignals(matches = [], activeLab = null) {
+    if (!this.signalsEl) return;
+    this.signalsEl.innerHTML = '';
+    if (!matches.length) return;
+
+    for (const m of matches) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'oracle-signal';
+      if (activeLab && m.lab.toLowerCase() === activeLab.toLowerCase()) {
+        btn.classList.add('is-primary');
+      }
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'oracle-signal-lab';
+      nameSpan.textContent = m.lab;
+      btn.appendChild(nameSpan);
+
+      const modelSpan = document.createElement('span');
+      modelSpan.className = 'oracle-signal-model';
+      modelSpan.textContent = m.model;
+      btn.appendChild(modelSpan);
+
+      if (typeof m.score === 'number' && m.score > 0 && m.score <= 1) {
+        const scoreSpan = document.createElement('span');
+        scoreSpan.className = 'oracle-signal-score';
+        scoreSpan.textContent = `${Math.round(m.score * 100)}%`;
+        btn.appendChild(scoreSpan);
+      }
+
+      btn.addEventListener('click', () => {
+        this.close();
+        if (typeof this.onLocate === 'function') {
+          this.onLocate({ lab: m.lab, model: m.model, stage: m.stage });
+        }
+      });
+
+      this.signalsEl.appendChild(btn);
+    }
+  }
+
+  _renderAnswerWithCaret(text, showCaret) {
+    this.answerEl.textContent = text;
+    if (showCaret) {
+      const caret = document.createElement('span');
+      caret.className = 'oracle-caret';
+      caret.setAttribute('aria-hidden', 'true');
+      this.answerEl.appendChild(caret);
+    }
+  }
+
   async submit(query) {
     if (this.abortController) {
       this.abortController.abort();
     }
     this.abortController = new AbortController();
-    this.isLoading = true;
 
     this.resultEl.classList.add('is-visible');
-    this.resultEl.classList.add('is-loading');
-    this.answerEl.textContent = 'Querying vector frontier...';
-    this.metaEl.textContent = 'WORKERS AI · QDRANT';
+    this._setStreamingState(true);
+    if (this.signalsEl) this.signalsEl.innerHTML = '';
     this.actionsEl.innerHTML = '';
+    this.metaEl.textContent = 'VECTORIZING · QDRANT SEARCH';
+    this._renderAnswerWithCaret('', true);
 
     try {
       const res = await fetch('/api/ask', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ query }),
+        headers: {
+          'content-type': 'application/json',
+          accept: 'text/event-stream',
+        },
+        body: JSON.stringify({ query, stream: true }),
         signal: this.abortController.signal,
       });
 
-      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error || `Request failed (${res.status})`);
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Request failed (${res.status})`);
       }
 
-      this.resultEl.classList.remove('is-loading');
-      this.answerEl.textContent = data.answer || 'No recommendation returned.';
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('text/event-stream') || !res.body) {
+        const data = await res.json();
+        this._setStreamingState(false);
+        this._renderSignals(data.matches || [], data.recommendedLab);
+        this._renderAnswerWithCaret(data.answer || 'No recommendation returned.', false);
+        this._updateMeta(data);
+        this._renderActions(data);
+        return;
+      }
 
-      const sourceLabel = data.source === 'qdrant' ? 'QDRANT VECTOR + WORKERS AI' : 'REGISTRY + WORKERS AI';
-      this.metaEl.textContent = `${sourceLabel} · ${String(data.lastChecked || '').replace(/-/g, '.')}`;
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let currentEvent = 'message';
+      let streamedText = '';
+      let latestMatches = [];
 
-      this._renderActions(data);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+
+        const frames = buffer.split('\n\n');
+        buffer = frames.pop() || '';
+
+        for (const frame of frames) {
+          if (!frame.trim()) continue;
+          let eventName = currentEvent;
+          let dataStr = '';
+
+          for (const line of frame.split('\n')) {
+            if (line.startsWith('event:')) {
+              eventName = line.slice(6).trim();
+            } else if (line.startsWith('data:')) {
+              dataStr += line.slice(5).trim();
+            }
+          }
+
+          if (!dataStr) continue;
+          let payload;
+          try {
+            payload = JSON.parse(dataStr);
+          } catch {
+            continue;
+          }
+
+          if (eventName === 'meta') {
+            latestMatches = payload.matches || [];
+            this._renderSignals(latestMatches, null);
+            const src = payload.source === 'qdrant' ? 'QDRANT VECTOR' : 'REGISTRY';
+            this.metaEl.textContent = `${src} · STREAMING WORKERS AI`;
+          } else if (eventName === 'delta') {
+            streamedText += payload.text || '';
+            this._renderAnswerWithCaret(streamedText, true);
+          } else if (eventName === 'done') {
+            this._setStreamingState(false);
+            const finalText = payload.answer || streamedText || 'No recommendation returned.';
+            this._renderAnswerWithCaret(finalText, false);
+            this._renderSignals(payload.matches || latestMatches, payload.recommendedLab);
+            this._updateMeta(payload);
+            this._renderActions(payload);
+          }
+        }
+      }
+
+      if (this.isStreaming) {
+        this._setStreamingState(false);
+        this._renderAnswerWithCaret(streamedText, false);
+      }
     } catch (err) {
       if (err.name === 'AbortError') return;
-      this.resultEl.classList.remove('is-loading');
-      this.answerEl.textContent = `Oracle offline: ${err.message}`;
+      this._setStreamingState(false);
+      this._renderAnswerWithCaret(`Oracle offline: ${err.message}`, false);
       this.metaEl.textContent = 'CHECK WORKER AI & QDRANT SECRETS';
     } finally {
-      this.isLoading = false;
       this.abortController = null;
     }
+  }
+
+  _updateMeta(data) {
+    const sourceLabel = data.source === 'qdrant' ? 'QDRANT VECTOR · WORKERS AI' : 'REGISTRY · WORKERS AI';
+    const dateLabel = String(data.lastChecked || '').replace(/-/g, '.');
+    this.metaEl.textContent = dateLabel ? `${sourceLabel} · ${dateLabel}` : sourceLabel;
   }
 
   _renderActions(data) {
