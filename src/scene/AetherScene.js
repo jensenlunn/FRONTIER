@@ -1,4 +1,38 @@
-import * as THREE from 'three';
+import {
+  ACESFilmicToneMapping,
+  AdditiveBlending,
+  BackSide,
+  BufferAttribute,
+  BufferGeometry,
+  ClampToEdgeWrapping,
+  Clock,
+  Color,
+  DataTexture,
+  DoubleSide,
+  FrontSide,
+  HalfFloatType,
+  IcosahedronGeometry,
+  LinearFilter,
+  Mesh,
+  NoBlending,
+  PerspectiveCamera,
+  Plane,
+  PlaneGeometry,
+  Points,
+  RGBAFormat,
+  Raycaster,
+  RepeatWrapping,
+  SRGBColorSpace,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  UnsignedByteType,
+  Vector2,
+  Vector3,
+  Vector4,
+  WebGLRenderTarget,
+  WebGLRenderer,
+} from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const PARTICLE_COUNT = 28000;
@@ -848,7 +882,7 @@ export class AetherScene {
     this._disposed = false;
     this._rafId = null;
 
-    this._clock = new THREE.Clock();
+    this._clock = new Clock();
     this._elapsed = 0;
     this._fpsFrames = 0;
     this._fpsAccumulator = 0;
@@ -871,21 +905,21 @@ export class AetherScene {
     this._pulseElapsed = 0.0;
     this._pulseDuration = 2.8;
 
-    this._pointerTarget = new THREE.Vector2(0, 0);
-    this._pointerSmooth = new THREE.Vector2(0, 0);
+    this._pointerTarget = new Vector2(0, 0);
+    this._pointerSmooth = new Vector2(0, 0);
     this._pointerActive = 0.0;
 
-    this._raycaster = new THREE.Raycaster();
-    this._waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 3.2);
-    this._focalPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-    this._mouseWaterPos = new THREE.Vector3(0, -3.2, 0);
-    this._lastRipplePos = new THREE.Vector2(999, 999);
-    this._mouseWorldPos = new THREE.Vector3(0, 1.4, 0);
+    this._raycaster = new Raycaster();
+    this._waterPlane = new Plane(new Vector3(0, 1, 0), 3.2);
+    this._focalPlane = new Plane(new Vector3(0, 0, 1), 0);
+    this._mouseWaterPos = new Vector3(0, -3.2, 0);
+    this._lastRipplePos = new Vector2(999, 999);
+    this._mouseWorldPos = new Vector3(0, 1.4, 0);
     this._rippleTime = 10.0;
     this._rippleCursor = 0;
     this._ripples = Array.from(
       { length: RIPPLE_SLOTS },
-      () => new THREE.Vector4(0, 0, -100, 0)
+      () => new Vector4(0, 0, -100, 0)
     );
 
     this._fromFormation = 0;
@@ -896,15 +930,15 @@ export class AetherScene {
     this._scrollTarget = 0.0;
     this._scrollSmooth = 0.0;
     this._cameraPoints = [
-      { pos: new THREE.Vector3(0.0, 1.9, 15.8), look: new THREE.Vector3(0.0, 1.35, 0.0) },
-      { pos: new THREE.Vector3(9.4, 4.2, 8.8), look: new THREE.Vector3(0.0, 1.45, -0.5) },
-      { pos: new THREE.Vector3(-5.8, 0.65, 7.2), look: new THREE.Vector3(0.0, 1.5, 0.0) },
-      { pos: new THREE.Vector3(0.0, 9.6, 13.4), look: new THREE.Vector3(0.0, 0.5, -1.6) },
+      { pos: new Vector3(0.0, 1.9, 15.8), look: new Vector3(0.0, 1.35, 0.0) },
+      { pos: new Vector3(9.4, 4.2, 8.8), look: new Vector3(0.0, 1.45, -0.5) },
+      { pos: new Vector3(-5.8, 0.65, 7.2), look: new Vector3(0.0, 1.5, 0.0) },
+      { pos: new Vector3(0.0, 9.6, 13.4), look: new Vector3(0.0, 0.5, -1.6) },
     ];
 
-    this._camPosScratch = new THREE.Vector3();
-    this._camLookScratch = new THREE.Vector3();
-    this._rayHitScratch = new THREE.Vector3();
+    this._camPosScratch = new Vector3();
+    this._camLookScratch = new Vector3();
+    this._rayHitScratch = new Vector3();
     this._mistMats = [];
     this._mistMeshes = [];
     this._paused = false;
@@ -954,20 +988,16 @@ export class AetherScene {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     // Disable 4x hardware MSAA on Retina displays (dpr >= 1.5) to cut resolve bandwidth 2-3x
-    this.renderer = new THREE.WebGLRenderer({
+    this.renderer = new WebGLRenderer({
       antialias: dpr < 1.5,
       alpha: false,
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(width, height);
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.12;
-    if ('outputColorSpace' in this.renderer && THREE.SRGBColorSpace) {
-      this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    } else if ('outputEncoding' in this.renderer && THREE.sRGBEncoding) {
-      this.renderer.outputEncoding = THREE.sRGBEncoding;
-    }
+    this.renderer.outputColorSpace = SRGBColorSpace;
 
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.width = '100%';
@@ -976,13 +1006,13 @@ export class AetherScene {
   }
 
   _initScene() {
-    this._fogColor = new THREE.Color(0x04070c);
-    this.scene = new THREE.Scene();
+    this._fogColor = new Color(0x04070c);
+    this.scene = new Scene();
     this.scene.background = this._fogColor;
 
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 220);
+    this.camera = new PerspectiveCamera(46, width / height, 0.1, 220);
     this.camera.position.copy(this._cameraPoints[0].pos);
     this.camera.lookAt(this._cameraPoints[0].look);
   }
@@ -1006,29 +1036,29 @@ export class AetherScene {
           this.renderer.extensions.get('OES_texture_half_float_linear')
         );
 
-    this._auroraRT = new THREE.WebGLRenderTarget(rtW, rtH, {
-      type: canHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
-      format: THREE.RGBAFormat,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      wrapS: THREE.ClampToEdgeWrapping,
-      wrapT: THREE.ClampToEdgeWrapping,
+    this._auroraRT = new WebGLRenderTarget(rtW, rtH, {
+      type: canHalfFloat ? HalfFloatType : UnsignedByteType,
+      format: RGBAFormat,
+      minFilter: LinearFilter,
+      magFilter: LinearFilter,
+      wrapS: ClampToEdgeWrapping,
+      wrapT: ClampToEdgeWrapping,
       depthBuffer: false,
       stencilBuffer: false,
       generateMipmaps: false,
     });
-    this._auroraScene = new THREE.Scene();
-    this._auroraClearScratch = new THREE.Color();
+    this._auroraScene = new Scene();
+    this._auroraClearScratch = new Color();
 
-    const auroraGeo = new THREE.SphereGeometry(165, 64, 48);
-    this._auroraMat = new THREE.ShaderMaterial({
+    const auroraGeo = new SphereGeometry(165, 64, 48);
+    this._auroraMat = new ShaderMaterial({
       vertexShader: AURORA_VERT,
       fragmentShader: AURORA_FRAG,
       transparent: false,
       depthTest: false,
       depthWrite: false,
-      side: THREE.BackSide,
-      blending: THREE.NoBlending,
+      side: BackSide,
+      blending: NoBlending,
       toneMapped: false,
       uniforms: {
         uTime: { value: 0 },
@@ -1038,25 +1068,25 @@ export class AetherScene {
       },
     });
 
-    this._auroraMesh = new THREE.Mesh(auroraGeo, this._auroraMat);
+    this._auroraMesh = new Mesh(auroraGeo, this._auroraMat);
     this._auroraMesh.frustumCulled = false;
     this._auroraScene.add(this._auroraMesh);
 
-    const quadGeo = new THREE.PlaneGeometry(2, 2);
-    this._auroraQuadMat = new THREE.ShaderMaterial({
+    const quadGeo = new PlaneGeometry(2, 2);
+    this._auroraQuadMat = new ShaderMaterial({
       vertexShader: AURORA_COMPOSITE_VERT,
       fragmentShader: AURORA_COMPOSITE_FRAG,
       transparent: true,
       depthTest: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: AdditiveBlending,
       toneMapped: false,
       uniforms: {
         uAuroraTex: { value: this._auroraRT.texture },
       },
     });
 
-    this._auroraQuad = new THREE.Mesh(quadGeo, this._auroraQuadMat);
+    this._auroraQuad = new Mesh(quadGeo, this._auroraQuadMat);
     this._auroraQuad.renderOrder = -10;
     this._auroraQuad.frustumCulled = false;
     this.scene.add(this._auroraQuad);
@@ -1111,11 +1141,11 @@ export class AetherScene {
         data[i + 3] = 255;
       }
     }
-    const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
+    const tex = new DataTexture(data, size, size, RGBAFormat, UnsignedByteType);
+    tex.wrapS = RepeatWrapping;
+    tex.wrapT = RepeatWrapping;
+    tex.minFilter = LinearFilter;
+    tex.magFilter = LinearFilter;
     tex.generateMipmaps = false;
     tex.needsUpdate = true;
     return tex;
@@ -1124,7 +1154,7 @@ export class AetherScene {
   // Stacked water-skimming volumetric mist layers for endless atmospheric perspective
   _buildWaterMist() {
     this._mistNoiseTex = this._createMistNoiseTexture(256);
-    const mistGeo = new THREE.PlaneGeometry(128, 128, 1, 1);
+    const mistGeo = new PlaneGeometry(128, 128, 1, 1);
     mistGeo.rotateX(-Math.PI / 2);
 
     const layers = [
@@ -1134,12 +1164,12 @@ export class AetherScene {
     ];
 
     layers.forEach((cfg) => {
-      const mat = new THREE.ShaderMaterial({
+      const mat = new ShaderMaterial({
         vertexShader: MIST_VERT,
         fragmentShader: MIST_FRAG,
         transparent: true,
         depthWrite: false,
-        side: THREE.FrontSide,
+        side: FrontSide,
         uniforms: {
           uTime: { value: 0 },
           uMaterialize: { value: 0 },
@@ -1151,7 +1181,7 @@ export class AetherScene {
       });
       this._mistMats.push(mat);
 
-      const mesh = new THREE.Mesh(mistGeo, mat);
+      const mesh = new Mesh(mistGeo, mat);
       mesh.position.y = cfg.y;
       this._mistMeshes.push(mesh);
       this.scene.add(mesh);
@@ -1159,13 +1189,13 @@ export class AetherScene {
   }
 
   _buildVolumetricShafts() {
-    this._shaftMat = new THREE.ShaderMaterial({
+    this._shaftMat = new ShaderMaterial({
       vertexShader: SHAFT_VERT,
       fragmentShader: SHAFT_FRAG,
       transparent: true,
       depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
+      side: DoubleSide,
+      blending: AdditiveBlending,
       uniforms: {
         uTime: { value: 0 },
         uMaterialize: { value: 0 },
@@ -1173,7 +1203,7 @@ export class AetherScene {
       },
     });
 
-    const shaftGeo = new THREE.PlaneGeometry(8.4, 21.0);
+    const shaftGeo = new PlaneGeometry(8.4, 21.0);
     const configs = [
       { x: -3.2, y: 5.8, z: -6.8, rz: -0.20, ry: 0.22 },
       { x: 2.6, y: 6.0, z: -1.8, rz: -0.16, ry: -0.24 },
@@ -1181,7 +1211,7 @@ export class AetherScene {
     ];
 
     configs.forEach((cfg) => {
-      const mesh = new THREE.Mesh(shaftGeo, this._shaftMat);
+      const mesh = new Mesh(shaftGeo, this._shaftMat);
       mesh.position.set(cfg.x, cfg.y, cfg.z);
       mesh.rotation.set(0, cfg.ry, cfg.rz);
       this.scene.add(mesh);
@@ -1189,16 +1219,16 @@ export class AetherScene {
   }
 
   _buildWaterFloor() {
-    const waterGeo = new THREE.PlaneGeometry(220, 220, 1, 1);
+    const waterGeo = new PlaneGeometry(220, 220, 1, 1);
     waterGeo.rotateX(-Math.PI / 2);
 
-    this._waterMat = new THREE.ShaderMaterial({
+    this._waterMat = new ShaderMaterial({
       vertexShader: WATER_VERT,
       fragmentShader: WATER_FRAG,
       uniforms: {
         uTime: { value: 0 },
         uMaterialize: { value: 0 },
-        uMouse: { value: new THREE.Vector2(0, 0) },
+        uMouse: { value: new Vector2(0, 0) },
         uRippleTime: { value: 10.0 },
         uRippleStrength: { value: this._params.rippleStrength },
         uRipples: { value: this._ripples },
@@ -1208,18 +1238,18 @@ export class AetherScene {
       },
     });
 
-    this._waterMesh = new THREE.Mesh(waterGeo, this._waterMat);
+    this._waterMesh = new Mesh(waterGeo, this._waterMat);
     this._waterMesh.position.y = -3.2;
     this.scene.add(this._waterMesh);
   }
 
   _buildMonolith() {
     // Weld duplicate vertices (2,160 -> 362 indexed vertices): 5.97x fewer vertex snoise3D calls
-    const rawGeo = new THREE.IcosahedronGeometry(1.55, 5);
+    const rawGeo = new IcosahedronGeometry(1.55, 5);
     rawGeo.deleteAttribute('uv');
     const geo = mergeVertices(rawGeo, 1e-4);
     rawGeo.dispose();
-    this._monolithMat = new THREE.ShaderMaterial({
+    this._monolithMat = new ShaderMaterial({
       vertexShader: MONOLITH_VERT,
       fragmentShader: MONOLITH_FRAG,
       uniforms: {
@@ -1231,7 +1261,7 @@ export class AetherScene {
       },
     });
 
-    this._monolithMesh = new THREE.Mesh(geo, this._monolithMat);
+    this._monolithMesh = new Mesh(geo, this._monolithMat);
     this._monolithMesh.position.set(0, 1.45, 0);
     this.scene.add(this._monolithMesh);
   }
@@ -1334,21 +1364,21 @@ export class AetherScene {
       pos3[i3 + 2] = gz;
     }
 
-    const geo = new THREE.BufferGeometry();
-    const pos0Attr = new THREE.BufferAttribute(pos0, 3);
+    const geo = new BufferGeometry();
+    const pos0Attr = new BufferAttribute(pos0, 3);
     geo.setAttribute('position', pos0Attr);
     geo.setAttribute('aPos0', pos0Attr);
-    geo.setAttribute('aPos1', new THREE.BufferAttribute(pos1, 3));
-    geo.setAttribute('aPos2', new THREE.BufferAttribute(pos2, 3));
-    geo.setAttribute('aPos3', new THREE.BufferAttribute(pos3, 3));
-    geo.setAttribute('aRandom', new THREE.BufferAttribute(rnd, 3));
+    geo.setAttribute('aPos1', new BufferAttribute(pos1, 3));
+    geo.setAttribute('aPos2', new BufferAttribute(pos2, 3));
+    geo.setAttribute('aPos3', new BufferAttribute(pos3, 3));
+    geo.setAttribute('aRandom', new BufferAttribute(rnd, 3));
 
-    this._particleMat = new THREE.ShaderMaterial({
+    this._particleMat = new ShaderMaterial({
       vertexShader: PARTICLE_VERT,
       fragmentShader: PARTICLE_FRAG,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: AdditiveBlending,
       uniforms: {
         uTime: { value: 0 },
         uFromIdx: { value: 0 },
@@ -1362,7 +1392,7 @@ export class AetherScene {
       },
     });
 
-    this._particles = new THREE.Points(geo, this._particleMat);
+    this._particles = new Points(geo, this._particleMat);
     this.scene.add(this._particles);
   }
 
