@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-22",
   "sources": [
     "LMArena",
     "Artificial Analysis",
@@ -62,7 +62,7 @@
     {
       "id": 2,
       "lab": "Anthropic",
-      "model": "Claude Fable 5.2",
+      "model": "Claude Opus 5.6",
       "stage": 1,
       "url": "https://anthropic.com",
       "meta": {
@@ -74,38 +74,38 @@
           "text",
           "vision"
         ],
-        "pricePer1M": 16.0,
-        "outputTokPerSec": 110
+        "pricePer1M": 8.0,
+        "outputTokPerSec": 79
       },
       "scores": {
-        "coding": 96.0,
-        "agents": 97.5,
-        "reasoning": 97.0,
-        "math": 94.0,
-        "vision": 90.0,
+        "coding": 98.5,
+        "agents": 98.0,
+        "reasoning": 97.5,
+        "math": 94.5,
+        "vision": 92.5,
         "longContext": 93.5,
-        "chinese": 87.5,
-        "creative": 93.5,
-        "speed": 87.0,
-        "value": 68.0
+        "chinese": 88.0,
+        "creative": 94.0,
+        "speed": 81.0,
+        "value": 82.0
       },
       "benchmarks": {
-        "lmArenaOverallElo": 1507,
-        "lmArenaCodingElo": 1533,
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
         "sweBenchVerified": null,
         "liveCodeBench": null,
-        "gpqaDiamond": 93.9,
-        "artificialAnalysisIndex": 62
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 65
       },
       "strengths": [
         "agentic software engineering",
-        "deep reasoning",
-        "scientific research",
-        "long-horizon agents",
-        "enterprise analysis"
+        "AA Intelligence Index #1 (65)",
+        "3D & spatial design",
+        "scientific & legal reasoning",
+        "half-price frontier tier"
       ],
-      "summary": "Leads AA Intelligence Index v5.1 (#1 at 62) and Agent Arena coding workflows with 110 tok/s output speed and 1M context.",
-      "notes": "Blended $16.00/1M ($8/$40; $0.20 cached); highest max-effort task cost ($32.63/task on AA) and 239s TTFA."
+      "summary": "Leads AA Intelligence Index v5.1 (#1 at 65), FrontierCode 2.0 (57.6%), and Terminal-Bench 4.1 (73.0%) with 1M context at half the price of Fable 5.2 and GPT-6.3 Astra.",
+      "notes": "Blended $8.00/1M ($4/$20; $0.20 cached), 79 tok/s output speed; beats Fable 5.2 across most coding, science, legal (2219 Harvey LAB), and 3D CAD benchmarks."
     },
     {
       "id": 3,

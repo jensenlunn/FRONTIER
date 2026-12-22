@@ -7,12 +7,12 @@
  * Update `LAST_CHECKED` (YYYY-MM-DD) each day after verifying flagship releases;
  * it is displayed automatically in the bottom horizon footer bar.
  */
-export const LAST_CHECKED = '2026-12-21';
+export const LAST_CHECKED = '2026-12-22';
 
 export const FLAGSHIP_MODELS = {
   // Section 2 — Global AI Labs (Left Wing)
   OpenAI: 'GPT-6.3 Astra',
-  Anthropic: 'Claude Fable 5.2',
+  Anthropic: 'Claude Opus 5.6',
   DeepMind: 'Gemini 4 Carbon',
   xAI: 'Grok 4.7',
   Mistral: 'Mistral 5 Flash',
