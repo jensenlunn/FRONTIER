@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <clipPath id="tile-clip">
+      <rect x="2" y="2" width="60" height="60" rx="15" />
+    </clipPath>
+
+    <!-- Deep obsidian sky & mirror sea base -->
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#0d1b30" />
+      <stop offset="55%" stop-color="#060c17" />
+      <stop offset="100%" stop-color="#03050a" />
+    </radialGradient>
+
+    <!-- Subtle Antarctic Aurora zenith glow -->
+    <radialGradient id="aurora-cyan" cx="32%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#14f59e" stop-opacity="0.32" />
+      <stop offset="48%" stop-color="#29d3ff" stop-opacity="0.14" />
+      <stop offset="100%" stop-color="#29d3ff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="aurora-violet" cx="72%" cy="30%" r="46%">
+      <stop offset="0%" stop-color="#bc82f3" stop-opacity="0.30" />
+      <stop offset="55%" stop-color="#6d4aff" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#6d4aff" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Monolith facets: optical iridescent cyan / sapphire / violet / amber-rose -->
+    <linearGradient id="facet-left" x1="18" y1="12" x2="34" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9cf3ff" />
+      <stop offset="38%" stop-color="#38cfff" />
+      <stop offset="78%" stop-color="#2d66e8" />
+      <stop offset="100%" stop-color="#122146" />
+    </linearGradient>
+
+    <linearGradient id="facet-right" x1="46" y1="14" x2="30" y2="45" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f5c6f0" />
+      <stop offset="28%" stop-color="#a875ff" />
+      <stop offset="68%" stop-color="#4c33b8" />
+      <stop offset="100%" stop-color="#141330" />
+    </linearGradient>
+
+    <linearGradient id="facet-lower-left" x1="18" y1="29" x2="32" y2="45" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#29b8f0" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#0c1b36" stop-opacity="0.96" />
+    </linearGradient>
+
+    <linearGradient id="facet-lower-right" x1="46" y1="29" x2="32" y2="45" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffba71" stop-opacity="0.65" />
+      <stop offset="45%" stop-color="#7c4dff" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#0d1026" stop-opacity="0.98" />
+    </linearGradient>
+
+    <linearGradient id="spine-glint" x1="32" y1="10" x2="32" y2="45" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98" />
+      <stop offset="48%" stop-color="#b8f4ff" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#7e94ff" stop-opacity="0.18" />
+    </linearGradient>
+
+    <linearGradient id="monolith-rim" x1="18" y1="10" x2="46" y2="45" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#b6f6ff" stop-opacity="0.95" />
+      <stop offset="50%" stop-color="#8d9fff" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#ffba71" stop-opacity="0.82" />
+    </linearGradient>
+
+    <!-- Horizon water line & reflection -->
+    <linearGradient id="horizon" x1="10" y1="50" x2="54" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#29d3ff" stop-opacity="0" />
+      <stop offset="28%" stop-color="#38d4ff" stop-opacity="0.72" />
+      <stop offset="50%" stop-color="#e8fbff" stop-opacity="0.95" />
+      <stop offset="72%" stop-color="#a875ff" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#a875ff" stop-opacity="0" />
+    </linearGradient>
+
+    <radialGradient id="water-refl" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#4fe0ff" stop-opacity="0.62" />
+      <stop offset="48%" stop-color="#7e75ff" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#7e75ff" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Outer tile hairline border -->
+    <linearGradient id="tile-border" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6ce8ff" stop-opacity="0.42" />
+      <stop offset="50%" stop-color="#8d9fff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#bc82f3" stop-opacity="0.38" />
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#tile-clip)">
+    <!-- Obsidian base -->
+    <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#bg)" />
+
+    <!-- Subtle aurora atmosphere -->
+    <rect x="2" y="2" width="60" height="60" fill="url(#aurora-cyan)" />
+    <rect x="2" y="2" width="60" height="60" fill="url(#aurora-violet)" />
+
+    <!-- Mirror sea reflection below horizon -->
+    <ellipse cx="32" cy="53.5" rx="16" ry="4.5" fill="url(#water-refl)" />
+    <line x1="10" y1="50" x2="54" y2="50" stroke="url(#horizon)" stroke-width="1.5" stroke-linecap="round" />
+
+    <!-- Floating Aether Monolith (faceted iridescent crystal) -->
+    <!-- Upper-left facet -->
+    <polygon points="32,10 17.5,29.5 32,25.5" fill="url(#facet-left)" />
+    <!-- Upper-right facet -->
+    <polygon points="32,10 46.5,29.5 32,25.5" fill="url(#facet-right)" />
+    <!-- Lower-left facet -->
+    <polygon points="17.5,29.5 32,45 32,25.5" fill="url(#facet-lower-left)" />
+    <!-- Lower-right facet -->
+    <polygon points="46.5,29.5 32,45 32,25.5" fill="url(#facet-lower-right)" />
+
+    <!-- Crisp luminous crystal spine & equatorial edge -->
+    <line x1="32" y1="10.8" x2="32" y2="44.2" stroke="url(#spine-glint)" stroke-width="1.35" stroke-linecap="round" />
+    <polyline points="18.2,29.3 32,25.5 45.8,29.3" stroke="#d8f9ff" stroke-opacity="0.52" stroke-width="1" stroke-linejoin="round" />
+
+    <!-- Outer monolith specular contour -->
+    <polygon points="32,10 46.5,29.5 32,45 17.5,29.5" stroke="url(#monolith-rim)" stroke-width="1.25" stroke-linejoin="round" />
+
+    <!-- Zenith starlight glint at apex -->
+    <circle cx="32" cy="10.5" r="1.4" fill="#ffffff" fill-opacity="0.92" />
+  </g>
+
+  <!-- Crisp squircle rim visible on both dark and light browser tabs -->
+  <rect x="2.6" y="2.6" width="58.8" height="58.8" rx="14.4" stroke="url(#tile-border)" stroke-width="1.2" />
+</svg>
