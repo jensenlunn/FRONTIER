@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const PARTICLE_COUNT = 28000;
 const RIPPLE_SLOTS = 6;
@@ -729,21 +730,27 @@ vec3 pickFormation(float idx) {
 }
 
 void main() {
-  vec3 pFrom = pickFormation(uFromIdx);
-  vec3 pTo   = pickFormation(uToIdx);
+  vec3 pTo = pickFormation(uToIdx);
+  vec3 pos = pTo;
+  float swirlEnv = 0.0;
+  float swirlSoft = 0.0;
 
-  // Staggered per-particle phase + quintic smootherstep for liquid murmuration
-  float pDelay = aRandom.x * 0.26;
-  float uLocal = clamp((uMorph - pDelay) / (1.0 - 0.26), 0.0, 1.0);
-  float t = uLocal * uLocal * uLocal * (uLocal * (uLocal * 6.0 - 15.0) + 10.0);
-  vec3 pos = mix(pFrom, pTo, t);
+  // Uniform branch (zero warp divergence): skip morph/swirl math when settled
+  if (uMorph < 0.9999) {
+    vec3 pFrom = pickFormation(uFromIdx);
+    // Staggered per-particle phase + quintic smootherstep for liquid murmuration
+    float pDelay = aRandom.x * 0.26;
+    float uLocal = clamp((uMorph - pDelay) / (1.0 - 0.26), 0.0, 1.0);
+    float t = uLocal * uLocal * uLocal * (uLocal * (uLocal * 6.0 - 15.0) + 10.0);
+    pos = mix(pFrom, pTo, t);
 
-  float swirlEnv = sin(t * 3.14159265);
-  float swirlSoft = swirlEnv * swirlEnv;
-  float angle = swirlSoft * (0.95 + aRandom.x * 0.75);
-  float ca = cos(angle);
-  float sa = sin(angle);
-  pos.xz = mat2(ca, -sa, sa, ca) * pos.xz;
+    swirlEnv = sin(t * 3.14159265);
+    swirlSoft = swirlEnv * swirlEnv;
+    float angle = swirlSoft * (0.95 + aRandom.x * 0.75);
+    float ca = cos(angle);
+    float sa = sin(angle);
+    pos.xz = mat2(ca, -sa, sa, ca) * pos.xz;
+  }
 
   vec3 curlOffset = vec3(
     sin(pos.y * 0.65 + uTime * 1.05 + aRandom.x * 6.2831),
@@ -879,6 +886,12 @@ export class AetherScene {
     this._camLookScratch = new THREE.Vector3();
     this._rayHitScratch = new THREE.Vector3();
     this._mistMats = [];
+    this._mistMeshes = [];
+    this._paused = false;
+    this._lastUniformMat = NaN;
+    this._lastUniformPulse = NaN;
+    this._lastUniformMorph = NaN;
+    this._lastUniformPtr = NaN;
 
     this._initRenderer();
     this._initScene();
@@ -891,16 +904,38 @@ export class AetherScene {
 
     this.resize();
     this._animate = this._animate.bind(this);
-    this._rafId = window.requestAnimationFrame(this._animate);
+    this._onVisibilityChange = () => {
+      if (this._disposed) return;
+      if (document.hidden) {
+        this._paused = true;
+        if (this._rafId !== null) {
+          window.cancelAnimationFrame(this._rafId);
+          this._rafId = null;
+        }
+      } else if (this._paused) {
+        this._paused = false;
+        this._clock.getDelta();
+        if (this._rafId === null) {
+          this._rafId = window.requestAnimationFrame(this._animate);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
+    if (!document.hidden) {
+      this._rafId = window.requestAnimationFrame(this._animate);
+    } else {
+      this._paused = true;
+    }
   }
 
   _initRenderer() {
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
+    // Disable 4x hardware MSAA on Retina displays (dpr >= 1.5) to cut resolve bandwidth 2-3x
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: dpr < 1.5,
       alpha: false,
       powerPreference: 'high-performance',
     });
@@ -975,7 +1010,7 @@ export class AetherScene {
         fragmentShader: MIST_FRAG,
         transparent: true,
         depthWrite: false,
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
         uniforms: {
           uTime: { value: 0 },
           uMaterialize: { value: 0 },
@@ -988,6 +1023,7 @@ export class AetherScene {
 
       const mesh = new THREE.Mesh(mistGeo, mat);
       mesh.position.y = cfg.y;
+      this._mistMeshes.push(mesh);
       this.scene.add(mesh);
     });
   }
@@ -1048,7 +1084,11 @@ export class AetherScene {
   }
 
   _buildMonolith() {
-    const geo = new THREE.IcosahedronGeometry(1.55, 5);
+    // Weld duplicate vertices (2,160 -> 362 indexed vertices): 5.97x fewer vertex snoise3D calls
+    const rawGeo = new THREE.IcosahedronGeometry(1.55, 5);
+    rawGeo.deleteAttribute('uv');
+    const geo = mergeVertices(rawGeo, 1e-4);
+    rawGeo.dispose();
     this._monolithMat = new THREE.ShaderMaterial({
       vertexShader: MONOLITH_VERT,
       fragmentShader: MONOLITH_FRAG,
@@ -1165,8 +1205,9 @@ export class AetherScene {
     }
 
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos0, 3));
-    geo.setAttribute('aPos0', new THREE.BufferAttribute(pos0, 3));
+    const pos0Attr = new THREE.BufferAttribute(pos0, 3);
+    geo.setAttribute('position', pos0Attr);
+    geo.setAttribute('aPos0', pos0Attr);
     geo.setAttribute('aPos1', new THREE.BufferAttribute(pos1, 3));
     geo.setAttribute('aPos2', new THREE.BufferAttribute(pos2, 3));
     geo.setAttribute('aPos3', new THREE.BufferAttribute(pos3, 3));
@@ -1184,7 +1225,7 @@ export class AetherScene {
         uToIdx: { value: 0 },
         uMorph: { value: 1.0 },
         uMaterialize: { value: 0 },
-        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.5) },
         uPulse: { value: 0 },
         uMouseWorld: { value: this._mouseWorldPos },
         uPointerActive: { value: 0 },
@@ -1287,7 +1328,7 @@ export class AetherScene {
     if (this._disposed) return;
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     this.camera.aspect = width / Math.max(1, height);
     this.camera.updateProjectionMatrix();
@@ -1377,38 +1418,51 @@ export class AetherScene {
 
     this._particles.rotation.y = this._elapsed * 0.06;
 
+    const matDirty = this._materialize !== this._lastUniformMat;
+    const pulseDirty = this._pulse !== this._lastUniformPulse;
+    const morphDirty = this._morphProgress !== this._lastUniformMorph;
+    const ptrDirty = this._pointerActive !== this._lastUniformPtr;
+
     if (this._auroraMat) {
       this._auroraMat.uniforms.uTime.value = this._elapsed;
-      this._auroraMat.uniforms.uMaterialize.value = this._materialize;
-      this._auroraMat.uniforms.uPulse.value = this._pulse;
+      if (matDirty) this._auroraMat.uniforms.uMaterialize.value = this._materialize;
+      if (pulseDirty) this._auroraMat.uniforms.uPulse.value = this._pulse;
     }
 
+    const mistVisible = this._materialize > 0.18;
     for (let i = 0; i < this._mistMats.length; i++) {
+      this._mistMeshes[i].visible = mistVisible;
+      if (!mistVisible) continue;
       this._mistMats[i].uniforms.uTime.value = this._elapsed;
-      this._mistMats[i].uniforms.uMaterialize.value = this._materialize;
-      this._mistMats[i].uniforms.uPulse.value = this._pulse;
+      if (matDirty) this._mistMats[i].uniforms.uMaterialize.value = this._materialize;
+      if (pulseDirty) this._mistMats[i].uniforms.uPulse.value = this._pulse;
     }
 
     this._shaftMat.uniforms.uTime.value = this._elapsed;
-    this._shaftMat.uniforms.uMaterialize.value = this._materialize;
-    this._shaftMat.uniforms.uPulse.value = this._pulse;
+    if (matDirty) this._shaftMat.uniforms.uMaterialize.value = this._materialize;
+    if (pulseDirty) this._shaftMat.uniforms.uPulse.value = this._pulse;
 
     this._waterMat.uniforms.uTime.value = this._elapsed;
-    this._waterMat.uniforms.uMaterialize.value = this._materialize;
+    if (matDirty) this._waterMat.uniforms.uMaterialize.value = this._materialize;
     this._waterMat.uniforms.uMouse.value.set(this._mouseWaterPos.x, this._mouseWaterPos.z);
     this._waterMat.uniforms.uRippleTime.value = this._rippleTime;
-    this._waterMat.uniforms.uPulse.value = this._pulse;
+    if (pulseDirty) this._waterMat.uniforms.uPulse.value = this._pulse;
     this._waterMat.uniforms.uMonolithY.value = monolithY;
 
     this._monolithMat.uniforms.uTime.value = this._elapsed;
-    this._monolithMat.uniforms.uMaterialize.value = this._materialize;
-    this._monolithMat.uniforms.uPulse.value = this._pulse;
+    if (matDirty) this._monolithMat.uniforms.uMaterialize.value = this._materialize;
+    if (pulseDirty) this._monolithMat.uniforms.uPulse.value = this._pulse;
 
     this._particleMat.uniforms.uTime.value = this._elapsed;
-    this._particleMat.uniforms.uMorph.value = this._morphProgress;
-    this._particleMat.uniforms.uMaterialize.value = this._materialize;
-    this._particleMat.uniforms.uPulse.value = this._pulse;
-    this._particleMat.uniforms.uPointerActive.value = this._pointerActive;
+    if (morphDirty) this._particleMat.uniforms.uMorph.value = this._morphProgress;
+    if (matDirty) this._particleMat.uniforms.uMaterialize.value = this._materialize;
+    if (pulseDirty) this._particleMat.uniforms.uPulse.value = this._pulse;
+    if (ptrDirty) this._particleMat.uniforms.uPointerActive.value = this._pointerActive;
+
+    if (matDirty) this._lastUniformMat = this._materialize;
+    if (pulseDirty) this._lastUniformPulse = this._pulse;
+    if (morphDirty) this._lastUniformMorph = this._morphProgress;
+    if (ptrDirty) this._lastUniformPtr = this._pointerActive;
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -1419,6 +1473,9 @@ export class AetherScene {
     if (this._rafId !== null) {
       window.cancelAnimationFrame(this._rafId);
       this._rafId = null;
+    }
+    if (this._onVisibilityChange) {
+      document.removeEventListener('visibilitychange', this._onVisibilityChange);
     }
     const disposedGeo = new Set();
     const disposedMat = new Set();

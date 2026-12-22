@@ -4,6 +4,8 @@ const CRITICAL_FONT_PATTERNS = [
   /^syne-latin-800-normal/,
   /^syne-latin-700-normal/,
   /^plus-jakarta-sans-latin-400-normal/,
+  /^plus-jakarta-sans-latin-500-normal/,
+  /^plus-jakarta-sans-latin-600-normal/,
   /^jetbrains-mono-latin-400-normal/,
   /^jetbrains-mono-latin-500-normal/,
 ];
