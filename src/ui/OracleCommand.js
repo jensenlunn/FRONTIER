@@ -408,18 +408,20 @@ export class OracleCommand {
     if (this.thinkLabelEl) this.thinkLabelEl.textContent = label;
     if (this.thinkTimeEl) this.thinkTimeEl.textContent = '0.0s';
 
+    let lastTenths = 0;
     const tick = () => {
       if (this._hasFirstToken || !this.isStreaming) {
-        this._thinkRaf = null;
+        this._stopThinkingTimer();
         return;
       }
       this._thinkElapsedSec = Math.max(0, (performance.now() - this._thinkStartMs) / 1000);
-      if (this.thinkTimeEl) {
-        this.thinkTimeEl.textContent = `${this._thinkElapsedSec.toFixed(1)}s`;
+      const tenths = Math.floor(this._thinkElapsedSec * 10);
+      if (tenths !== lastTenths && this.thinkTimeEl) {
+        lastTenths = tenths;
+        this.thinkTimeEl.textContent = `${(tenths / 10).toFixed(1)}s`;
       }
-      this._thinkRaf = requestAnimationFrame(tick);
     };
-    this._thinkRaf = requestAnimationFrame(tick);
+    this._thinkRaf = setInterval(tick, 100);
   }
 
   _setThinkingPhase(label) {
@@ -450,7 +452,7 @@ export class OracleCommand {
 
   _stopThinkingTimer() {
     if (this._thinkRaf !== null) {
-      cancelAnimationFrame(this._thinkRaf);
+      clearInterval(this._thinkRaf);
       this._thinkRaf = null;
     }
   }
