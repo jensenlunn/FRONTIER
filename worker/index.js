@@ -157,9 +157,13 @@ function buildAliasRegex(alias) {
 }
 
 const SHARED_TEXT_ENCODER = new TextEncoder();
-const SHARED_TEXT_DECODER = new TextDecoder();
 const SITE_META_STRONG_REGEX = /(这个|这|本)(网站|站点|网页|页面)|what\s+is\s+(this\s+)?(site|website|page|portal|frontier)/i;
 const ASK_CACHE_TTL_SEC = 3600;
+const SCROLL_PAGE_SIZE = 256;
+const SCROLL_MAX_PAGES = 100;
+const UPSERT_BATCH_SIZE = 100;
+const DELETE_BATCH_SIZE = 256;
+const CATALOG_CACHE_VERSION = `${LAST_CHECKED}|${MODEL_PROFILES.length}|${MODEL_PROFILES.map((p) => `${p.id}:${p.lastChecked || ''}`).join(',')}`;
 
 async function sha256Hex(text) {
   const digest = await crypto.subtle.digest('SHA-256', SHARED_TEXT_ENCODER.encode(text));
@@ -888,7 +892,101 @@ async function openChatStreamWithFallback(env, messages) {
   throw lastError || new Error('Streaming models failed');
 }
 
-async function syncQdrantIndex(env) {
+function canonicalizeForHash(value) {
+  if (value === null || value === undefined) return null;
+  if (Array.isArray(value)) return value.map(canonicalizeForHash);
+  if (typeof value === 'object') {
+    const out = {};
+    for (const k of Object.keys(value).sort()) {
+      if (value[k] !== undefined) out[k] = canonicalizeForHash(value[k]);
+    }
+    return out;
+  }
+  return value;
+}
+
+function buildPointPayload(profile, contentHash) {
+  return {
+    id: profile.id,
+    lab: profile.lab,
+    model: profile.model,
+    isFlagship: Boolean(profile.isFlagship),
+    aliases: profile.aliases || [],
+    releaseDate: profile.releaseDate || null,
+    region: profile.region,
+    stage: profile.stage,
+    url: profile.url,
+    license: profile.license,
+    meta: profile.meta || {},
+    scores: profile.scores || {},
+    benchmarks: profile.benchmarks || {},
+    strengths: profile.strengths || [],
+    summary: profile.summary || '',
+    notes: profile.notes || '',
+    lastChecked: profile.lastChecked,
+    ...(contentHash ? { contentHash } : {}),
+  };
+}
+
+async function computePointContentHash(profile, docText, embedModel) {
+  // Exclude volatile lastChecked so daily date bumps do not invalidate unchanged models
+  const stableDoc = String(docText || '').replace(/\nVerified:.*$/, '');
+  const stablePayload = buildPointPayload(profile);
+  delete stablePayload.lastChecked;
+  delete stablePayload.contentHash;
+  const canonical = JSON.stringify(
+    canonicalizeForHash({ embedModel, doc: stableDoc, payload: stablePayload })
+  );
+  return sha256Hex(canonical);
+}
+
+async function scrollExistingHashes(env, collection) {
+  const hashMap = new Map();
+  let offset = undefined;
+  const encodedCollection = encodeURIComponent(collection);
+
+  for (let page = 0; page < SCROLL_MAX_PAGES; page++) {
+    const reqBody = {
+      limit: SCROLL_PAGE_SIZE,
+      with_payload: ['contentHash'],
+      with_vector: false,
+    };
+    if (offset !== undefined && offset !== null) {
+      reqBody.offset = offset;
+    }
+
+    const res = await qdrantFetch(env, `/collections/${encodedCollection}/points/scroll`, {
+      method: 'POST',
+      body: JSON.stringify(reqBody),
+    });
+    if (!res || !res.ok) {
+      return { ok: false, hashMap, complete: false, status: res?.status || 502 };
+    }
+
+    const body = await res.json();
+    const pts = body?.result?.points;
+    if (!Array.isArray(pts)) {
+      return { ok: false, hashMap, complete: false, status: 502 };
+    }
+
+    for (const pt of pts) {
+      const numId = Number(pt.id);
+      if (!Number.isFinite(numId)) continue;
+      const existingHash =
+        typeof pt.payload?.contentHash === 'string' ? pt.payload.contentHash : null;
+      hashMap.set(numId, existingHash);
+    }
+
+    offset = body?.result?.next_page_offset;
+    if (offset === null || offset === undefined) {
+      return { ok: true, hashMap, complete: true };
+    }
+  }
+
+  return { ok: false, hashMap, complete: false, status: 500 };
+}
+
+async function syncQdrantIndex(env, { force = false } = {}) {
   if (!env.AI) {
     return { ok: false, status: 503, error: 'AI service is not configured.' };
   }
@@ -897,75 +995,145 @@ async function syncQdrantIndex(env) {
   }
 
   const collection = env.QDRANT_COLLECTION || DEFAULT_COLLECTION;
-  const documents = MODEL_PROFILES.map(buildProfileDocument);
-  const vectors = await embedTexts(env, documents);
-  const vectorSize = vectors[0]?.length;
+  const encodedCollection = encodeURIComponent(collection);
+  const embedModel = env.EMBED_MODEL || DEFAULT_EMBED_MODEL;
 
-  if (!vectorSize || vectors.length !== MODEL_PROFILES.length) {
-    return { ok: false, status: 500, error: 'Failed to generate embeddings.' };
-  }
-
-  const checkRes = await qdrantFetch(env, `/collections/${encodeURIComponent(collection)}`, {
+  // Step 1: Inspect collection BEFORE calling Workers AI so Qdrant errors never waste embeddings
+  const checkRes = await qdrantFetch(env, `/collections/${encodedCollection}`, {
     method: 'GET',
   });
+  let collectionExisted = true;
+  if (!checkRes) {
+    return { ok: false, status: 502, error: 'Failed to inspect index collection.' };
+  }
+  if (checkRes.status === 404) {
+    collectionExisted = false;
+  } else if (!checkRes.ok) {
+    return { ok: false, status: 502, error: 'Failed to inspect index collection.' };
+  }
 
-  if (!checkRes || checkRes.status === 404) {
-    const createRes = await qdrantFetch(env, `/collections/${encodeURIComponent(collection)}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        vectors: {
-          size: vectorSize,
-          distance: 'Cosine',
-        },
-      }),
-    });
-    if (!createRes || !createRes.ok) {
-      return { ok: false, status: 502, error: 'Failed to initialize index collection.' };
+  // Step 2: Scroll existing point IDs + contentHash for incremental diff (skipped on force or new collection)
+  let existingHashes = new Map();
+  let scrollComplete = false;
+  if (collectionExisted && !force) {
+    const scroll = await scrollExistingHashes(env, collection);
+    if (!scroll.ok) {
+      return { ok: false, status: scroll.status || 502, error: 'Failed to read existing index state.' };
+    }
+    existingHashes = scroll.hashMap;
+    scrollComplete = scroll.complete;
+  } else if (collectionExisted && force) {
+    // Even on force, scroll IDs to allow stale-ID cleanup if scroll succeeds
+    const scroll = await scrollExistingHashes(env, collection);
+    if (scroll.ok) {
+      existingHashes = scroll.hashMap;
+      scrollComplete = scroll.complete;
     }
   }
 
-  const points = MODEL_PROFILES.map((profile, idx) => ({
-    id: profile.id,
-    vector: vectors[idx],
-    payload: {
-      id: profile.id,
-      lab: profile.lab,
-      model: profile.model,
-      isFlagship: Boolean(profile.isFlagship),
-      aliases: profile.aliases || [],
-      releaseDate: profile.releaseDate || null,
-      region: profile.region,
-      stage: profile.stage,
-      url: profile.url,
-      license: profile.license,
-      meta: profile.meta || {},
-      scores: profile.scores || {},
-      benchmarks: profile.benchmarks || {},
-      strengths: profile.strengths || [],
-      summary: profile.summary || '',
-      notes: profile.notes || '',
-      lastChecked: profile.lastChecked,
-    },
-  }));
-
-  const upsertRes = await qdrantFetch(
-    env,
-    `/collections/${encodeURIComponent(collection)}/points?wait=true`,
-    {
-      method: 'PUT',
-      body: JSON.stringify({ points }),
-    }
+  // Step 3: Compute deterministic content hashes and partition into changed vs skipped
+  const prepared = await Promise.all(
+    MODEL_PROFILES.map(async (profile) => {
+      const doc = buildProfileDocument(profile);
+      const contentHash = await computePointContentHash(profile, doc, embedModel);
+      return { profile, doc, contentHash };
+    })
   );
 
-  if (!upsertRes || !upsertRes.ok) {
-    return { ok: false, status: 502, error: 'Failed to update index records.' };
+  const toUpsert = prepared.filter(
+    ({ profile, contentHash }) =>
+      force || !collectionExisted || existingHashes.get(Number(profile.id)) !== contentHash
+  );
+  const skipped = prepared.length - toUpsert.length;
+
+  const incomingIds = new Set(prepared.map(({ profile }) => Number(profile.id)));
+  const staleIds =
+    collectionExisted && scrollComplete && incomingIds.size > 0
+      ? Array.from(existingHashes.keys()).filter((id) => !incomingIds.has(id))
+      : [];
+
+  // Step 4: Embed & upsert ONLY new or modified points
+  let vectorSize = null;
+  if (toUpsert.length > 0) {
+    const vectors = await embedTexts(
+      env,
+      toUpsert.map((item) => item.doc)
+    );
+    vectorSize = vectors[0]?.length || null;
+
+    if (!vectorSize || vectors.length !== toUpsert.length) {
+      return { ok: false, status: 500, error: 'Failed to generate embeddings.' };
+    }
+
+    if (!collectionExisted) {
+      const createRes = await qdrantFetch(env, `/collections/${encodedCollection}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          vectors: {
+            size: vectorSize,
+            distance: 'Cosine',
+          },
+        }),
+      });
+      if (!createRes || !createRes.ok) {
+        return { ok: false, status: 502, error: 'Failed to initialize index collection.' };
+      }
+      collectionExisted = true;
+    }
+
+    const points = toUpsert.map((item, idx) => ({
+      id: item.profile.id,
+      vector: vectors[idx],
+      payload: buildPointPayload(item.profile, item.contentHash),
+    }));
+
+    for (let i = 0; i < points.length; i += UPSERT_BATCH_SIZE) {
+      const batch = points.slice(i, i + UPSERT_BATCH_SIZE);
+      const upsertRes = await qdrantFetch(
+        env,
+        `/collections/${encodedCollection}/points?wait=true`,
+        {
+          method: 'PUT',
+          body: JSON.stringify({ points: batch }),
+        }
+      );
+      if (!upsertRes || !upsertRes.ok) {
+        return { ok: false, status: 502, error: 'Failed to update index records.' };
+      }
+    }
+  }
+
+  // Step 5: Delete stale points removed from catalog (guarded by scroll completion & sanity cap)
+  let deleted = 0;
+  const safeToDelete =
+    staleIds.length > 0 && (force || staleIds.length <= Math.max(10, incomingIds.size));
+  if (safeToDelete) {
+    for (let i = 0; i < staleIds.length; i += DELETE_BATCH_SIZE) {
+      const batch = staleIds.slice(i, i + DELETE_BATCH_SIZE);
+      const delRes = await qdrantFetch(
+        env,
+        `/collections/${encodedCollection}/points/delete?wait=true`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ points: batch }),
+        }
+      );
+      if (!delRes || !delRes.ok) {
+        return { ok: false, status: 502, error: 'Failed to prune stale index records.' };
+      }
+      deleted += batch.length;
+    }
   }
 
   return {
     ok: true,
     status: 200,
     collection,
-    indexed: points.length,
+    indexed: MODEL_PROFILES.length,
+    updated: toUpsert.length,
+    skipped,
+    deleted,
+    forced: Boolean(force),
     vectorSize,
     lastChecked: LAST_CHECKED,
   };
@@ -990,7 +1158,18 @@ async function handleSync(request, env) {
     return json({ error: 'Unauthorized' }, 401);
   }
 
-  const result = await syncQdrantIndex(env);
+  const url = new URL(request.url);
+  let force = url.searchParams.get('force') === 'true';
+  if (!force && (request.headers.get('content-type') || '').includes('application/json')) {
+    try {
+      const body = await request.json();
+      if (body?.force === true) force = true;
+    } catch {
+      // ignore empty/invalid optional body
+    }
+  }
+
+  const result = await syncQdrantIndex(env, { force });
   if (!result.ok) {
     return json({ error: result.error }, result.status || 500);
   }
@@ -998,6 +1177,10 @@ async function handleSync(request, env) {
     {
       ok: true,
       indexed: result.indexed,
+      updated: result.updated,
+      skipped: result.skipped,
+      deleted: result.deleted,
+      forced: result.forced,
       lastChecked: result.lastChecked,
     },
     200
@@ -1047,7 +1230,7 @@ async function handleAsk(request, env, ctx) {
   if (edgeCache) {
     try {
       const normQ = query.toLowerCase().replace(/\s+/g, ' ').trim();
-      const keyHash = await sha256Hex(`${LAST_CHECKED}|${normQ}|${wantsStream ? 'sse' : 'json'}`);
+      const keyHash = await sha256Hex(`${CATALOG_CACHE_VERSION}|${normQ}|${wantsStream ? 'sse' : 'json'}`);
       askCacheKey = new Request(`https://frontier-cache.internal/api/ask/${keyHash}`, { method: 'GET' });
       const cachedRes = await edgeCache.match(askCacheKey);
       if (cachedRes) return cachedRes;
@@ -1197,6 +1380,24 @@ async function handleAsk(request, env, ctx) {
             }
           }
 
+          buffer += decoder.decode();
+          const trailing = buffer.trim();
+          if (trailing.startsWith('data:')) {
+            const raw = trailing.slice(5).trim();
+            if (raw && raw !== '[DONE]') {
+              try {
+                const parsed = JSON.parse(raw);
+                const chunk = extractChatText(parsed);
+                if (chunk) {
+                  fullText += chunk;
+                  sendEvent('delta', { text: chunk });
+                }
+              } catch {
+                // Ignore incomplete trailing SSE frame
+              }
+            }
+          }
+
           const cleanFinal = sanitizeOutputText(fullText);
           const topMatch =
             mode === 'model_advisor' ? detectRecommendedLab(cleanFinal, matches) : null;
@@ -1256,6 +1457,7 @@ async function handleAsk(request, env, ctx) {
         'content-type': 'text/event-stream; charset=utf-8',
         'cache-control': 'no-cache, no-transform',
         connection: 'keep-alive',
+        'x-frontier-cache': 'MISS',
       },
     });
   }
@@ -1286,8 +1488,9 @@ async function handleAsk(request, env, ctx) {
     source: topMatch ? source : 'frontier-meta',
     lastChecked: LAST_CHECKED,
   };
+  const serializedPayload = JSON.stringify(payload);
   if (edgeCache && askCacheKey && answer) {
-    const cacheableJson = new Response(JSON.stringify(payload), {
+    const cacheableJson = new Response(serializedPayload, {
       status: 200,
       headers: {
         'content-type': 'application/json; charset=utf-8',
@@ -1298,7 +1501,14 @@ async function handleAsk(request, env, ctx) {
     const putPromise = edgeCache.put(askCacheKey, cacheableJson).catch(() => {});
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putPromise);
   }
-  return json(payload);
+  return new Response(serializedPayload, {
+    status: 200,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-frontier-cache': 'MISS',
+    },
+  });
 }
 
 export default {
@@ -1335,6 +1545,20 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(syncQdrantIndex(env).catch(() => {}));
+    ctx.waitUntil(
+      syncQdrantIndex(env)
+        .then((res) => {
+          if (!res?.ok) {
+            console.error('[frontier-sync] scheduled sync failed:', res?.status, res?.error);
+          } else {
+            console.log(
+              `[frontier-sync] ok indexed=${res.indexed} updated=${res.updated} skipped=${res.skipped} deleted=${res.deleted}`
+            );
+          }
+        })
+        .catch((err) => {
+          console.error('[frontier-sync] scheduled sync threw:', err?.message || err);
+        })
+    );
   },
 };
