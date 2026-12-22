@@ -105,11 +105,6 @@ mat2 rot2(float a) {
   return mat2(c, -s, s, c);
 }
 
-// 1-LSB Interleaved Gradient Noise solely to eliminate 8-bit dark-sky banding (zero visible grain)
-float ign(vec2 fragCoord) {
-  return fract(52.9829189 * fract(dot(fragCoord, vec2(0.06711056, 0.00583715))));
-}
-
 // Pure C-infinity water-ripple-smooth rotated wave FBM (zero grid cells, zero sharp creases, 60fps fast)
 float liquidWave(vec2 p, float t) {
   float v = 0.0;
@@ -295,10 +290,33 @@ void main() {
   float peak = max(col.r, max(col.g, col.b));
   if (peak < 0.002) discard;
 
-  // 1-LSB IGN debanding strictly on lit pixels to eliminate 8-bit dark-sky banding
-  col += (ign(gl_FragCoord.xy) - 0.5) / 255.0;
-  col = max(col, vec3(0.0));
+  gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
+}
+`;
 
+// Full-resolution additive composite pass for 0.25x offscreen Aurora FBO (with 1-LSB screen-space debanding)
+const AURORA_COMPOSITE_VERT = /* glsl */ `
+varying vec2 vUv;
+
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.9999, 1.0);
+}
+`;
+
+const AURORA_COMPOSITE_FRAG = /* glsl */ `
+uniform sampler2D uAuroraTex;
+varying vec2 vUv;
+
+float ign(vec2 fragCoord) {
+  return fract(52.9829189 * fract(dot(fragCoord, vec2(0.06711056, 0.00583715))));
+}
+
+void main() {
+  vec3 col = texture2D(uAuroraTex, vUv).rgb;
+  float peak = max(col.r, max(col.g, col.b));
+  if (peak < 0.001) discard;
+  col = max(col + (ign(gl_FragCoord.xy) - 0.5) / 255.0, vec3(0.0));
   gl_FragColor = vec4(col, 1.0);
 }
 `;
@@ -322,38 +340,10 @@ uniform float uMaterialize;
 uniform float uPulse;
 uniform float uLayerSeed;
 uniform float uLayerOpacity;
+uniform sampler2D uNoiseTex;
 
 varying vec3 vWorldPos;
 varying vec2 vUv;
-
-float hash21(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-
-float noise2D(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  float a = hash21(i);
-  float b = hash21(i + vec2(1.0, 0.0));
-  float c = hash21(i + vec2(0.0, 1.0));
-  float d = hash21(i + vec2(1.0, 1.0));
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-}
-
-float fbm(vec2 p) {
-  float v = 0.0;
-  float amp = 0.5;
-  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-  for (int i = 0; i < 4; i++) {
-    v += amp * noise2D(p);
-    p = rot * p * 2.04 + vec2(17.1, 31.7);
-    amp *= 0.5;
-  }
-  return v;
-}
 
 void main() {
   vec2 xz = vWorldPos.xz;
@@ -371,8 +361,9 @@ void main() {
   vec2 flowA = xz * 0.068 + vec2(t, -t * 0.62) + vec2(uLayerSeed * 7.3, uLayerSeed * 4.1);
   vec2 flowB = xz * 0.115 + vec2(-t * 0.75, t * 0.48) - vec2(uLayerSeed * 3.9, uLayerSeed * 6.2);
 
-  float n1 = fbm(flowA);
-  float n2 = fbm(flowB + n1 * 0.85);
+  // 2 hardware bilinear fetches from pre-baked 256x256 tileable RG 4-octave FBM LUT
+  float n1 = texture2D(uNoiseTex, flowA * 0.125).r;
+  float n2 = texture2D(uNoiseTex, (flowB + n1 * 0.85) * 0.125).g;
   float wisp = smoothstep(0.32, 0.84, n1 * 0.55 + n2 * 0.45);
 
   // Subtle Aether core scatter & outward pulse illumination through the mist
@@ -466,36 +457,66 @@ float causticLayer(vec2 p, float t) {
   return pow(clamp(c, 0.0, 1.0), 4.6);
 }
 
-float computeRippleHeight(vec2 xz) {
+// Single-pass analytical height + gradient (dh/dx, dh/dz) replacing 3x finite-difference calls
+vec3 computeRippleHeightAndGrad(vec2 xz) {
   float h = 0.0;
+  vec2 grad = vec2(0.0);
 
-  float dCur = length(xz - uMouse);
+  vec2 vCur = xz - uMouse;
+  float dCur = length(vCur);
+  float invCur = 1.0 / max(dCur, 1e-4);
   float ageCur = max(uRippleTime, 0.0);
   float envCur = exp(-dCur * 0.30) * exp(-ageCur * 1.15);
-  h += sin(dCur * 5.0 - ageCur * 9.2) * envCur * 0.36;
+  float phCur = dCur * 5.0 - ageCur * 9.2;
+  float sCur = sin(phCur);
+  float cCur = cos(phCur);
+  float ampCur = envCur * 0.36;
+  h += sCur * ampCur;
+  grad += (ampCur * (5.0 * cCur - 0.30 * sCur)) * (vCur * invCur);
 
   for (int i = 0; i < ${RIPPLE_SLOTS}; i++) {
     vec4 rp = uRipples[i];
     float age = uTime - rp.z;
     if (age > 0.0 && age < 4.5 && rp.w > 0.001) {
-      float d = length(xz - rp.xy);
-      float radius = age * 4.4;
-      float ringEnv = exp(-pow((d - radius) * 0.85, 2.0)) * exp(-age * 0.85);
-      h += sin((d - radius) * 6.2) * ringEnv * rp.w * 0.42;
+      vec2 vR = xz - rp.xy;
+      float d = length(vR);
+      float invD = 1.0 / max(d, 1e-4);
+      float u = d - age * 4.4;
+      float ringEnv = exp(-0.7225 * u * u) * exp(-age * 0.85);
+      float ph = u * 6.2;
+      float sR = sin(ph);
+      float cR = cos(ph);
+      float amp = rp.w * 0.42 * ringEnv;
+      h += sR * amp;
+      grad += (amp * (6.2 * cR - 1.445 * u * sR)) * (vR * invD);
     }
   }
 
   if (uPulse > 0.001) {
-    float rCenter = length(xz);
-    float pulseRad = (1.0 - uPulse) * 30.0;
-    float pEnv = exp(-pow((rCenter - pulseRad) * 0.52, 2.0)) * uPulse;
-    h += sin((rCenter - pulseRad) * 4.8) * pEnv * 0.72;
+    float rC = length(xz);
+    float invC = 1.0 / max(rC, 1e-4);
+    float uP = rC - (1.0 - uPulse) * 30.0;
+    float pEnv = exp(-0.2704 * uP * uP) * uPulse;
+    float phP = uP * 4.8;
+    float sP = sin(phP);
+    float cP = cos(phP);
+    float ampP = 0.72 * pEnv;
+    h += sP * ampP;
+    grad += (ampP * (4.8 * cP - 0.5408 * uP * sP)) * (xz * invC);
   }
 
   // Calm obsidian swell
-  h += (sin(xz.x * 0.65 + uTime * 0.55) * cos(xz.y * 0.60 - uTime * 0.48)) * 0.024;
-  h += (sin((xz.x - xz.y) * 1.15 + uTime * 0.85)) * 0.010;
-  return h * uRippleStrength;
+  float phX = xz.x * 0.65 + uTime * 0.55;
+  float phZ = xz.y * 0.60 - uTime * 0.48;
+  float phD = (xz.x - xz.y) * 1.15 + uTime * 0.85;
+  float sX = sin(phX), cX = cos(phX);
+  float sZ = sin(phZ), cZ = cos(phZ);
+  float sD = sin(phD), cD = cos(phD);
+  h += (sX * cZ) * 0.024 + sD * 0.010;
+  grad.x += cX * cZ * 0.0156 + cD * 0.0115;
+  grad.y += -sX * sZ * 0.0144 - cD * 0.0115;
+
+  return vec3(h, grad) * uRippleStrength;
 }
 
 vec3 opticalSpectrum(float t) {
@@ -510,12 +531,11 @@ vec3 opticalSpectrum(float t) {
 
 void main() {
   vec2 xz = vWorldPos.xz;
-  float eps = 0.08;
-  float hC = computeRippleHeight(xz);
-  float hX = computeRippleHeight(xz + vec2(eps, 0.0));
-  float hZ = computeRippleHeight(xz + vec2(0.0, eps));
+  vec3 hg = computeRippleHeightAndGrad(xz);
+  float hC = hg.x;
 
-  vec3 N = normalize(vec3((hC - hX) * 2.4, 1.0, (hC - hZ) * 2.4));
+  // Matches (hC - hX) * 2.4 with eps = 0.08 -> -dh/dx * 0.192
+  vec3 N = normalize(vec3(-hg.y * 0.192, 1.0, -hg.z * 0.192));
   vec3 V = normalize(cameraPosition - vWorldPos);
   vec3 R = reflect(-V, N);
 
@@ -967,17 +987,48 @@ export class AetherScene {
     this.camera.lookAt(this._cameraPoints[0].look);
   }
 
-  // Single smooth sky-dome running 100% C-infinity + 3D Simplex aurora (zero blocks, full-sky migration)
+  // 0.25x offscreen FBO sky-dome aurora (16x fewer heavy Simplex/FBM fragments) + full-res additive composite
   _buildAurora() {
+    const width = this.container.clientWidth || window.innerWidth;
+    const height = this.container.clientHeight || window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const rtW = Math.max(1, Math.round(width * dpr * 0.25));
+    const rtH = Math.max(1, Math.round(height * dpr * 0.25));
+
+    const isWebGL2 = this.renderer.capabilities.isWebGL2;
+    const canHalfFloat = isWebGL2
+      ? Boolean(
+          this.renderer.extensions.get('EXT_color_buffer_float') ||
+          this.renderer.extensions.get('EXT_color_buffer_half_float')
+        )
+      : Boolean(
+          this.renderer.extensions.get('OES_texture_half_float') &&
+          this.renderer.extensions.get('OES_texture_half_float_linear')
+        );
+
+    this._auroraRT = new THREE.WebGLRenderTarget(rtW, rtH, {
+      type: canHalfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      format: THREE.RGBAFormat,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      wrapS: THREE.ClampToEdgeWrapping,
+      wrapT: THREE.ClampToEdgeWrapping,
+      depthBuffer: false,
+      stencilBuffer: false,
+      generateMipmaps: false,
+    });
+    this._auroraScene = new THREE.Scene();
+    this._auroraClearScratch = new THREE.Color();
+
     const auroraGeo = new THREE.SphereGeometry(165, 64, 48);
     this._auroraMat = new THREE.ShaderMaterial({
       vertexShader: AURORA_VERT,
       fragmentShader: AURORA_FRAG,
-      transparent: true,
-      depthTest: true,
+      transparent: false,
+      depthTest: false,
       depthWrite: false,
       side: THREE.BackSide,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NoBlending,
       toneMapped: false,
       uniforms: {
         uTime: { value: 0 },
@@ -988,13 +1039,91 @@ export class AetherScene {
     });
 
     this._auroraMesh = new THREE.Mesh(auroraGeo, this._auroraMat);
-    this._auroraMesh.renderOrder = -10;
     this._auroraMesh.frustumCulled = false;
-    this.scene.add(this._auroraMesh);
+    this._auroraScene.add(this._auroraMesh);
+
+    const quadGeo = new THREE.PlaneGeometry(2, 2);
+    this._auroraQuadMat = new THREE.ShaderMaterial({
+      vertexShader: AURORA_COMPOSITE_VERT,
+      fragmentShader: AURORA_COMPOSITE_FRAG,
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      uniforms: {
+        uAuroraTex: { value: this._auroraRT.texture },
+      },
+    });
+
+    this._auroraQuad = new THREE.Mesh(quadGeo, this._auroraQuadMat);
+    this._auroraQuad.renderOrder = -10;
+    this._auroraQuad.frustumCulled = false;
+    this.scene.add(this._auroraQuad);
+  }
+
+  // Pre-bake deterministic 256x256 tileable 4-octave periodic value noise into R & G channels
+  _createMistNoiseTexture(size = 256) {
+    const hash = (ix, iy, seed) => {
+      let n = (Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041)) | 0;
+      n = Math.imul(n ^ (n >>> 13), 1274126177) | 0;
+      return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+    };
+    const pNoise = (u, v, period, seed) => {
+      const x = u * period;
+      const y = v * period;
+      const ix = Math.floor(x);
+      const iy = Math.floor(y);
+      const fx = x - ix;
+      const fy = y - iy;
+      const sx = fx * fx * (3 - 2 * fx);
+      const sy = fy * fy * (3 - 2 * fy);
+      const x0 = ((ix % period) + period) % period;
+      const x1 = (x0 + 1) % period;
+      const y0 = ((iy % period) + period) % period;
+      const y1 = (y0 + 1) % period;
+      const a = hash(x0, y0, seed);
+      const b = hash(x1, y0, seed);
+      const c = hash(x0, y1, seed);
+      const d = hash(x1, y1, seed);
+      return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+    };
+    const pFbm = (u, v, seed) => {
+      let val = 0;
+      let amp = 0.5;
+      let period = 8;
+      for (let o = 0; o < 4; o++) {
+        val += amp * pNoise(u, v, period, seed + o * 17);
+        period *= 2;
+        amp *= 0.5;
+      }
+      return val;
+    };
+    const data = new Uint8Array(size * size * 4);
+    for (let y = 0; y < size; y++) {
+      const v = y / size;
+      for (let x = 0; x < size; x++) {
+        const u = x / size;
+        const i = (y * size + x) * 4;
+        data[i] = Math.min(255, Math.max(0, Math.round(pFbm(u, v, 11) * 255)));
+        data[i + 1] = Math.min(255, Math.max(0, Math.round(pFbm(u, v, 107) * 255)));
+        data[i + 2] = 0;
+        data[i + 3] = 255;
+      }
+    }
+    const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.UnsignedByteType);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    return tex;
   }
 
   // Stacked water-skimming volumetric mist layers for endless atmospheric perspective
   _buildWaterMist() {
+    this._mistNoiseTex = this._createMistNoiseTexture(256);
     const mistGeo = new THREE.PlaneGeometry(128, 128, 1, 1);
     mistGeo.rotateX(-Math.PI / 2);
 
@@ -1017,6 +1146,7 @@ export class AetherScene {
           uPulse: { value: 0 },
           uLayerSeed: { value: cfg.seed },
           uLayerOpacity: { value: cfg.opacity },
+          uNoiseTex: { value: this._mistNoiseTex },
         },
       });
       this._mistMats.push(mat);
@@ -1337,6 +1467,13 @@ export class AetherScene {
     if (this._particleMat) {
       this._particleMat.uniforms.uPixelRatio.value = dpr;
     }
+    if (this._auroraRT) {
+      const rtW = Math.max(1, Math.round(width * dpr * 0.25));
+      const rtH = Math.max(1, Math.round(height * dpr * 0.25));
+      if (this._auroraRT.width !== rtW || this._auroraRT.height !== rtH) {
+        this._auroraRT.setSize(rtW, rtH);
+      }
+    }
   }
 
   _updateCamera(dt) {
@@ -1423,10 +1560,36 @@ export class AetherScene {
     const morphDirty = this._morphProgress !== this._lastUniformMorph;
     const ptrDirty = this._pointerActive !== this._lastUniformPtr;
 
-    if (this._auroraMat) {
-      this._auroraMat.uniforms.uTime.value = this._elapsed;
-      if (matDirty) this._auroraMat.uniforms.uMaterialize.value = this._materialize;
-      if (pulseDirty) this._auroraMat.uniforms.uPulse.value = this._pulse;
+    if (this._auroraMat && this._auroraRT && this._auroraQuad) {
+      const auroraOverride = this._auroraMat.uniforms.uAuroraOverride.value;
+      const cycleTime = (this._elapsed + 4.5) % 32.0;
+      const inDarkRest = auroraOverride < 0.0 && (cycleTime <= 5.45 || cycleTime >= 30.30);
+      const auroraVisible =
+        this._materialize > 0.18 &&
+        (auroraOverride < 0.0 ? !inDarkRest : auroraOverride >= 0.002);
+
+      this._auroraQuad.visible = auroraVisible;
+      if (auroraVisible) {
+        this._auroraMat.uniforms.uTime.value = this._elapsed;
+        if (matDirty) this._auroraMat.uniforms.uMaterialize.value = this._materialize;
+        if (pulseDirty) this._auroraMat.uniforms.uPulse.value = this._pulse;
+
+        this.camera.updateMatrixWorld();
+        const prevTarget = this.renderer.getRenderTarget();
+        const prevAutoClear = this.renderer.autoClear;
+        this.renderer.getClearColor(this._auroraClearScratch);
+        const prevClearAlpha = this.renderer.getClearAlpha();
+
+        this.renderer.setRenderTarget(this._auroraRT);
+        this.renderer.autoClear = false;
+        this.renderer.setClearColor(0x000000, 0.0);
+        this.renderer.clear(true, false, false);
+        this.renderer.render(this._auroraScene, this.camera);
+
+        this.renderer.setRenderTarget(prevTarget);
+        this.renderer.setClearColor(this._auroraClearScratch, prevClearAlpha);
+        this.renderer.autoClear = prevAutoClear;
+      }
     }
 
     const mistVisible = this._materialize > 0.18;
@@ -1479,21 +1642,35 @@ export class AetherScene {
     }
     const disposedGeo = new Set();
     const disposedMat = new Set();
-    this.scene.traverse((obj) => {
-      if (obj.geometry && !disposedGeo.has(obj.geometry)) {
-        obj.geometry.dispose();
-        disposedGeo.add(obj.geometry);
-      }
-      if (obj.material) {
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((m) => {
-          if (!disposedMat.has(m)) {
-            m.dispose();
-            disposedMat.add(m);
-          }
-        });
-      }
-    });
+    const disposeTree = (root) => {
+      if (!root) return;
+      root.traverse((obj) => {
+        if (obj.geometry && !disposedGeo.has(obj.geometry)) {
+          obj.geometry.dispose();
+          disposedGeo.add(obj.geometry);
+        }
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => {
+            if (!disposedMat.has(m)) {
+              m.dispose();
+              disposedMat.add(m);
+            }
+          });
+        }
+      });
+    };
+    disposeTree(this.scene);
+    disposeTree(this._auroraScene);
+    if (this._auroraRT) {
+      this._auroraRT.dispose();
+      this._auroraRT = null;
+    }
+    if (this._mistNoiseTex) {
+      this._mistNoiseTex.dispose();
+      this._mistNoiseTex = null;
+    }
+
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

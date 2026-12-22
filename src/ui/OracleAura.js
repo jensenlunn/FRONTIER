@@ -90,7 +90,7 @@ void main() {
     return;
   }
 
-  float dpr = max(uDpr, 1.0);
+  float dpr = max(uDpr, 0.25);
   vec2 resCss = max(uResolution / dpr, vec2(1.0));
   vec2 fragCss = gl_FragCoord.xy / dpr;
   float minDimCss = min(resCss.x, resCss.y);
@@ -435,6 +435,12 @@ export class OracleAura {
     this._rafId = 0;
     this._lastMs = 0;
     this._contextLost = false;
+    this._cssW = 1;
+    this._cssH = 1;
+    this._posLoc = -1;
+    this._stripVbo = null;
+    this._activeVbo = null;
+    this._wasWaveFrame = false;
 
     this._motionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
     this._reducedMotion = Boolean(this._motionQuery && this._motionQuery.matches);
@@ -443,6 +449,21 @@ export class OracleAura {
     this._onFrame = this._frame.bind(this);
     this._onContextLost = this._handleContextLost.bind(this);
     this._onContextRestored = this._handleContextRestored.bind(this);
+    this._onVisibilityChange = () => {
+      if (!this.gl || this._contextLost) return;
+      if (document.hidden) {
+        this._stopLoop();
+      } else if (
+        this._curVisibility > 0.0005 ||
+        this._targetVisibility > 0.0 ||
+        this._openWaveStartMs >= 0 ||
+        this._closeWaveStartMs >= 0 ||
+        this._submitWaveStartMs >= 0 ||
+        this._introWaveStartMs >= 0
+      ) {
+        this._ensureLoop();
+      }
+    };
     this._onMotionChange = (e) => {
       this._reducedMotion = e.matches;
       if (this._reducedMotion) {
@@ -504,7 +525,12 @@ export class OracleAura {
     );
     this.vbo = vbo;
 
+    // 4-edge perimeter strips VBO for steady-state ambient/active frames (skips dead center)
+    this._stripVbo = gl.createBuffer();
+    this._activeVbo = vbo;
+
     const posLoc = gl.getAttribLocation(program, 'aPosition');
+    this._posLoc = posLoc;
     gl.enableVertexAttribArray(posLoc);
     gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
 
@@ -552,6 +578,7 @@ export class OracleAura {
     if (this._motionQuery && typeof this._motionQuery.addEventListener === 'function') {
       this._motionQuery.addEventListener('change', this._onMotionChange);
     }
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
   }
 
   get isReady() {
@@ -580,17 +607,47 @@ export class OracleAura {
     const rect = this.canvas.getBoundingClientRect();
     const cssW = rect.width || window.innerWidth || 1;
     const cssH = rect.height || window.innerHeight || 1;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    this._dpr = dpr;
+    // Soft laminar edge glow is visually identical at 0.5x CSS resolution (9x fewer pixels vs DPR 1.5)
+    const RENDER_SCALE = 0.5;
+    this._dpr = RENDER_SCALE;
+    this._cssW = cssW;
+    this._cssH = cssH;
 
-    const w = Math.max(1, Math.floor(cssW * dpr));
-    const h = Math.max(1, Math.floor(cssH * dpr));
+    const w = Math.max(1, Math.round(cssW * RENDER_SCALE));
+    const h = Math.max(1, Math.round(cssH * RENDER_SCALE));
 
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
       this.gl.viewport(0, 0, w, h);
     }
+    this._updateStripGeometry(cssW, cssH);
+  }
+
+  _updateStripGeometry(cssW, cssH) {
+    if (!this.gl || !this._stripVbo) return;
+    // 104px CSS band exceeds worst-case 8-bit zero cutoff (91.3px) with >12px safety margin
+    const STRIP_BAND_CSS_PX = 104.0;
+    const bx = Math.min(1.0, (STRIP_BAND_CSS_PX / Math.max(cssW, 1)) * 2.0);
+    const by = Math.min(1.0, (STRIP_BAND_CSS_PX / Math.max(cssH, 1)) * 2.0);
+    const xL = -1.0 + bx;
+    const xR = 1.0 - bx;
+    const yB = -1.0 + by;
+    const yT = 1.0 - by;
+    const verts = new Float32Array([
+      // Top strip (full width)
+      -1, yT, 1, yT, 1, 1, -1, yT, 1, 1, -1, 1,
+      // Bottom strip (full width)
+      -1, -1, 1, -1, 1, yB, -1, -1, 1, yB, -1, yB,
+      // Left strip (between yB and yT)
+      -1, yB, xL, yB, xL, yT, -1, yB, xL, yT, -1, yT,
+      // Right strip (between yB and yT)
+      xR, yB, 1, yB, 1, yT, xR, yB, 1, yT, xR, yT,
+    ]);
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this._stripVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+    this._activeVbo = null;
   }
 
   _setOrigin(origin) {
@@ -713,6 +770,7 @@ export class OracleAura {
 
   _ensureLoop() {
     if (this._rafId) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
     this._lastMs = performance.now();
     this._rafId = requestAnimationFrame(this._onFrame);
   }
@@ -807,8 +865,8 @@ export class OracleAura {
     gl.uniform2f(u.uResolution, this.canvas.width, this.canvas.height);
     gl.uniform1f(u.uDpr, this._dpr);
     gl.uniform1f(u.uIntensity, this._curIntensity);
-    const cssW = this.canvas.width / Math.max(this._dpr, 1.0);
-    const cssH = this.canvas.height / Math.max(this._dpr, 1.0);
+    const cssW = this._cssW || (this.canvas.width / Math.max(this._dpr, 0.25));
+    const cssH = this._cssH || (this.canvas.height / Math.max(this._dpr, 0.25));
     const ox = this._originX >= 0 ? this._originX : cssW * 0.5;
     const oy = this._originY >= 0 ? this._originY : cssH * 0.5;
     const sx = this._submitOriginX >= 0 ? this._submitOriginX : cssW * 0.5;
@@ -821,7 +879,22 @@ export class OracleAura {
     gl.uniform2f(u.uOrigin, ox, oy);
     gl.uniform2f(u.uSubmitOrigin, sx, sy);
     gl.uniform1f(u.uSubmitBaseInten, this._submitBaseInten);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    // Use fullscreen triangle only during radial wave transitions; 4-edge strips in steady-state
+    const isWaveFrame =
+      openWave > 0.001 || closeWave > 0.001 || submitWave > 0.001 || introWave > 0.001;
+    if (!isWaveFrame && this._wasWaveFrame) {
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    this._wasWaveFrame = isWaveFrame;
+
+    const targetVbo = isWaveFrame ? this.vbo : this._stripVbo;
+    if (this._activeVbo !== targetVbo) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, targetVbo);
+      gl.vertexAttribPointer(this._posLoc, 2, gl.FLOAT, false, 0, 0);
+      this._activeVbo = targetVbo;
+    }
+    gl.drawArrays(gl.TRIANGLES, 0, isWaveFrame ? 3 : 24);
 
     if (introWave > 0.001 && typeof this._introOnProgress === 'function') {
       const prog = Math.min(Math.max(1.0 - introWave, 0.0), 1.0);

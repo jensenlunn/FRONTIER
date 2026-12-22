@@ -4,7 +4,8 @@
  * Strictly scoped to Section 2 (.zone-left) and Section 3 (.zone-right)
  * portal link text elements. Uses persistent pre-rendered high-DPI glyph sprites
  * (zero DOM<->Canvas handoff after font load, zero per-frame shadowBlur/fillText),
- * in-flight particle culling (zero additive overexposure), and 3-bucket batched paths.
+ * lazy morph sampling, 2-phase batched DOM layout reads, bucket-partitioned SoA
+ * particle buffers, batched Canvas2D rect fills, and IntersectionObserver culling.
  *
  * Also coordinates cross-page Oracle spotlight linkage: dims sibling labs,
  * illuminates the targeted lab with a luminous arrival beam + FRONTIER AI telemetry tag,
@@ -32,8 +33,23 @@ const BUCKET_FILL = [
   'rgba(253, 186, 116, 0.92)',
 ];
 
+const MAX_MORPH_PTS = 1350;
+const EMBER_COUNT = 20;
+
+function createEmberSprite(color) {
+  const c = document.createElement('canvas');
+  c.width = 16;
+  c.height = 16;
+  const ctx = c.getContext('2d', { alpha: true });
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(8, 8, 6.5, 0, Math.PI * 2);
+  ctx.fill();
+  return c;
+}
+
 class MorphInstance {
-  constructor(linkEl, nameEl, targetText, alignRight, onUserInteract) {
+  constructor(linkEl, nameEl, targetText, alignRight, onUserInteract, shared) {
     this.linkEl = linkEl;
     this.nameEl = nameEl;
     this.zoneEl = linkEl.closest('.portal-zone');
@@ -41,6 +57,7 @@ class MorphInstance {
     this.targetText = targetText;
     this.alignRight = alignRight;
     this.onUserInteract = onUserInteract;
+    this.shared = shared;
 
     this.padX = 68;
     this.padY = 44;
@@ -52,11 +69,16 @@ class MorphInstance {
     this.isOracleFocused = false;
     this.isActive = false;
     this.isCanvasReady = false;
+    this._inView = true;
+    this._morphDirty = true;
+    this._layoutSig = '';
+    this._prevWidthSnapshot = '';
     this.time = Math.random() * 100;
     this._focusTimer = null;
 
-    // Flat typed-array particle buffers for zero-GC 120fps iteration
+    // Bucket-partitioned flat typed-array particle buffers (zero-GC iteration)
     this.count = 0;
+    this.bucketStart = new Int32Array(4);
     this.sx = null; this.sy = null;
     this.dx = null; this.dy = null;
     this.cx = null; this.cy = null;
@@ -66,9 +88,18 @@ class MorphInstance {
     this.phase = null;
     this.freq = null;
     this.swirl = null;
-    this.bucket = null;
 
-    this.embers = [];
+    // SoA ambient embers (20 entries, zero JS object alloc)
+    this.emberCount = 0;
+    this.emberAx = new Float32Array(EMBER_COUNT);
+    this.emberAy = new Float32Array(EMBER_COUNT);
+    this.emberPhase = new Float32Array(EMBER_COUNT);
+    this.emberSpeed = new Float32Array(EMBER_COUNT);
+    this.emberRx = new Float32Array(EMBER_COUNT);
+    this.emberRy = new Float32Array(EMBER_COUNT);
+    this.emberSize = new Float32Array(EMBER_COUNT);
+    this.emberAmber = new Uint8Array(EMBER_COUNT);
+
     this.srcSprite = null;
     this.dstSprite = null;
     this.totalW = 0;
@@ -138,9 +169,10 @@ class MorphInstance {
         this.labelEl.textContent = this.targetText;
         return;
       }
-      if (!this.count) {
-        this.sample();
+      if (!this.isCanvasReady) {
+        this.sample(false);
       }
+      this.ensureMorphReady();
       this.isActive = true;
       this._syncWidth(true);
     };
@@ -202,7 +234,8 @@ class MorphInstance {
     if (this.reducedMotion) {
       this.labelEl.textContent = this.targetText;
     } else {
-      if (!this.count) this.sample();
+      if (!this.isCanvasReady) this.sample(false);
+      this.ensureMorphReady();
       this.isActive = true;
       this._syncWidth(true);
     }
@@ -232,33 +265,71 @@ class MorphInstance {
     return `${this.fontWeight} ${size}px ${this.fontFamily}`;
   }
 
-  sample() {
+  // Phase 1 of batched sampleAll(): clear inline width before DOM reads
+  _prepareMeasure() {
     if (this.reducedMotion) return;
-
-    const prevWidth = this.nameEl.style.width;
+    this._prevWidthSnapshot = this.nameEl.style.width;
     this.nameEl.style.width = '';
+  }
 
+  // Phase 2 of batched sampleAll(): pure DOM reads (zero DOM writes)
+  _readMetrics() {
+    if (this.reducedMotion) return null;
     const style = window.getComputedStyle(this.nameEl);
-    this.fontSize = parseFloat(style.fontSize) || 44;
-    this.fontWeight = style.fontWeight || '700';
-    this.fontFamily = style.fontFamily || "'Syne', sans-serif";
-    this.letterSpacing = style.letterSpacing || 'normal';
-    const lineHeight = parseFloat(style.lineHeight) || this.fontSize * 1.04;
+    const fontSize = parseFloat(style.fontSize) || 44;
+    const fontWeight = style.fontWeight || '700';
+    const fontFamily = style.fontFamily || "'Syne', sans-serif";
+    const letterSpacing = style.letterSpacing || 'normal';
+    const lineHeight = parseFloat(style.lineHeight) || fontSize * 1.04;
 
-    const zone = this.linkEl.closest('.portal-zone');
+    const zone = this.zoneEl || this.linkEl.closest('.portal-zone');
     const zoneW = zone ? zone.getBoundingClientRect().width : window.innerWidth * 0.5;
-    const maxTextWidth = Math.max(160, zoneW - 110);
-
     const nameRect = this.nameEl.getBoundingClientRect();
     const labelRect = this.labelEl.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    const measureCanvas = document.createElement('canvas');
-    const mCtx = measureCanvas.getContext('2d');
+    return {
+      fontSize,
+      fontWeight,
+      fontFamily,
+      letterSpacing,
+      lineHeight,
+      zoneW,
+      nameRect,
+      labelRect,
+      dpr,
+    };
+  }
+
+  // Phase 3 of batched sampleAll(): pure DOM/canvas writes + lazy morph flag
+  _applyMetrics(m, eagerMorph = false) {
+    if (!m || this.reducedMotion) return;
+
+    const sig = `${Math.round(m.zoneW)}|${m.fontSize}|${m.fontWeight}|${m.fontFamily}|${m.letterSpacing}|${m.dpr}|${this.sourceText}|${this.targetText}`;
+    if (sig === this._layoutSig && this.isCanvasReady) {
+      // Restore inline width cleared in _prepareMeasure()
+      if (this._prevWidthSnapshot && (this.isHovered || this.targetProgress > 0.5)) {
+        this.nameEl.style.width = `${Math.ceil(this.dstWidth)}px`;
+      } else if (this.srcWidth) {
+        this.nameEl.style.width = `${this.srcWidth.toFixed(2)}px`;
+      }
+      if (eagerMorph) this.ensureMorphReady();
+      return;
+    }
+    this._layoutSig = sig;
+
+    this.fontSize = m.fontSize;
+    this.fontWeight = m.fontWeight;
+    this.fontFamily = m.fontFamily;
+    this.letterSpacing = m.letterSpacing;
+
+    const maxTextWidth = Math.max(160, m.zoneW - 110);
+    const mCtx = this.shared.scratchCtx;
     if ('letterSpacing' in mCtx) mCtx.letterSpacing = this.letterSpacing;
 
     mCtx.font = this._buildFont(this.fontSize);
     const srcMetrics = mCtx.measureText(this.sourceText);
-    this.srcWidth = labelRect.width > 1 ? labelRect.width : srcMetrics.width;
+    this.srcWidth = m.labelRect.width > 1 ? m.labelRect.width : srcMetrics.width;
 
     let tSize = this.fontSize;
     mCtx.font = this._buildFont(tSize);
@@ -272,16 +343,16 @@ class MorphInstance {
     this.dstWidth = Math.ceil(dstW);
 
     this.boxWidth = Math.ceil(Math.max(this.srcWidth, this.dstWidth));
-    const domH = labelRect.height > 1 ? labelRect.height : lineHeight;
+    const domH = m.labelRect.height > 1 ? m.labelRect.height : m.lineHeight;
     this.boxHeight = Math.ceil(domH + 10);
 
     const ascent = srcMetrics.fontBoundingBoxAscent || this.fontSize * 0.80;
     const descent = srcMetrics.fontBoundingBoxDescent || this.fontSize * 0.20;
     const halfLeading = (domH - (ascent + descent)) * 0.5;
-    const offsetTop = labelRect.height > 1 ? (labelRect.top - nameRect.top) : 0;
+    const offsetTop = m.labelRect.height > 1 ? (m.labelRect.top - m.nameRect.top) : 0;
     this.baselineY = this.padY + offsetTop + halfLeading + ascent;
 
-    if (prevWidth && (this.isHovered || this.targetProgress > 0.5)) {
+    if (this._prevWidthSnapshot && (this.isHovered || this.targetProgress > 0.5)) {
       this.nameEl.style.width = `${Math.ceil(this.dstWidth)}px`;
     } else {
       this.nameEl.style.width = `${this.srcWidth.toFixed(2)}px`;
@@ -291,7 +362,7 @@ class MorphInstance {
     const totalH = this.boxHeight + this.padY * 2;
     this.totalW = totalW;
     this.totalH = totalH;
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = m.dpr;
 
     this.canvas.width = Math.ceil(totalW * this.dpr);
     this.canvas.height = Math.ceil(totalH * this.dpr);
@@ -307,16 +378,15 @@ class MorphInstance {
     }
 
     this.srcSprite = this._createGlyphSprite(this.sourceText, this.fontSize, false);
-    this.dstSprite = this._createGlyphSprite(this.targetText, this.targetFontSize, true);
+    this._morphDirty = true;
 
-    const srcPts = this._rasterizePoints(this.sourceText, this.fontSize, totalW, totalH);
-    const dstPts = this._rasterizePoints(this.targetText, this.targetFontSize, totalW, totalH);
-
-    this._buildParticles(srcPts, dstPts, totalW);
-    this._buildEmbers(dstPts);
-
-    if (this.isActive || this.progress > 0.0005) {
-      this._render();
+    if (eagerMorph || this.isActive || this.isHovered || this.isOracleFocused || this.progress > 0.0005) {
+      this.ensureMorphReady();
+      if (this.isActive || this.progress > 0.0005) {
+        this._render();
+      } else {
+        this._renderResting();
+      }
     } else {
       this._renderResting();
     }
@@ -325,6 +395,25 @@ class MorphInstance {
       this.isCanvasReady = true;
       this.nameEl.classList.add('is-canvas-ready');
     }
+  }
+
+  sample(eagerMorph = true) {
+    if (this.reducedMotion) return;
+    this._prepareMeasure();
+    const m = this._readMetrics();
+    this._applyMetrics(m, eagerMorph);
+  }
+
+  ensureMorphReady() {
+    if (this.reducedMotion || !this._morphDirty || !this.totalW || !this.totalH) return;
+    this._morphDirty = false;
+    this.dstSprite = this._createGlyphSprite(this.targetText, this.targetFontSize, true);
+
+    const srcPts = this._rasterizePoints(this.sourceText, this.fontSize, this.totalW, this.totalH);
+    const dstPts = this._rasterizePoints(this.targetText, this.targetFontSize, this.totalW, this.totalH);
+
+    this._buildParticles(srcPts, dstPts, this.totalW);
+    this._buildEmbers(dstPts);
   }
 
   _createGlyphSprite(text, fontSize, isTarget) {
@@ -372,10 +461,10 @@ class MorphInstance {
   }
 
   _rasterizePoints(text, fontSize, w, h) {
-    const off = document.createElement('canvas');
-    off.width = w;
-    off.height = h;
-    const ctx = off.getContext('2d', { willReadFrequently: true });
+    const scratch = this.shared.scratch;
+    if (scratch.width < w) scratch.width = w;
+    if (scratch.height < h) scratch.height = h;
+    const ctx = this.shared.scratchCtx;
 
     ctx.clearRect(0, 0, w, h);
     if ('letterSpacing' in ctx) ctx.letterSpacing = this.letterSpacing;
@@ -388,39 +477,138 @@ class MorphInstance {
     ctx.fillText(text, drawX, this.baselineY);
 
     const img = ctx.getImageData(0, 0, w, h).data;
-    const pts = [];
+    const rawPts = [];
     for (let y = 0; y < h; y += 2) {
       for (let x = 0; x < w; x += 2) {
         if (img[(y * w + x) * 4 + 3] > 96) {
-          pts.push({ x, y });
+          rawPts.push(x, y);
         }
       }
     }
 
-    const maxPts = 1350;
-    if (pts.length > maxPts) {
-      const stride = pts.length / maxPts;
-      const sampled = [];
-      for (let i = 0; i < maxPts; i++) {
-        sampled.push(pts[Math.floor(i * stride)]);
+    const total = rawPts.length >> 1;
+    const outCount = total > MAX_MORPH_PTS ? MAX_MORPH_PTS : total;
+    const xs = new Int16Array(outCount);
+    const ys = new Int16Array(outCount);
+
+    if (total <= MAX_MORPH_PTS) {
+      for (let i = 0; i < outCount; i++) {
+        xs[i] = rawPts[i * 2];
+        ys[i] = rawPts[i * 2 + 1];
       }
-      return sampled;
+    } else {
+      const stride = total / MAX_MORPH_PTS;
+      for (let i = 0; i < MAX_MORPH_PTS; i++) {
+        const idx = Math.floor(i * stride) * 2;
+        xs[i] = rawPts[idx];
+        ys[i] = rawPts[idx + 1];
+      }
     }
-    return pts;
+
+    // Sort by sweep axis (dir * x + 0.15 * y) without creating {x, y} objects
+    const dir = this.alignRight ? -1 : 1;
+    const order = new Int32Array(outCount);
+    const keys = new Float32Array(outCount);
+    for (let i = 0; i < outCount; i++) {
+      order[i] = i;
+      keys[i] = xs[i] * dir + ys[i] * 0.15;
+    }
+    order.sort((a, b) => keys[a] - keys[b]);
+
+    const sortedX = new Int16Array(outCount);
+    const sortedY = new Int16Array(outCount);
+    for (let i = 0; i < outCount; i++) {
+      const idx = order[i];
+      sortedX[i] = xs[idx];
+      sortedY[i] = ys[idx];
+    }
+    return { x: sortedX, y: sortedY, length: outCount };
   }
 
   _buildParticles(srcPts, dstPts, totalW) {
     if (!srcPts.length || !dstPts.length) {
       this.count = 0;
+      this.bucketStart.fill(0);
       return;
     }
 
     const dir = this.alignRight ? -1 : 1;
-    srcPts.sort((a, b) => (a.x - b.x) * dir + (a.y - b.y) * 0.15);
-    dstPts.sort((a, b) => (a.x - b.x) * dir + (a.y - b.y) * 0.15);
-
     const count = Math.max(srcPts.length, dstPts.length);
     this.count = count;
+
+    // Temporary unsorted SoA arrays before bucket + delay partitioning
+    const tSx = new Float32Array(count);
+    const tSy = new Float32Array(count);
+    const tDx = new Float32Array(count);
+    const tDy = new Float32Array(count);
+    const tCx = new Float32Array(count);
+    const tCy = new Float32Array(count);
+    const tDelay = new Float32Array(count);
+    const tSize = new Float32Array(count);
+    const tPhase = new Float32Array(count);
+    const tFreq = new Float32Array(count);
+    const tSwirl = new Float32Array(count);
+    const tBucket = new Uint8Array(count);
+    const bucketCounts = [0, 0, 0];
+
+    for (let i = 0; i < count; i++) {
+      const si = Math.floor((i / count) * srcPts.length);
+      const di = Math.floor((i / count) * dstPts.length);
+      const sX = srcPts.x[si];
+      const sY = srcPts.y[si];
+      const dX = dstPts.x[di];
+      const dY = dstPts.y[di];
+
+      const r1 = Math.sin(i * 12.9898 + 4.1414) * 43758.5453;
+      const rand1 = r1 - Math.floor(r1);
+      const r2 = Math.sin(i * 78.233 + 1.9191) * 43758.5453;
+      const rand2 = r2 - Math.floor(r2);
+      const r3 = Math.sin(i * 39.425 + 9.2713) * 43758.5453;
+      const rand3 = r3 - Math.floor(r3);
+
+      const mx = (sX + dX) * 0.5;
+      const my = (sY + dY) * 0.5;
+      const angle = (rand1 - 0.5) * Math.PI * 2;
+      const burstRadius = 16 + rand2 * 40;
+
+      const normX = this.alignRight
+        ? clamp((totalW - this.padX - sX) / Math.max(1, this.boxWidth), 0, 1)
+        : clamp((sX - this.padX) / Math.max(1, this.boxWidth), 0, 1);
+
+      tSx[i] = sX;
+      tSy[i] = sY;
+      tDx[i] = dX;
+      tDy[i] = dY;
+      tCx[i] = mx + Math.cos(angle) * burstRadius * 1.12 + dir * (9 + rand3 * 18);
+      tCy[i] = my + Math.sin(angle) * burstRadius * 0.82 - (rand2 - 0.45) * 24;
+
+      tDelay[i] = normX * 0.16 + rand3 * 0.06;
+      tSize[i] = 1.05 + rand2 * 1.05;
+      tPhase[i] = rand1 * Math.PI * 2;
+      tFreq[i] = 2.1 + rand3 * 2.5;
+      tSwirl[i] = (rand2 - 0.5) * 16;
+
+      const b = rand1 < 0.22 ? 2 : rand1 < 0.72 ? 1 : 0;
+      tBucket[i] = b;
+      bucketCounts[b]++;
+    }
+
+    // Partition contiguously by bucket [0, 1, 2] and sort each bucket by delay
+    this.bucketStart[0] = 0;
+    this.bucketStart[1] = bucketCounts[0];
+    this.bucketStart[2] = bucketCounts[0] + bucketCounts[1];
+    this.bucketStart[3] = count;
+
+    const perm = new Int32Array(count);
+    const cursors = [this.bucketStart[0], this.bucketStart[1], this.bucketStart[2]];
+    for (let i = 0; i < count; i++) {
+      const b = tBucket[i];
+      perm[cursors[b]++] = i;
+    }
+    for (let b = 0; b < 3; b++) {
+      const sub = perm.subarray(this.bucketStart[b], this.bucketStart[b + 1]);
+      sub.sort((a, c) => tDelay[a] - tDelay[c]);
+    }
 
     this.sx = new Float32Array(count);
     this.sy = new Float32Array(count);
@@ -435,79 +623,61 @@ class MorphInstance {
     this.phase = new Float32Array(count);
     this.freq = new Float32Array(count);
     this.swirl = new Float32Array(count);
-    this.bucket = new Uint8Array(count);
 
-    for (let i = 0; i < count; i++) {
-      const s = srcPts[Math.floor((i / count) * srcPts.length)];
-      const d = dstPts[Math.floor((i / count) * dstPts.length)];
-
-      const r1 = Math.sin(i * 12.9898 + 4.1414) * 43758.5453;
-      const rand1 = r1 - Math.floor(r1);
-      const r2 = Math.sin(i * 78.233 + 1.9191) * 43758.5453;
-      const rand2 = r2 - Math.floor(r2);
-      const r3 = Math.sin(i * 39.425 + 9.2713) * 43758.5453;
-      const rand3 = r3 - Math.floor(r3);
-
-      const mx = (s.x + d.x) * 0.5;
-      const my = (s.y + d.y) * 0.5;
-      const angle = (rand1 - 0.5) * Math.PI * 2;
-      const burstRadius = 16 + rand2 * 40;
-
-      const normX = this.alignRight
-        ? clamp((totalW - this.padX - s.x) / Math.max(1, this.boxWidth), 0, 1)
-        : clamp((s.x - this.padX) / Math.max(1, this.boxWidth), 0, 1);
-
-      this.sx[i] = s.x;
-      this.sy[i] = s.y;
-      this.dx[i] = d.x;
-      this.dy[i] = d.y;
-      this.px[i] = s.x;
-      this.py[i] = s.y;
-      this.cx[i] = mx + Math.cos(angle) * burstRadius * 1.12 + dir * (9 + rand3 * 18);
-      this.cy[i] = my + Math.sin(angle) * burstRadius * 0.82 - (rand2 - 0.45) * 24;
-
-      this.delay[i] = normX * 0.16 + rand3 * 0.06;
-      this.size[i] = 1.05 + rand2 * 1.05;
-      this.phase[i] = rand1 * Math.PI * 2;
-      this.freq[i] = 2.1 + rand3 * 2.5;
-      this.swirl[i] = (rand2 - 0.5) * 16;
-      this.bucket[i] = rand1 < 0.22 ? 2 : rand1 < 0.72 ? 1 : 0;
+    for (let dst = 0; dst < count; dst++) {
+      const src = perm[dst];
+      this.sx[dst] = tSx[src];
+      this.sy[dst] = tSy[src];
+      this.dx[dst] = tDx[src];
+      this.dy[dst] = tDy[src];
+      this.px[dst] = tSx[src];
+      this.py[dst] = tSy[src];
+      this.cx[dst] = tCx[src];
+      this.cy[dst] = tCy[src];
+      this.delay[dst] = tDelay[src];
+      this.size[dst] = tSize[src];
+      this.phase[dst] = tPhase[src];
+      this.freq[dst] = tFreq[src];
+      this.swirl[dst] = tSwirl[src];
     }
   }
 
   _buildEmbers(dstPts) {
-    this.embers = [];
-    if (!dstPts.length) return;
-    const emberCount = 20;
-    for (let i = 0; i < emberCount; i++) {
-      const anchor = dstPts[Math.floor((i / emberCount) * dstPts.length)];
-      this.embers.push({
-        ax: anchor.x,
-        ay: anchor.y,
-        phase: Math.random() * Math.PI * 2,
-        speed: 0.9 + Math.random() * 1.25,
-        rx: 4 + Math.random() * 9,
-        ry: 5 + Math.random() * 13,
-        amber: i % 4 === 0,
-        size: 0.9 + Math.random() * 1.0,
-      });
+    if (!dstPts.length) {
+      this.emberCount = 0;
+      return;
+    }
+    this.emberCount = EMBER_COUNT;
+    for (let i = 0; i < EMBER_COUNT; i++) {
+      const anchorIdx = Math.floor((i / EMBER_COUNT) * dstPts.length);
+      this.emberAx[i] = dstPts.x[anchorIdx];
+      this.emberAy[i] = dstPts.y[anchorIdx];
+      this.emberPhase[i] = Math.random() * Math.PI * 2;
+      this.emberSpeed[i] = 0.9 + Math.random() * 1.25;
+      this.emberRx[i] = 4 + Math.random() * 9;
+      this.emberRy[i] = 5 + Math.random() * 13;
+      this.emberAmber[i] = i % 4 === 0 ? 1 : 0;
+      this.emberSize[i] = 0.9 + Math.random() * 1.0;
     }
   }
 
   update(dt) {
     if (this.reducedMotion || !this.isActive) return;
+    if (!this._inView && !this.isOracleFocused) return;
 
     this.time += dt;
 
     const diff = this.targetProgress - this.progress;
-    const baseSpeed = this.targetProgress > this.progress ? 1.65 : 1.85;
-    const tailScale = 0.35 + 0.65 * Math.min(1, Math.abs(diff) * 3.5);
-    const step = baseSpeed * tailScale * dt;
+    if (Math.abs(diff) > 0) {
+      const baseSpeed = this.targetProgress > this.progress ? 1.65 : 1.85;
+      const tailScale = 0.35 + 0.65 * Math.min(1, Math.abs(diff) * 3.5);
+      const step = baseSpeed * tailScale * dt;
 
-    if (Math.abs(diff) <= step) {
-      this.progress = this.targetProgress;
-    } else {
-      this.progress += Math.sign(diff) * step;
+      if (Math.abs(diff) <= step) {
+        this.progress = this.targetProgress;
+      } else {
+        this.progress += Math.sign(diff) * step;
+      }
     }
 
     if (this.progress <= 0.0005 && this.targetProgress === 0) {
@@ -549,7 +719,6 @@ class MorphInstance {
           : 1;
 
     if (swarmAlpha > 0.005 && this.count > 0) {
-      const n = this.count;
       const sx = this.sx, sy = this.sy;
       const dx = this.dx, dy = this.dy;
       const cx = this.cx, cy = this.cy;
@@ -559,8 +728,10 @@ class MorphInstance {
       const phase = this.phase;
       const freq = this.freq;
       const swirl = this.swirl;
-      const bucket = this.bucket;
-      const span = 0.64;
+      const dotX = this.shared.dotX;
+      const dotY = this.shared.dotY;
+      const dotS = this.shared.dotS;
+      const invSpan = 1 / 0.64;
       const nowT = this.time;
 
       ctx.save();
@@ -568,6 +739,10 @@ class MorphInstance {
       ctx.globalAlpha = swarmAlpha;
 
       for (let b = 0; b < 3; b++) {
+        const bStart = this.bucketStart[b];
+        const bEnd = this.bucketStart[b + 1];
+        if (bStart >= bEnd) continue;
+
         ctx.strokeStyle = BUCKET_STROKE[b];
         ctx.fillStyle = BUCKET_FILL[b];
         ctx.lineWidth = b === 1 ? 1.55 : 1.35;
@@ -575,11 +750,12 @@ class MorphInstance {
 
         ctx.beginPath();
         let hasStrokes = false;
+        let dotCount = 0;
 
-        for (let i = 0; i < n; i++) {
-          if (bucket[i] !== b) continue;
-
-          const t = smootherstep((p - delay[i]) / span);
+        for (let i = bStart; i < bEnd; i++) {
+          const d = delay[i];
+          if (p <= d) break; // sorted by delay within bucket
+          const t = smootherstep((p - d) * invSpan);
           if (t <= 0.003 || t >= 0.997) continue;
           const inv = 1 - t;
 
@@ -602,8 +778,10 @@ class MorphInstance {
             ctx.lineTo(x, y);
             hasStrokes = true;
           } else {
-            const sz = size[i] * (1 + energy * 0.45);
-            ctx.fillRect(x - sz * 0.5, y - sz * 0.5, sz, sz);
+            dotX[dotCount] = x;
+            dotY[dotCount] = y;
+            dotS[dotCount] = size[i] * (1 + energy * 0.45);
+            dotCount++;
           }
 
           px[i] = x;
@@ -611,26 +789,35 @@ class MorphInstance {
         }
 
         if (hasStrokes) ctx.stroke();
+
+        if (dotCount > 0) {
+          ctx.beginPath();
+          for (let k = 0; k < dotCount; k++) {
+            const sz = dotS[k];
+            ctx.rect(dotX[k] - sz * 0.5, dotY[k] - sz * 0.5, sz, sz);
+          }
+          ctx.fill();
+        }
       }
 
       ctx.restore();
     }
 
-    if (p > 0.80) {
+    if (p > 0.80 && this.emberCount > 0) {
       const emberAlpha = smootherstep((p - 0.80) / 0.20);
+      const cyanSprite = this.shared.emberCyan;
+      const amberSprite = this.shared.emberAmber;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < this.embers.length; i++) {
-        const e = this.embers[i];
-        const ph = this.time * e.speed + e.phase;
-        const ex = e.ax + Math.cos(ph) * e.rx;
-        const ey = e.ay + Math.sin(ph * 1.3) * e.ry - 4;
+      for (let i = 0; i < this.emberCount; i++) {
+        const ph = this.time * this.emberSpeed[i] + this.emberPhase[i];
+        const ex = this.emberAx[i] + Math.cos(ph) * this.emberRx[i];
+        const ey = this.emberAy[i] + Math.sin(ph * 1.3) * this.emberRy[i] - 4;
         const pulse = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(ph * 2.1));
+        const r = this.emberSize[i];
+        const diam = r * 2.46;
         ctx.globalAlpha = emberAlpha * pulse * 0.72;
-        ctx.fillStyle = e.amber ? '#fb923c' : '#38bdf8';
-        ctx.beginPath();
-        ctx.arc(ex, ey, e.size, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.drawImage(this.emberAmber[i] ? amberSprite : cyanSprite, ex - diam * 0.5, ey - diam * 0.5, diam, diam);
       }
       ctx.restore();
     }
@@ -647,6 +834,16 @@ class MorphInstance {
     if (this.lockTagEl && this.lockTagEl.parentNode) {
       this.lockTagEl.parentNode.removeChild(this.lockTagEl);
     }
+    if (this.srcSprite) {
+      this.srcSprite.width = 0;
+      this.srcSprite.height = 0;
+      this.srcSprite = null;
+    }
+    if (this.dstSprite) {
+      this.dstSprite.width = 0;
+      this.dstSprite.height = 0;
+      this.dstSprite = null;
+    }
     this.nameEl.classList.remove('is-canvas-ready', 'has-swarm');
     this.isCanvasReady = false;
     this.isActive = false;
@@ -658,6 +855,21 @@ export class SwarmTextMorph {
     this.modelMap = modelMap;
     this.instances = [];
     this._resizeTimer = null;
+    this._idleHandle = null;
+    this._observer = null;
+    this._instByEl = new Map();
+
+    // Shared scratch canvas, dot batch buffers, and ember sprites across all lab instances
+    const scratch = document.createElement('canvas');
+    this._shared = {
+      scratch,
+      scratchCtx: scratch.getContext('2d', { willReadFrequently: true }),
+      dotX: new Float32Array(MAX_MORPH_PTS),
+      dotY: new Float32Array(MAX_MORPH_PTS),
+      dotS: new Float32Array(MAX_MORPH_PTS),
+      emberCyan: createEmberSprite('#38bdf8'),
+      emberAmber: createEmberSprite('#fb923c'),
+    };
 
     const handleUserInteract = (activeInst) => {
       for (let i = 0; i < this.instances.length; i++) {
@@ -678,12 +890,53 @@ export class SwarmTextMorph {
       if (!targetModel) return;
 
       const alignRight = Boolean(linkEl.closest('.zone-right'));
-      this.instances.push(new MorphInstance(linkEl, nameEl, targetModel, alignRight, handleUserInteract));
+      const inst = new MorphInstance(linkEl, nameEl, targetModel, alignRight, handleUserInteract, this._shared);
+      this.instances.push(inst);
+      this._instByEl.set(linkEl, inst);
     });
 
-    const sampleAll = () => {
+    if (typeof IntersectionObserver !== 'undefined') {
+      this._observer = new IntersectionObserver(
+        (entries) => {
+          for (let i = 0; i < entries.length; i++) {
+            const entry = entries[i];
+            const inst = this._instByEl.get(entry.target);
+            if (!inst) continue;
+            inst._inView = entry.isIntersecting;
+            if (entry.isIntersecting && !inst.isCanvasReady && this._fontsReady) {
+              inst.sample(false);
+            }
+          }
+        },
+        { rootMargin: '250px 0px' }
+      );
       for (let i = 0; i < this.instances.length; i++) {
-        this.instances[i].sample();
+        this._observer.observe(this.instances[i].linkEl);
+      }
+    }
+
+    this._fontsReady = false;
+    const sampleAll = () => {
+      this._fontsReady = true;
+      const list = this.instances;
+      // Pass 1: Clear widths (pure writes)
+      for (let i = 0; i < list.length; i++) {
+        if (list[i]._inView || list[i].isCanvasReady || list[i].isOracleFocused) {
+          list[i]._prepareMeasure();
+        }
+      }
+      // Pass 2: Read styles & rects (1 forced layout total instead of 10)
+      const metrics = new Array(list.length);
+      for (let i = 0; i < list.length; i++) {
+        if (list[i]._inView || list[i].isCanvasReady || list[i].isOracleFocused) {
+          metrics[i] = list[i]._readMetrics();
+        }
+      }
+      // Pass 3: Apply widths, resize canvases, render resting srcSprite (morph stays lazy)
+      for (let i = 0; i < list.length; i++) {
+        if (metrics[i]) {
+          list[i]._applyMetrics(metrics[i], false);
+        }
       }
     };
 
@@ -724,6 +977,7 @@ export class SwarmTextMorph {
   }
 
   update(dt) {
+    if (typeof document !== 'undefined' && document.hidden) return;
     for (let i = 0; i < this.instances.length; i++) {
       this.instances[i].update(dt);
     }
@@ -732,8 +986,21 @@ export class SwarmTextMorph {
   destroy() {
     window.removeEventListener('resize', this._onResize);
     clearTimeout(this._resizeTimer);
+    if (this._observer) {
+      this._observer.disconnect();
+      this._observer = null;
+    }
+    this._instByEl.clear();
     this.instances.forEach((inst) => inst.destroy());
     this.instances = [];
+    if (this._shared) {
+      this._shared.scratch.width = 0;
+      this._shared.scratch.height = 0;
+      this._shared.emberCyan.width = 0;
+      this._shared.emberCyan.height = 0;
+      this._shared.emberAmber.width = 0;
+      this._shared.emberAmber.height = 0;
+    }
   }
 }
 
