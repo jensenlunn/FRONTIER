@@ -1,9 +1,18 @@
+import '@fontsource/syne/latin-700.css';
+import '@fontsource/syne/latin-800.css';
+import '@fontsource/plus-jakarta-sans/latin-400.css';
+import '@fontsource/plus-jakarta-sans/latin-500.css';
+import '@fontsource/plus-jakarta-sans/latin-600.css';
+import '@fontsource/jetbrains-mono/latin-400.css';
+import '@fontsource/jetbrains-mono/latin-500.css';
 import './styles/main.css';
+import './styles/entry.css';
 import { AetherScene } from './scene/AetherScene.js';
 import { InteractionEngine } from './ui/InteractionEngine.js';
 import { SwarmTextMorph } from './ui/SwarmTextMorph.js';
 import { MagneticScrollController } from './ui/MagneticScrollController.js';
 import { OracleCommand } from './ui/OracleCommand.js';
+import { EntryReveal } from './ui/EntryReveal.js';
 import { FLAGSHIP_MODELS, LAST_CHECKED } from './data/flagshipModels.js';
 
 // Free-flowing, unhurried autonomous rhythms (seconds)
@@ -21,14 +30,26 @@ function boot() {
   const canvasHost = document.getElementById('webgl-canvas');
   if (!canvasHost) return;
 
-  const scene = new AetherScene(canvasHost);
+  let scene = null;
+  try {
+    scene = new AetherScene(canvasHost);
+    // Pre-compile shaders behind the entry curtain so the reveal wave never stutters
+    if (scene.renderer && scene.scene && scene.camera) {
+      try {
+        scene.renderer.compile(scene.scene, scene.camera);
+      } catch (_) {}
+    }
+  } catch (_) {
+    scene = null;
+  }
+
   const interaction = new InteractionEngine();
   const swarmText = new SwarmTextMorph(FLAGSHIP_MODELS);
   const magneticScroll = new MagneticScrollController();
   let locateTimer = null;
 
   // Zero-card Frontier Oracle (Cloudflare Workers AI + Qdrant Cloud)
-  new OracleCommand({
+  const oracle = new OracleCommand({
     onLocate: ({ lab, stage }) => {
       if (locateTimer) {
         clearTimeout(locateTimer);
@@ -36,14 +57,18 @@ function boot() {
       }
       const targetStage = stage === 2 ? 2 : 1;
       magneticScroll.glideToStage(targetStage);
-      scene.triggerPulse();
+      if (scene) scene.triggerPulse();
       locateTimer = setTimeout(() => {
         locateTimer = null;
-        scene.triggerPulse();
+        if (scene) scene.triggerPulse();
         swarmText.focusLab(lab, 6200);
       }, 380);
     },
   });
+
+  // Coordinate self-hosted font + WebGL first-frame readiness -> radial flow-light entry reveal
+  const entryReveal = new EntryReveal({ hasWebGL: Boolean(scene), aura: oracle.aura });
+  entryReveal.start();
 
   let isBlueprint = false;
   let activeFormation = 0;
@@ -172,7 +197,7 @@ function boot() {
   // Frame loop bridge — Pure, free-flowing autonomous 3D world + scroll choreography
   interaction.onUpdate((state, dt) => {
     magneticScroll.tick(dt);
-    scene.setScrollProgress(state.scroll);
+    if (scene) scene.setScrollProgress(state.scroll);
     updateScrollFades(dt, state.scroll);
     swarmText.update(dt);
 
@@ -193,14 +218,14 @@ function boot() {
     const lissY = Math.cos(shaderPhase * 0.26) * 0.32 - 0.1;
     const activePx = state.pointer.x + (lissX - state.pointer.x) * autoPointerBlend;
     const activePy = state.pointer.y + (lissY - state.pointer.y) * autoPointerBlend;
-    scene.setPointer(activePx, activePy);
+    if (scene) scene.setPointer(activePx, activePy);
 
     // 1. Free-flowing 4-formation particle murmuration
     formationTimer += dt;
     if (formationTimer >= FORMATION_INTERVAL) {
       formationTimer = 0;
       activeFormation = (activeFormation + 1) % 4;
-      scene.setFormation(activeFormation);
+      if (scene) scene.setFormation(activeFormation);
     }
 
     // 2. Organic Obsidian <-> Blueprint dissolve
@@ -209,25 +234,29 @@ function boot() {
     if (blueprintTimer >= bpHold) {
       blueprintTimer = 0;
       isBlueprint = !isBlueprint;
-      scene.setBlueprintMode(isBlueprint);
+      if (scene) scene.setBlueprintMode(isBlueprint);
     }
 
     // 3. Soft breathing radial wave
     pulseTimer += dt;
     if (pulseTimer >= PULSE_INTERVAL) {
       pulseTimer = 0;
-      scene.triggerPulse();
+      if (scene) scene.triggerPulse();
     }
 
     // 4. Continuous organic optics breathing
-    scene.setParams({
-      turbulence: 0.50 + Math.sin(shaderPhase * 0.32) * 0.28,
-      iridescence: 1.05 + Math.cos(shaderPhase * 0.24) * 0.45,
-      rippleStrength: 1.05 + Math.sin(shaderPhase * 0.20 + 1.2) * 0.38,
-    });
+    if (scene) {
+      scene.setParams({
+        turbulence: 0.50 + Math.sin(shaderPhase * 0.32) * 0.28,
+        iridescence: 1.05 + Math.cos(shaderPhase * 0.24) * 0.45,
+        rippleStrength: 1.05 + Math.sin(shaderPhase * 0.20 + 1.2) * 0.38,
+      });
+    }
   });
 
-  window.addEventListener('resize', () => scene.resize());
+  window.addEventListener('resize', () => {
+    if (scene) scene.resize();
+  });
 }
 
 if (document.readyState === 'loading') {

@@ -33,6 +33,7 @@ uniform float uVisibility;  // [0.0..1.0] — 0.0 closed/transparent, 1.0 open
 uniform float uOpenWave;        // [0.0..1.0] — decaying pulse: 1.0 on open -> 0.0 over 1250ms
 uniform float uCloseWave;       // [0.0..1.0] — decaying pulse: 1.0 on close -> 0.0 over 920ms
 uniform float uSubmitWave;      // [0.0..1.0] — decaying pulse: 1.0 on submit -> 0.0 over 1150ms
+uniform float uIntroWave;       // [0.0..1.0] — decaying one-shot entry reveal wave from top-right dot
 uniform vec2  uOrigin;          // Trigger center in CSS px (DOM top-left coordinates)
 uniform vec2  uSubmitOrigin;    // Live text caret (caretX, caretY) in DOM top-left CSS px
 uniform float uSubmitBaseInten; // Intensity snapshot at submit time for causal edge surge
@@ -81,7 +82,10 @@ float edgeFalloff(float dPx, float widthPx) {
 
 void main() {
   float vis = clamp(uVisibility, 0.0, 1.0);
-  if (vis <= 0.001) {
+  float introW = clamp(uIntroWave, 0.0, 1.0);
+  float introWeight = (introW > 0.001) ? (1.0 - smoothstep(0.0, 0.08, vis)) : 0.0;
+  bool introOnly = (introWeight > 0.001);
+  if (vis <= 0.0005 && introW <= 0.001) {
     gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
     return;
   }
@@ -178,13 +182,60 @@ void main() {
   vec3 cBloom = siriPalette(huePhase + 0.14);
   vec3 baseCol = mix(cBloom, cEdge, coreGlow * 0.65 + 0.35);
 
-  // Luminous silk intensity (ambient: 0.46 | active: 0.88)
+  // Luminous silk intensity (ambient: 0.46 | active: 0.88); suppressed during one-shot intro reveal
   float peakAlpha = mix(0.46, 0.88, effInten);
-  float alpha = edgeMask * peakAlpha;
-  vec3 col = baseCol * (0.94 + 0.10 * coreGlow) * alpha;
+  float alpha = introOnly ? 0.0 : (edgeMask * peakAlpha);
+  vec3 col = introOnly ? vec3(0.0) : (baseCol * (0.94 + 0.10 * coreGlow) * alpha);
 
-  // Origin-anchored outward radial light bloom (uOpenWave: 1.0 -> 0.0 over 1250ms)
-  if (openW > 0.001) {
+  // One-shot page-entry radial flow-light wave (uIntroWave: 1.0 -> 0.0, zero persistent border glow)
+  if (introOnly) {
+    float prog = clamp(1.0 - introW, 0.0, 1.0);
+    float rem = max(1.0 - prog, 0.0);
+    float quadOut = 1.0 - rem * rem;
+    float sCurve = prog * prog * (3.0 - 2.0 * prog);
+    float easeOut = mix(sCurve, quadOut, 0.58);
+
+    vec2 originCss = vec2(uOrigin.x, resCss.y - uOrigin.y);
+    vec2 farCorner = max(abs(originCss), abs(resCss - originCss));
+    float maxDist = max(length(farCorner), 1.0);
+    float dOrig = length(fragCss - originCss);
+
+    float waveR = easeOut * maxDist * 1.20;
+    float waveW = max(mix(0.14, 0.28, easeOut) * maxDist, 1.0);
+
+    float sFront = (dOrig - waveR) / waveW;
+    float frontGlow = exp(-sFront * sFront * 1.55);
+    float washMask = 1.0 - smoothstep(waveR - waveW * 0.54, waveR + waveW * 0.48, dOrig);
+    float fadeIn = smoothstep(0.0, 0.08, prog);
+    float frontEnv = fadeIn * pow(max(rem, 0.0001), 1.12) * step(0.0005, rem);
+    float washEnv = fadeIn * pow(max(rem, 0.0001), 1.60) * step(0.0005, rem);
+
+    // Brief ignition spark right at the top-right orb (0-22% of wave)
+    float sparkNorm = clamp(prog / 0.22, 0.0, 1.0);
+    float sparkEnv = smoothstep(0.0, 0.20, sparkNorm) * (1.0 - smoothstep(0.32, 1.0, sparkNorm));
+    float sparkR = mix(14.0, 44.0, sparkNorm) * scale;
+    float sSpark = dOrig / max(sparkR, 1.0);
+    float sparkAlpha = exp(-sSpark * sSpark * 1.50) * sparkEnv * 0.52;
+
+    // Transient perimeter kiss as the reveal wave reaches the viewport edges
+    float edgeArrival = smoothstep(dOrig - waveW * 1.05, dOrig + waveW * 0.35, waveR);
+    float edgeKissEnv = edgeArrival * pow(max(rem, 0.0001), 1.35) * step(0.0005, rem);
+    float edgeKissAlpha = edgeFalloff(dPerimPx, 28.0 * scale) * edgeKissEnv * 0.32;
+
+    float radNorm = dOrig / maxDist;
+    vec3 cBloomWave = siriPalette(huePhase + 0.20 * prog + 0.34 * radNorm);
+    vec3 cWash = siriPalette(huePhase + 0.08 + 0.24 * radNorm);
+    vec3 cSpark = min(siriPalette(huePhase + 0.28) * 1.18, vec3(1.0));
+
+    float waveAlpha = frontGlow * frontEnv * 0.44;
+    float washAlpha = washMask * washEnv * 0.16;
+
+    col = min(cBloomWave * 1.14, vec3(1.0)) * waveAlpha
+        + cWash * washAlpha
+        + cSpark * sparkAlpha
+        + baseCol * edgeKissAlpha;
+    alpha = waveAlpha + washAlpha + sparkAlpha + edgeKissAlpha;
+  } else if (openW > 0.001) {
     float prog = clamp(1.0 - openW, 0.0, 1.0);
     float rem = max(1.0 - prog, 0.0);
 
@@ -330,9 +381,14 @@ void main() {
     alpha += waveAlpha + washAlpha + igniteAlpha + sparkAlpha;
   }
 
-  // Strict premultiplied-alpha invariant (rgb <= alpha)
-  alpha = clamp(alpha * vis, 0.0, 1.0);
-  col = clamp(col * vis, 0.0, alpha);
+  // Strict premultiplied-alpha invariant with hue preservation (rgb <= alpha)
+  float effVis = introOnly ? introWeight : vis;
+  alpha = clamp(alpha * effVis, 0.0, 1.0);
+  col = max(col * effVis, vec3(0.0));
+  float maxC = max(col.r, max(col.g, col.b));
+  if (maxC > alpha && maxC > 0.0001) {
+    col *= (alpha / maxC);
+  }
 
   gl_FragColor = vec4(col, alpha);
 }
@@ -343,6 +399,7 @@ const ACTIVE_INTENSITY = 1.0;
 const OPEN_WAVE_DURATION_MS = 1250;
 const CLOSE_WAVE_DURATION_MS = 920;
 const SUBMIT_WAVE_DURATION_MS = 1150;
+const INTRO_WAVE_DURATION_MS = 920;
 const PHASE_WRAP = 628.3185307;
 
 export class OracleAura {
@@ -363,6 +420,11 @@ export class OracleAura {
     this._openWaveStartMs = -1;
     this._closeWaveStartMs = -1;
     this._submitWaveStartMs = -1;
+    this._introWaveStartMs = -1;
+    this._introWaveDurationMs = INTRO_WAVE_DURATION_MS;
+    this._introMaxDist = 1.0;
+    this._introOnProgress = null;
+    this._introOnComplete = null;
     this._closeStartVis = 1.0;
     this._originX = -1;
     this._originY = -1;
@@ -387,6 +449,7 @@ export class OracleAura {
         this._openWaveStartMs = -1;
         this._closeWaveStartMs = -1;
         this._submitWaveStartMs = -1;
+        this.cancelIntroWave({ silent: false });
       }
     };
 
@@ -454,6 +517,7 @@ export class OracleAura {
       uOpenWave: gl.getUniformLocation(program, 'uOpenWave'),
       uCloseWave: gl.getUniformLocation(program, 'uCloseWave'),
       uSubmitWave: gl.getUniformLocation(program, 'uSubmitWave'),
+      uIntroWave: gl.getUniformLocation(program, 'uIntroWave'),
       uOrigin: gl.getUniformLocation(program, 'uOrigin'),
       uSubmitOrigin: gl.getUniformLocation(program, 'uSubmitOrigin'),
       uSubmitBaseInten: gl.getUniformLocation(program, 'uSubmitBaseInten'),
@@ -490,9 +554,14 @@ export class OracleAura {
     }
   }
 
+  get isReady() {
+    return Boolean(this.gl && !this._contextLost);
+  }
+
   _handleContextLost(e) {
     e.preventDefault();
     this._contextLost = true;
+    this.cancelIntroWave({ silent: false });
     this._stopLoop();
   }
 
@@ -575,7 +644,34 @@ export class OracleAura {
     }
   }
 
+  cancelIntroWave({ silent = true } = {}) {
+    const cb = silent ? null : this._introOnComplete;
+    this._introWaveStartMs = -1;
+    this._introOnProgress = null;
+    this._introOnComplete = null;
+    if (typeof cb === 'function') {
+      try { cb(); } catch (_) {}
+    }
+  }
+
+  triggerIntroWave(origin, { durationMs = INTRO_WAVE_DURATION_MS, onProgress = null, onComplete = null } = {}) {
+    if (this._reducedMotion || !this.gl || this._contextLost) return false;
+    this._resize();
+    this._setOrigin(origin);
+    this._introWaveDurationMs = Math.max(200, Number(durationMs) || INTRO_WAVE_DURATION_MS);
+    this._introOnProgress = onProgress;
+    this._introOnComplete = onComplete;
+    this._openWaveStartMs = -1;
+    this._closeWaveStartMs = -1;
+    this._submitWaveStartMs = -1;
+    // Sentinel 0: latched to the first rAF timestamp in _frame() so elapsed is never negative
+    this._introWaveStartMs = 0;
+    this._ensureLoop();
+    return true;
+  }
+
   triggerActivationWave(origin) {
+    this.cancelIntroWave({ silent: false });
     if (this._reducedMotion) return;
     this._setOrigin(origin);
     this._closeWaveStartMs = -1;
@@ -689,6 +785,22 @@ export class OracleAura {
       }
     }
 
+    // Decaying one-shot page-entry reveal wave (1.0 -> 0.0)
+    let introWave = 0.0;
+    let introCompleted = false;
+    if (!this._reducedMotion && this._introWaveStartMs >= 0) {
+      if (this._introWaveStartMs === 0) {
+        this._introWaveStartMs = nowMs;
+      }
+      const elapsed = Math.max(0, nowMs - this._introWaveStartMs);
+      if (elapsed < this._introWaveDurationMs) {
+        introWave = 1.0 - elapsed / this._introWaveDurationMs;
+      } else {
+        this._introWaveStartMs = -1;
+        introCompleted = true;
+      }
+    }
+
     const gl = this.gl;
     const u = this.uniforms;
     gl.uniform1f(u.uTime, this._phase);
@@ -705,16 +817,36 @@ export class OracleAura {
     gl.uniform1f(u.uOpenWave, openWave);
     gl.uniform1f(u.uCloseWave, closeWave);
     gl.uniform1f(u.uSubmitWave, submitWave);
+    gl.uniform1f(u.uIntroWave, introWave);
     gl.uniform2f(u.uOrigin, ox, oy);
     gl.uniform2f(u.uSubmitOrigin, sx, sy);
     gl.uniform1f(u.uSubmitBaseInten, this._submitBaseInten);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
+    if (introWave > 0.001 && typeof this._introOnProgress === 'function') {
+      const prog = Math.min(Math.max(1.0 - introWave, 0.0), 1.0);
+      const rem = 1.0 - prog;
+      const quadOut = 1.0 - rem * rem;
+      const sCurve = prog * prog * (3.0 - 2.0 * prog);
+      const easeOut = sCurve + (quadOut - sCurve) * 0.58;
+      const farX = Math.max(ox, cssW - ox);
+      const farY = Math.max(oy, cssH - oy);
+      const liveMaxDist = Math.max(Math.hypot(farX, farY), 1.0);
+      this._introOnProgress({ prog, easeOut, maxDist: liveMaxDist, originX: ox, originY: oy });
+    } else if (introCompleted) {
+      const cb = this._introOnComplete;
+      this._introOnProgress = null;
+      this._introOnComplete = null;
+      if (typeof cb === 'function') cb();
+    }
+
     if (
-      this._curVisibility > 0.002 ||
+      this._curVisibility > 0.0005 ||
       this._targetVisibility > 0.0 ||
+      openWave > 0.001 ||
       closeWave > 0.001 ||
-      submitWave > 0.001
+      submitWave > 0.001 ||
+      introWave > 0.001
     ) {
       this._rafId = requestAnimationFrame(this._onFrame);
     } else {

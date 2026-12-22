@@ -4,9 +4,149 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FRONTIER — AI Portal</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      var root = document.documentElement;
+      try {
+        if (sessionStorage.getItem('frontier_entered') === '1') {
+          root.dataset.entry = 'revealed';
+          return;
+        }
+      } catch (_) {}
+      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduced) {
+        root.dataset.entry = 'revealed';
+        return;
+      }
+      root.dataset.entry = 'boot';
+      window.__frontierEntryStart = performance.now();
+      window.__frontierEntryWatchdog = setTimeout(function () {
+        if (root.dataset.entry !== 'revealed') {
+          root.dataset.entry = 'revealed';
+          var m = document.querySelector('main');
+          if (m) m.inert = false;
+          var c = document.getElementById('entry-curtain');
+          if (c && c.parentNode) c.parentNode.removeChild(c);
+        }
+      }, 2400);
+    })();
+  </script>
+  <noscript><style>#entry-curtain{display:none!important;}.frontier-wordmark,.oracle-tip{opacity:1!important;pointer-events:auto!important;}</style></noscript>
+  <style>
+    /* Critical t=0ms entry curtain & top-right luminous dot (prevents raw-HTML flash before JS/CSS) */
+    html, body {
+      margin: 0;
+      background: #04070c;
+    }
+    .entry-curtain {
+      position: fixed;
+      inset: 0;
+      z-index: 35;
+      background: #04070c;
+      pointer-events: auto;
+      opacity: 1;
+    }
+    html[data-entry="revealed"] .entry-curtain {
+      display: none;
+    }
+    html[data-entry="boot"] .hud-top,
+    html[data-entry="ready"] .hud-top,
+    html[data-entry="expanding"] .hud-top,
+    html[data-entry="reduced"] .hud-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 38;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding: max(20px, env(safe-area-inset-top)) max(clamp(20px, 5vw, 64px), env(safe-area-inset-right)) 16px max(clamp(20px, 5vw, 64px), env(safe-area-inset-left));
+      pointer-events: none;
+    }
+    html[data-entry="boot"] .oracle-trigger,
+    html[data-entry="ready"] .oracle-trigger,
+    html[data-entry="expanding"] .oracle-trigger,
+    html[data-entry="reduced"] .oracle-trigger {
+      position: relative;
+      appearance: none;
+      border: none;
+      background: transparent;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 10px 4px;
+      margin: -10px -4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      pointer-events: auto;
+    }
+    html[data-entry="boot"] .oracle-dot,
+    html[data-entry="ready"] .oracle-dot,
+    html[data-entry="expanding"] .oracle-dot,
+    html[data-entry="reduced"] .oracle-dot {
+      position: relative;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      overflow: hidden;
+      box-shadow:
+        0 0 10px rgba(141, 159, 255, 0.56),
+        0 0 20px rgba(79, 172, 254, 0.30);
+    }
+    html[data-entry="boot"] .oracle-dot::before,
+    html[data-entry="ready"] .oracle-dot::before,
+    html[data-entry="expanding"] .oracle-dot::before,
+    html[data-entry="reduced"] .oracle-dot::before {
+      content: '';
+      position: absolute;
+      inset: -35%;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, #bc82f3, #8d9fff, #4facfe, #f5b9ea, #ff6778, #ffba71, #bc82f3);
+      animation: oracle-orb-spin 7.5s linear infinite;
+    }
+    html[data-entry="boot"] .oracle-dot::after,
+    html[data-entry="ready"] .oracle-dot::after,
+    html[data-entry="expanding"] .oracle-dot::after,
+    html[data-entry="reduced"] .oracle-dot::after {
+      content: '';
+      position: absolute;
+      inset: 1.5px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.80), rgba(255, 255, 255, 0.08) 58%, transparent 100%);
+    }
+    @keyframes oracle-orb-spin {
+      to { transform: rotate(360deg); }
+    }
+    html[data-entry="boot"] .frontier-wordmark,
+    html[data-entry="ready"] .frontier-wordmark {
+      display: inline-flex;
+      align-items: baseline;
+      min-width: 96px;
+      opacity: 0;
+      pointer-events: none;
+    }
+    html[data-entry="boot"] .frontier-ai-track,
+    html[data-entry="ready"] .frontier-ai-track {
+      display: inline-grid;
+      grid-template-columns: 0fr !important;
+      overflow: hidden;
+    }
+    html[data-entry="boot"] .oracle-tip,
+    html[data-entry="ready"] .oracle-tip {
+      opacity: 0;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html[data-entry="boot"] .oracle-dot::before,
+      html[data-entry="ready"] .oracle-dot::before,
+      html[data-entry="reduced"] .oracle-dot::before {
+        animation: none;
+      }
+    }
+  </style>
 </head>
 <body>
   <div id="webgl-canvas" aria-hidden="true"></div>
@@ -15,6 +155,9 @@
   <div class="scroll-rail" aria-hidden="true">
     <div id="scroll-progress-fill"></div>
   </div>
+
+  <!-- Initial dark veil swept away by the top-right luminous wavefront once fonts & WebGL are ready -->
+  <div class="entry-curtain" id="entry-curtain" aria-hidden="true"></div>
 
   <header class="hud-top">
     <button class="oracle-trigger" id="oracle-trigger" type="button" aria-label="FRONTIER AI" aria-haspopup="dialog" aria-expanded="false" aria-controls="oracle-veil" aria-describedby="oracle-tip" aria-keyshortcuts="/ Meta+K Control+K">
