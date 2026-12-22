@@ -80,6 +80,7 @@ function boot() {
   let autoPointerBlend = 1.0;
 
   const hudScrollFill = document.getElementById('scroll-progress-fill');
+  let lastHudScrollKey = '';
 
   // Hydrate bottom horizon footer with daily verified date from flagshipModels.js
   const checkedDateEl = document.getElementById('registry-checked-date');
@@ -116,19 +117,57 @@ function boot() {
     });
   }
 
-  // Bidirectional scroll-linked fade-in / fade-out nodes (zero scroll-hijacking)
+  // Bidirectional scroll-linked fade-in / fade-out nodes (zero scroll-hijacking, zero per-frame layout thrash)
   const fadeNodes = Array.from(document.querySelectorAll('[data-scroll-fade]')).map((el) => ({
     el,
     kind: el.dataset.scrollFade || 'item',
     curO: el.dataset.scrollFade === 'hero' ? 1 : 0,
     curY: el.dataset.scrollFade === 'hero' ? 0 : 24,
     curBlur: el.dataset.scrollFade === 'hero' ? 0 : 4,
+    docCenterY: 0,
+    wO: NaN,
+    wY: NaN,
+    wBlur: NaN,
+    wHidden: null,
   }));
 
-  function updateScrollFades(dt, scrollNorm) {
-    const vh = Math.max(1, window.innerHeight);
+  let cachedVh = Math.max(1, window.innerHeight);
+  let lastFadeSy = -1;
+  let lastFadeNorm = -1;
+  let fadesSettled = false;
+
+  function measureFadeLayout() {
+    cachedVh = Math.max(1, window.innerHeight);
     const sy = window.scrollY;
+    for (let i = 0; i < fadeNodes.length; i++) {
+      const node = fadeNodes[i];
+      if (node.kind === 'hero') continue;
+      const rect = node.el.getBoundingClientRect();
+      // Store layout-neutral document-space vertical center so frames need 0 getBoundingClientRect() calls
+      node.docCenterY = rect.top - node.curY + rect.height * 0.5 + sy;
+    }
+    fadesSettled = false;
+  }
+
+  measureFadeLayout();
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(measureFadeLayout).catch(() => {});
+  }
+  if (typeof ResizeObserver === 'function' && document.body) {
+    const fadeRo = new ResizeObserver(measureFadeLayout);
+    fadeRo.observe(document.body);
+  }
+
+  function updateScrollFades(dt, scrollNorm) {
+    const sy = window.scrollY;
+    const scrollMoved = sy !== lastFadeSy || Math.abs(scrollNorm - lastFadeNorm) > 0.0001;
+    if (!scrollMoved && fadesSettled) return;
+    lastFadeSy = sy;
+    lastFadeNorm = scrollNorm;
+
+    const vh = cachedVh;
     const damp = 1 - Math.exp(-11.0 * dt);
+    let allSettled = true;
 
     for (let i = 0; i < fadeNodes.length; i++) {
       const node = fadeNodes[i];
@@ -143,9 +182,7 @@ function boot() {
         targetY = -easeOut * 34;
         targetBlur = easeOut * 5.5;
       } else {
-        const rect = node.el.getBoundingClientRect();
-        // Neutralize current transform offset so threshold math stays jitter-free
-        const cy = rect.top - node.curY + rect.height * 0.5;
+        const cy = node.docCenterY - sy;
         const ny = cy / vh;
 
         if (node.kind === 'footer') {
@@ -163,15 +200,40 @@ function boot() {
         }
       }
 
-      node.curO += (targetO - node.curO) * damp;
-      node.curY += (targetY - node.curY) * damp;
-      node.curBlur += (targetBlur - node.curBlur) * damp;
+      const dO = targetO - node.curO;
+      const dY = targetY - node.curY;
+      const dB = targetBlur - node.curBlur;
+      if (Math.abs(dO) > 0.0008 || Math.abs(dY) > 0.015 || Math.abs(dB) > 0.015) {
+        node.curO += dO * damp;
+        node.curY += dY * damp;
+        node.curBlur += dB * damp;
+        allSettled = false;
+      } else {
+        node.curO = targetO;
+        node.curY = targetY;
+        node.curBlur = targetBlur;
+      }
 
-      node.el.style.setProperty('--scroll-o', node.curO.toFixed(3));
-      node.el.style.setProperty('--scroll-y', `${node.curY.toFixed(2)}px`);
-      node.el.style.setProperty('--scroll-blur', `${node.curBlur.toFixed(2)}px`);
-      node.el.classList.toggle('scroll-hidden', node.curO < 0.08);
+      if (Math.abs(node.curO - node.wO) > 0.0005 || Number.isNaN(node.wO)) {
+        node.wO = node.curO;
+        node.el.style.setProperty('--scroll-o', node.curO.toFixed(3));
+        const hidden = node.curO < 0.08;
+        if (hidden !== node.wHidden) {
+          node.wHidden = hidden;
+          node.el.classList.toggle('scroll-hidden', hidden);
+        }
+      }
+      if (Math.abs(node.curY - node.wY) > 0.01 || Number.isNaN(node.wY)) {
+        node.wY = node.curY;
+        node.el.style.setProperty('--scroll-y', `${node.curY.toFixed(2)}px`);
+      }
+      if (Math.abs(node.curBlur - node.wBlur) > 0.01 || Number.isNaN(node.wBlur)) {
+        node.wBlur = node.curBlur;
+        node.el.style.setProperty('--scroll-blur', `${node.curBlur.toFixed(2)}px`);
+      }
     }
+
+    fadesSettled = allSettled;
   }
 
   // Interruptible silky anchor nav aligned with the 4-stage magnetic controller
@@ -202,7 +264,11 @@ function boot() {
     swarmText.update(dt);
 
     if (hudScrollFill) {
-      hudScrollFill.style.transform = `scaleX(${state.scroll.toFixed(4)})`;
+      const fillKey = state.scroll.toFixed(4);
+      if (fillKey !== lastHudScrollKey) {
+        lastHudScrollKey = fillKey;
+        hudScrollFill.style.transform = `scaleX(${fillKey})`;
+      }
     }
 
     if (state.pointerVelocity > 0.015) {
@@ -255,6 +321,7 @@ function boot() {
   });
 
   window.addEventListener('resize', () => {
+    measureFadeLayout();
     if (scene) scene.resize();
   });
 }
