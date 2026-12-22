@@ -114,11 +114,18 @@ main {
   opacity: calc(var(--scroll-o, 1) * var(--hover-o, 1));
   transform: translate3d(0, var(--scroll-y, 0px), 0);
   filter: blur(var(--scroll-blur, 0px));
-  will-change: opacity, transform, filter;
+  will-change: opacity, transform;
 }
 
 [data-scroll-fade].scroll-hidden {
   pointer-events: none !important;
+  will-change: auto;
+  filter: none;
+}
+
+.scroll-hidden .registry-pulse::after,
+.scroll-hidden .oracle-lock-dot::after {
+  animation-play-state: paused;
 }
 
 /* Section 1: Open Vista — Balanced Bottom-Left FRONTIER */
@@ -173,6 +180,7 @@ h1 {
   flex-direction: column;
   justify-content: center;
   overflow-x: clip;
+  contain: layout style;
 }
 
 .stage-left {
@@ -500,6 +508,7 @@ h1 {
   align-self: end;
   width: 100%;
   padding: 24px clamp(24px, 6vw, 84px) 44px;
+  contain: layout style;
 }
 
 .horizon-bar {
@@ -845,6 +854,10 @@ h1 {
   }
 }
 
+html:has(.oracle-veil.is-open) .oracle-dot::before {
+  animation-play-state: paused;
+}
+
 /* Subtle pearlescent absorption pulse as the closing light wave returns into the orb */
 .oracle-trigger.is-absorbing .oracle-dot {
   animation: oracle-orb-absorb 920ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -912,7 +925,6 @@ h1 {
   opacity: 0;
   transform: translateX(-6px);
   filter: blur(2.5px);
-  will-change: opacity, transform;
   transition:
     opacity 190ms var(--ease-exit),
     transform 240ms var(--ease-exit),
@@ -1056,24 +1068,30 @@ h1 {
   backdrop-filter: blur(22px) saturate(135%);
   -webkit-backdrop-filter: blur(22px) saturate(135%);
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.56s cubic-bezier(0.4, 0, 0.2, 1) 70ms;
+  transition:
+    opacity 0.56s cubic-bezier(0.4, 0, 0.2, 1) 70ms,
+    visibility 0s linear 630ms;
 }
 
 .oracle-veil.is-open {
   opacity: 1;
+  visibility: visible;
   pointer-events: auto;
-  transition: opacity 0.48s cubic-bezier(0.2, 0.9, 0.25, 1) 150ms;
+  transition:
+    opacity 0.48s cubic-bezier(0.2, 0.9, 0.25, 1) 150ms,
+    visibility 0s linear 0s;
 }
 
 .oracle-stage {
   width: 100%;
   min-width: 0;
   max-width: 760px;
+  contain: layout style;
   opacity: 0;
   transform: translateY(-10px) scale(0.975);
   filter: blur(4px);
-  will-change: opacity, transform, filter;
   transition:
     opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1),
     transform 0.36s cubic-bezier(0.4, 0, 0.2, 1),
@@ -1084,6 +1102,7 @@ h1 {
   opacity: 1;
   transform: translateY(0) scale(1);
   filter: blur(0px);
+  will-change: opacity, transform, filter;
   transition:
     opacity 0.44s cubic-bezier(0.2, 0.9, 0.25, 1) 140ms,
     transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) 140ms,
@@ -1394,7 +1413,6 @@ h1 {
   -webkit-text-fill-color: transparent;
   text-shadow: none;
   animation: oracle-chroma-flow 4.2s linear infinite;
-  will-change: background-position;
 }
 
 .oracle-thinking.is-active .oracle-think-time {
@@ -1444,6 +1462,7 @@ h1 {
   flex-wrap: wrap;
   gap: 10px 16px;
   margin-bottom: 18px;
+  contain: layout style;
 }
 
 .oracle-signals:empty {
@@ -1565,7 +1584,6 @@ h1 {
 .oracle-token {
   display: inline-block;
   animation: oracle-token-in 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  will-change: opacity, transform, filter;
 }
 
 .oracle-token.is-static {
@@ -1629,6 +1647,7 @@ h1 {
   margin-top: 22px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
+  contain: layout style;
 }
 
 .oracle-meta {
