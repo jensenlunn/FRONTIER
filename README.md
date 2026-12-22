@@ -26,7 +26,7 @@ Live site: [loop.gv.uy](https://loop.gv.uy/)
 - **Bidirectional WebGL Edge Aura (`OracleAura.js`)**: Borderless, noise-free Apple Intelligence-style laminar perimeter glow calibrated in CSS pixels (`idle` / `ambient` / `active`).
   - **Open**: Origin-anchored outward radial light bloom (`1250ms`) radiating from the top-right micro-orb center.
   - **Close**: Symmetric inward radial retraction wave (`920ms`) pulling the perimeter aura back into the orb with a subtle pearlescent absorption pulse.
-- **3-Mode Intent Router & Hybrid Reranking**: Routes between `model_advisor`, `site_info`, and `off_topic` queries using benchmark-grounded hybrid reranking (`src/data/benchmarks.json` + `src/data/modelProfiles.js`), plus scheduled daily cron sync (`15 6 * * *`).
+- **3-Mode Intent Router & Hybrid Reranking**: Routes between `model_advisor`, `site_info`, and `off_topic` queries using benchmark-grounded hybrid reranking (`src/data/benchmarks.json` + `src/data/modelProfiles.js`), plus scheduled daily cron sync (`0 0 * * *`).
 
 ## Project Structure
 

@@ -26,7 +26,7 @@
 - **双向 WebGL 边缘流光（`OracleAura.js`）**：无边框、无噪点的 Apple Intelligence 风格层流光晕，按 CSS 像素校准并具备 `idle` / `ambient` / `active` 三态状态机。
   - **打开**：以右上角微光球圆心为锚点向外扩散径向光波（`1250ms`）。
   - **关闭**：对称向内收拢的回收光波（`920ms`），逐边剥离光晕并在光球处触发柔和的珠光吸光脉冲。
-- **三模态意图路由与基准重排**：基于 `src/data/benchmarks.json` 与 `src/data/modelProfiles.js` 在 `model_advisor`、`site_info`、`off_topic` 间智能路由，支持每日定时同步任务（`15 6 * * *`）。
+- **三模态意图路由与基准重排**：基于 `src/data/benchmarks.json` 与 `src/data/modelProfiles.js` 在 `model_advisor`、`site_info`、`off_topic` 间智能路由，支持每日定时同步任务（`0 0 * * *`）。
 
 ## 项目结构
 
@@ -48,7 +48,7 @@
 │       ├── SwarmTextMorph.js           # 实验室名称 → 旗舰模型粒子变形
 │       ├── OracleCommand.js            # FRONTIER AI 对话框、SSE 流与光球吸光联动
 │       ├── OracleAura.js               # 无边框 WebGL 双向径向流光
-│       └── ParticleTextStream.js     # 粒子凝聚流式文本渲染器
+│       └── ParticleTextStream.js       # 粒子凝聚流式文本渲染器
 ├── worker/index.js                     # 边缘 API（/api/health、/api/sync、/api/ask）与定时同步
 ├── wrangler.jsonc                      # Cloudflare Workers 静态资源与 AI 绑定配置
 └── vite.config.js                      # Vite 构建配置（base: './'）
