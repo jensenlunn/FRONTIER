@@ -18,5 +18,15 @@
     "QDRANT_COLLECTION": "frontier_models",
     "EMBED_MODEL": "@cf/baai/bge-m3",
     "CHAT_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct"
+  },
+  "previews": {
+    "vars": {
+      "QDRANT_COLLECTION": "frontier_models",
+      "EMBED_MODEL": "@cf/baai/bge-m3",
+      "CHAT_MODEL": "@cf/meta/llama-4-scout-17b-16e-instruct"
+    },
+    "ai": {
+      "binding": "AI"
+    }
   }
 }
