@@ -7,17 +7,24 @@
   <script>
     (function () {
       var root = document.documentElement;
+      var entered = false;
       try {
-        if (sessionStorage.getItem('frontier_entered') === '1') {
-          root.dataset.entry = 'revealed';
-          return;
-        }
+        entered = sessionStorage.getItem('frontier_entered') === '1';
       } catch (_) {}
       var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduced) {
-        root.dataset.entry = 'revealed';
+
+      if (entered || reduced) {
+        // Silent refresh / reduced-motion path: no curtain or ripple, hold text briefly until cached fonts decode (zero FOUT)
+        root.dataset.entry = 'refresh';
+        window.__frontierEntryStart = performance.now();
+        window.__frontierEntryWatchdog = setTimeout(function () {
+          if (root.dataset.entry !== 'revealed') {
+            root.dataset.entry = 'revealed';
+          }
+        }, 600);
         return;
       }
+
       root.dataset.entry = 'boot';
       window.__frontierEntryStart = performance.now();
       window.__frontierEntryWatchdog = setTimeout(function () {
@@ -31,9 +38,9 @@
       }, 2400);
     })();
   </script>
-  <noscript><style>#entry-curtain{display:none!important;}.frontier-wordmark,.oracle-tip{opacity:1!important;pointer-events:auto!important;}</style></noscript>
+  <noscript><style>#entry-curtain{display:none!important;}main,.frontier-wordmark,.oracle-tip{opacity:1!important;pointer-events:auto!important;}</style></noscript>
   <style>
-    /* Critical t=0ms entry curtain & top-right luminous dot (prevents raw-HTML flash before JS/CSS) */
+    /* Unconditional t=0ms critical HUD geometry: guarantees 0px horizontal shift on boot AND refresh */
     html, body {
       margin: 0;
       background: #04070c;
@@ -46,28 +53,30 @@
       pointer-events: auto;
       opacity: 1;
     }
+    html[data-entry="refresh"] .entry-curtain,
     html[data-entry="revealed"] .entry-curtain {
       display: none;
     }
-    html[data-entry="boot"] .hud-top,
-    html[data-entry="ready"] .hud-top,
-    html[data-entry="expanding"] .hud-top,
-    html[data-entry="reduced"] .hud-top {
+    .hud-top {
+      box-sizing: border-box;
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
-      z-index: 38;
+      z-index: 20;
       display: flex;
       align-items: center;
       justify-content: flex-end;
       padding: max(20px, env(safe-area-inset-top)) max(clamp(20px, 5vw, 64px), env(safe-area-inset-right)) 16px max(clamp(20px, 5vw, 64px), env(safe-area-inset-left));
       pointer-events: none;
     }
-    html[data-entry="boot"] .oracle-trigger,
-    html[data-entry="ready"] .oracle-trigger,
-    html[data-entry="expanding"] .oracle-trigger,
-    html[data-entry="reduced"] .oracle-trigger {
+    html[data-entry="boot"] .hud-top,
+    html[data-entry="ready"] .hud-top,
+    html[data-entry="expanding"] .hud-top {
+      z-index: 38;
+    }
+    .oracle-trigger {
+      box-sizing: border-box;
       position: relative;
       appearance: none;
       border: none;
@@ -82,10 +91,7 @@
       gap: 10px;
       pointer-events: auto;
     }
-    html[data-entry="boot"] .oracle-dot,
-    html[data-entry="ready"] .oracle-dot,
-    html[data-entry="expanding"] .oracle-dot,
-    html[data-entry="reduced"] .oracle-dot {
+    .oracle-dot {
       position: relative;
       width: 9px;
       height: 9px;
@@ -96,10 +102,7 @@
         0 0 10px rgba(141, 159, 255, 0.56),
         0 0 20px rgba(79, 172, 254, 0.30);
     }
-    html[data-entry="boot"] .oracle-dot::before,
-    html[data-entry="ready"] .oracle-dot::before,
-    html[data-entry="expanding"] .oracle-dot::before,
-    html[data-entry="reduced"] .oracle-dot::before {
+    .oracle-dot::before {
       content: '';
       position: absolute;
       inset: -35%;
@@ -107,10 +110,7 @@
       background: conic-gradient(from 0deg, #bc82f3, #8d9fff, #4facfe, #f5b9ea, #ff6778, #ffba71, #bc82f3);
       animation: oracle-orb-spin 7.5s linear infinite;
     }
-    html[data-entry="boot"] .oracle-dot::after,
-    html[data-entry="ready"] .oracle-dot::after,
-    html[data-entry="expanding"] .oracle-dot::after,
-    html[data-entry="reduced"] .oracle-dot::after {
+    .oracle-dot::after {
       content: '';
       position: absolute;
       inset: 1.5px;
@@ -120,29 +120,54 @@
     @keyframes oracle-orb-spin {
       to { transform: rotate(360deg); }
     }
-    html[data-entry="boot"] .frontier-wordmark,
-    html[data-entry="ready"] .frontier-wordmark {
+    .frontier-wordmark {
       display: inline-flex;
       align-items: baseline;
-      min-width: 96px;
-      opacity: 0;
-      pointer-events: none;
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 14px;
+      line-height: 1;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      margin-right: -0.22em;
     }
-    html[data-entry="boot"] .frontier-ai-track,
-    html[data-entry="ready"] .frontier-ai-track {
+    .frontier-base {
+      display: inline-block;
+      min-width: 149px; /* Exact Syne 800 14px / 0.22em advance box width (148.988px) */
+      text-align: right;
+    }
+    .frontier-ai-track {
       display: inline-grid;
-      grid-template-columns: 0fr !important;
+      grid-template-columns: 0fr;
       overflow: hidden;
     }
-    html[data-entry="boot"] .oracle-tip,
-    html[data-entry="ready"] .oracle-tip {
+    .frontier-ai-inner {
+      min-width: 0;
+      overflow: hidden;
+    }
+    @media (hover: none), (pointer: coarse) {
+      .frontier-ai-track { grid-template-columns: 1fr; }
+      .frontier-ai-inner { padding-left: 0.34em; }
+    }
+    .oracle-tip {
+      position: absolute;
+      top: calc(100% + 2px);
+      right: 4px;
       opacity: 0;
       pointer-events: none;
     }
+    html[data-entry="boot"] .frontier-wordmark,
+    html[data-entry="ready"] .frontier-wordmark,
+    html[data-entry="refresh"] .frontier-wordmark {
+      opacity: 0;
+      pointer-events: none;
+    }
+    html[data-entry="refresh"] main {
+      opacity: 0;
+    }
     @media (prefers-reduced-motion: reduce) {
-      html[data-entry="boot"] .oracle-dot::before,
-      html[data-entry="ready"] .oracle-dot::before,
-      html[data-entry="reduced"] .oracle-dot::before {
+      .oracle-dot::before {
         animation: none;
       }
     }

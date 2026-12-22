@@ -6,11 +6,14 @@
  *   - 'ready'     : fonts & first WebGL frame settled; brief optical stabilization if needed
  *   - 'expanding' : OracleAura uIntroWave sweeps outward from .oracle-dot while synchronously
  *                   wiping the curtain via radial CSS mask-image
+ *   - 'refresh'   : repeat-visit / reduced-motion silent font-gate (no curtain/ripple; waits
+ *                   briefly for cached fonts to decode so typography never jumps)
  *   - 'revealed'  : curtain removed from DOM, sessionStorage marked for instant repeat visits
  */
 
 const SESSION_KEY = 'frontier_entered';
 const FONT_TIMEOUT_MS = 600;
+const REFRESH_FONT_TIMEOUT_MS = 350;
 const WEBGL_TIMEOUT_MS = 1500;
 const OPTICAL_FLOOR_MS = 160;
 const FAST_BYPASS_MS = 100;
@@ -141,6 +144,15 @@ export class EntryReveal {
     this._started = true;
 
     const initialState = this.root.dataset.entry;
+
+    // Silent refresh / reduced-motion path: no curtain or ripple, just wait briefly for cached fonts
+    // so Syne 800 is decoded before text becomes visible (zero FOUT / zero layout jump)
+    if (initialState === 'refresh') {
+      await Promise.race([waitForHeroFonts(), delay(REFRESH_FONT_TIMEOUT_MS)]);
+      this.forceReveal();
+      return;
+    }
+
     if (initialState === 'revealed' || !this.curtainEl) {
       this.forceReveal();
       return;
