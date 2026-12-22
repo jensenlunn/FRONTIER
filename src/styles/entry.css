@@ -7,6 +7,11 @@
   text-align: right;
 }
 
+.frontier-ai-text {
+  min-width: 29px;
+  text-align: left;
+}
+
 .entry-curtain {
   position: fixed;
   inset: 0;

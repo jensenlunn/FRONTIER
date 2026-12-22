@@ -21,7 +21,7 @@
           if (root.dataset.entry !== 'revealed') {
             root.dataset.entry = 'revealed';
           }
-        }, 600);
+        }, 1400);
         return;
       }
 
@@ -78,7 +78,9 @@
     .oracle-trigger {
       box-sizing: border-box;
       position: relative;
+      -webkit-appearance: none;
       appearance: none;
+      font: inherit;
       border: none;
       background: transparent;
       min-height: 44px;
@@ -143,8 +145,17 @@
       overflow: hidden;
     }
     .frontier-ai-inner {
+      box-sizing: border-box;
       min-width: 0;
       overflow: hidden;
+      padding-block: 4px;
+      margin-block: -4px;
+      padding-left: 0;
+    }
+    .frontier-ai-text {
+      display: inline-block;
+      min-width: 29px; /* Exact Syne 800 14px / 0.22em advance box width for "AI" (28.280px) */
+      text-align: left;
     }
     @media (hover: none), (pointer: coarse) {
       .frontier-ai-track { grid-template-columns: 1fr; }

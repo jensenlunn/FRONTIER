@@ -12,8 +12,8 @@
  */
 
 const SESSION_KEY = 'frontier_entered';
-const FONT_TIMEOUT_MS = 600;
-const REFRESH_FONT_TIMEOUT_MS = 350;
+const FONT_TIMEOUT_MS = 1200;
+const REFRESH_FONT_TIMEOUT_MS = 1000;
 const WEBGL_TIMEOUT_MS = 1500;
 const OPTICAL_FLOOR_MS = 160;
 const FAST_BYPASS_MS = 100;
