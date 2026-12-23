@@ -120,9 +120,9 @@ const RANKING_INTENT_REGEX =
 const OPEN_WEIGHT_REGEX =
   /\b(open[- ]?weight|open[- ]?source|self[- ]?host|self[- ]?hosting|local|locally|on[- ]?prem|mit\s*license|weights)\b|(开源|开放权重|本地部署|私有化|自部署)/i;
 const CHINA_REGION_REGEX =
-  /\b(china|chinese\s+lab|chinese\s+model|domestic)\b|(国产|国内|中国模型|中国实验室)/i;
+  /\b(china|chinese\s+(?:lab|labs|model|models|ai|llm)|domestic)\b|(国产|国内|本土|内地|中系|中国(?!语|话|字|文))/i;
 const GLOBAL_REGION_REGEX =
-  /\b(western|us\s+lab|global\s+lab|overseas)\b|(海外|国外|欧美|美国模型)/i;
+  /\b(western|us\s+(?:lab|labs|model|models)|american|global\s+lab|overseas)\b|(海外|国外|欧美|美国(?!时间|市场)|西方)/i;
 const REQUIRES_1M_REGEX = /\b(1m|1\s*million|1000k)\b|(百万|100万)/i;
 const REQUIRES_VIDEO_AUDIO_REGEX = /\b(video|audio)\b|(视频|音频|语音)/i;
 
@@ -352,6 +352,7 @@ function extractChatText(aiResult) {
 
 function sanitizeOutputText(text) {
   return String(text || '')
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/\*\*(.*?)\*\*/g, '$1')
     .replace(/(^|\n)\s*#{1,6}\s*/g, '$1')
     .replace(/(^|\n)\s*[-*•]\s+/g, '$1')
@@ -724,12 +725,18 @@ function formatEvidenceBlock(matches, intent, appliedFilters, modelMention) {
     const s = m.scores || {};
 
     const verifiedMetrics = [];
-    if (typeof b.lmArenaOverallElo === 'number')
-      verifiedMetrics.push(`LMArena Text Elo ${b.lmArenaOverallElo}`);
+    verifiedMetrics.push(
+      typeof b.lmArenaOverallElo === 'number'
+        ? `LMArena Text Elo ${b.lmArenaOverallElo}`
+        : 'LMArena Text Elo N/A'
+    );
     if (typeof b.lmArenaCodingElo === 'number')
       verifiedMetrics.push(`LMArena Coding Elo ${b.lmArenaCodingElo}`);
-    if (typeof b.artificialAnalysisIndex === 'number')
-      verifiedMetrics.push(`AA Intelligence Index ${b.artificialAnalysisIndex}`);
+    verifiedMetrics.push(
+      typeof b.artificialAnalysisIndex === 'number'
+        ? `AA Intelligence Index ${b.artificialAnalysisIndex}`
+        : 'AA Intelligence Index N/A'
+    );
     if (typeof b.gpqaDiamond === 'number')
       verifiedMetrics.push(`GPQA Diamond ${b.gpqaDiamond}%`);
     if (typeof b.sweBenchVerified === 'number')
@@ -828,9 +835,9 @@ function buildMessages(query, mode, matches, intent, appliedFilters, modelMentio
     `Portal Facts: ${FRONTIER_SITE_FACTS}`,
     `Registry verified date: ${LAST_CHECKED}.`,
     languageRule,
-    'Answer in 2 to 3 crisp sentences (under 120 words).',
+    'Answer in 2 to 4 crisp sentences (under 150 words).',
     taskGuidance,
-    'STRICT ZERO-FABRICATION: Only cite numbers, release dates, context windows, and capabilities explicitly present in the provided candidate data. Never invent, extrapolate, or guess any benchmark score, Elo, price, or speed.',
+    'STRICT CLOSED-WORLD & ZERO-FABRICATION RULE: Only name and recommend models that appear in the numbered Ranked Frontier Model Candidates list (items 1 to 3). NEVER mention, compare, or invent any model absent from that list (such as older versions from memory). Only cite numbers, release dates, context windows, and capabilities bound to that exact model on its own line—never copy a metric from one model to another, and never invent or extrapolate any benchmark score, Elo, price, or speed (if a metric is N/A, say it is not tracked or omit it).',
     'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, JSON files, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
     'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists, or greetings.',
   ].join(' ');
@@ -852,8 +859,8 @@ function getChatModels(env) {
 function buildChatRunInput(model, messages, stream = false) {
   const input = {
     messages,
-    max_tokens: 280,
-    temperature: 0.2,
+    max_tokens: 480,
+    temperature: 0,
   };
   if (stream) {
     input.stream = true;
@@ -1405,9 +1412,12 @@ async function handleAsk(request, env, ctx) {
           }
 
           const cleanFinal = sanitizeOutputText(fullText);
+          const topCandidates = matches.slice(0, 3);
           const topMatch =
-            mode === 'model_advisor' ? detectRecommendedLab(cleanFinal, matches) : null;
+            mode === 'model_advisor' ? detectRecommendedLab(cleanFinal, topCandidates) : null;
           const finalMatches = topMatch ? compactMatches : [];
+          const shouldCache =
+            Boolean(cleanFinal) && (mode !== 'model_advisor' || Boolean(topMatch));
 
           sendEvent('done', {
             mode: topMatch ? mode : mode === 'model_advisor' ? 'off_topic' : mode,
@@ -1421,7 +1431,7 @@ async function handleAsk(request, env, ctx) {
             lastChecked: LAST_CHECKED,
           });
 
-          if (edgeCache && askCacheKey && cachedFrames && cleanFinal) {
+          if (edgeCache && askCacheKey && cachedFrames && shouldCache) {
             const cacheableSse = new Response(cachedFrames.join(''), {
               status: 200,
               headers: {
@@ -1481,7 +1491,10 @@ async function handleAsk(request, env, ctx) {
     }
   }
 
-  const topMatch = mode === 'model_advisor' ? detectRecommendedLab(answer, matches) : null;
+  const topCandidates = matches.slice(0, 3);
+  const topMatch = mode === 'model_advisor' ? detectRecommendedLab(answer, topCandidates) : null;
+  const shouldCacheJson =
+    Boolean(answer) && (mode !== 'model_advisor' || Boolean(topMatch));
 
   const payload = {
     mode: topMatch ? mode : mode === 'model_advisor' ? 'off_topic' : mode,
@@ -1495,7 +1508,7 @@ async function handleAsk(request, env, ctx) {
     lastChecked: LAST_CHECKED,
   };
   const serializedPayload = JSON.stringify(payload);
-  if (edgeCache && askCacheKey && answer) {
+  if (edgeCache && askCacheKey && shouldCacheJson) {
     const cacheableJson = new Response(serializedPayload, {
       status: 200,
       headers: {
