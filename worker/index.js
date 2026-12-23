@@ -407,7 +407,17 @@ function analyzeQueryIntent(query) {
 
 function computeLexicalScores(query) {
   const q = String(query || '').toLowerCase();
-  const tokens = q.split(/[\s,，。/?？!！;；]+/).filter(Boolean);
+  const baseTokens = q.split(/[\s,，。/?？!！;；]+/).filter(Boolean);
+  const cjkTokens = [];
+  for (const t of baseTokens) {
+    const runs = t.match(/[\u4e00-\u9fff]{2,}/g) || [];
+    for (const run of runs) {
+      for (let i = 0; i < run.length - 1; i++) {
+        cjkTokens.push(run.slice(i, i + 2));
+      }
+    }
+  }
+  const tokens = Array.from(new Set([...baseTokens, ...cjkTokens]));
   const scoreMap = new Map();
   let maxScore = 0;
 
@@ -734,7 +744,7 @@ function formatEvidenceBlock(matches, intent, appliedFilters, modelMention) {
       verifiedMetrics.push(`LMArena Coding Elo ${b.lmArenaCodingElo}`);
     verifiedMetrics.push(
       typeof b.artificialAnalysisIndex === 'number'
-        ? `AA Intelligence Index ${b.artificialAnalysisIndex}`
+        ? `AA Intelligence Index ${b.artificialAnalysisIndex}${b.aaVersion ? ` (${b.aaVersion})` : ''}`
         : 'AA Intelligence Index N/A'
     );
     if (typeof b.gpqaDiamond === 'number')
@@ -837,7 +847,7 @@ function buildMessages(query, mode, matches, intent, appliedFilters, modelMentio
     languageRule,
     'Answer in 2 to 4 crisp sentences (under 150 words).',
     taskGuidance,
-    'STRICT CLOSED-WORLD & ZERO-FABRICATION RULE: Only name and recommend models that appear in the numbered Ranked Frontier Model Candidates list (items 1 to 3). NEVER mention, compare, or invent any model absent from that list (such as older versions from memory). Only cite numbers, release dates, context windows, and capabilities bound to that exact model on its own line—never copy a metric from one model to another, and never invent or extrapolate any benchmark score, Elo, price, or speed (if a metric is N/A, say it is not tracked or omit it).',
+    'STRICT CLOSED-WORLD & ZERO-FABRICATION RULE: Only name and recommend models that appear in the numbered Ranked Frontier Model Candidates list (items 1 to 3). NEVER mention, compare, or invent any model absent from that list (such as older versions from memory). Only cite numbers, release dates, context windows, and capabilities bound to that exact model on its own line—never copy a metric from one model to another, and never invent or extrapolate any benchmark score, Elo, price, or speed (if a metric is N/A, say it is not tracked or omit it). When AA Intelligence Index version tags differ (for example v4.3, v5.0.1, mid-2026, or legacy vs v5.1), never treat them as directly comparable because older index versions scored weaker models higher.',
     'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, JSON files, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
     'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists, or greetings.',
   ].join(' ');
