@@ -102,7 +102,7 @@
         "liveCodeBench": null,
         "gpqaDiamond": 86.0,
         "artificialAnalysisIndex": 28,
-        "aaVersion": null
+        "aaVersion": "v4.3"
       },
       "strengths": [
         "MIT open-weight 744B MoE",
@@ -943,7 +943,7 @@
         "liveCodeBench": null,
         "gpqaDiamond": null,
         "artificialAnalysisIndex": 55,
-        "aaVersion": null
+        "aaVersion": "v5.1"
       },
       "strengths": [
         "agentic coding & adaptive thinking",
@@ -1114,7 +1114,7 @@
         "liveCodeBench": null,
         "gpqaDiamond": null,
         "artificialAnalysisIndex": 59,
-        "aaVersion": null
+        "aaVersion": "v5.1"
       },
       "strengths": [
         "fast Gemini 4 reasoning tier",
@@ -1451,7 +1451,7 @@
         "liveCodeBench": null,
         "gpqaDiamond": null,
         "artificialAnalysisIndex": 33,
-        "aaVersion": null
+        "aaVersion": "v5.1"
       },
       "strengths": [
         "single-GPU 95.2B/6.7B active MoE",
