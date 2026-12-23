@@ -32,7 +32,7 @@ uniform float uIntensity;   // [0.0..1.0] — 0.0 ambient, 1.0 active/generating
 uniform float uVisibility;  // [0.0..1.0] — 0.0 closed/transparent, 1.0 open
 uniform float uOpenWave;        // [0.0..1.0] — decaying pulse: 1.0 on open -> 0.0 over 1250ms
 uniform float uCloseWave;       // [0.0..1.0] — decaying pulse: 1.0 on close -> 0.0 over 920ms
-uniform float uSubmitWave;      // [0.0..1.0] — decaying pulse: 1.0 on submit -> 0.0 over 1150ms
+uniform float uSubmitWave;      // [0.0..1.0] — decaying pulse: 1.0 on submit -> 0.0 over 1250ms
 uniform float uIntroWave;       // [0.0..1.0] — decaying one-shot entry reveal wave from top-right dot
 uniform vec2  uOrigin;          // Trigger center in CSS px (DOM top-left coordinates)
 uniform vec2  uSubmitOrigin;    // Live text caret (caretX, caretY) in DOM top-left CSS px
@@ -139,10 +139,10 @@ void main() {
     subProg = clamp(1.0 - submitW, 0.0, 1.0);
     subRem = max(1.0 - subProg, 0.0);
 
-    // Crisp tactile impulse on submit, monotonic silk deceleration at perimeter lock-in
-    float cubicOut = 1.0 - subRem * subRem * subRem;
+    // Match uOpenWave strictly monotonic graceful ease-out (0.0 -> 1.0)
+    float quadOut = 1.0 - subRem * subRem;
     float sCurve = subProg * subProg * (3.0 - 2.0 * subProg);
-    float easeSubmit = mix(sCurve, cubicOut, 0.65);
+    float easeSubmit = mix(sCurve, quadOut, 0.58);
 
     // Convert DOM top-left CSS px uSubmitOrigin into WebGL bottom-left CSS px space
     vec2 caretCss = vec2(uSubmitOrigin.x, resCss.y - uSubmitOrigin.y);
@@ -150,8 +150,8 @@ void main() {
     subMaxDist = max(length(farCorner), 1.0);
     subDOrig = length(fragCss - caretCss);
 
-    subWaveR = easeSubmit * subMaxDist * 1.18;
-    subWaveW = max(mix(0.08, 0.27, easeSubmit) * subMaxDist, 1.0);
+    subWaveR = easeSubmit * subMaxDist * 1.20;
+    subWaveW = max(mix(0.15, 0.30, easeSubmit) * subMaxDist, 1.0);
 
     // Physical causality: gate t=0 to prevent near-edge bleed on narrow mobile viewports
     float edgeArrival = smoothstep(subDOrig - subWaveW * 1.10, subDOrig + subWaveW * 0.35, subWaveR);
@@ -338,15 +338,15 @@ void main() {
     col += min(cCloseWave * 1.12, vec3(1.0)) * waveAlpha + cCloseWash * washAlpha + cOrbPulse * orbAbsorb;
     alpha += waveAlpha + washAlpha + orbAbsorb;
   } else if (hasSubmitWave) {
-    // Single-point radial shockwave from exact live caret (uSubmitWave: 1.0 -> 0.0 over 1150ms)
+    // Single-point radial shockwave from exact live caret (uSubmitWave: 1.0 -> 0.0 over 1250ms)
     // Departs in Proposal A Warm-Key (#fb923c / #f3e6d6), cools through Glacial Ice,
     // and locks seamlessly into the active perimeter answering aura on impact.
     float sFront = (subDOrig - subWaveR) / subWaveW;
-    float frontGlow = exp(-sFront * sFront * 1.55);
+    float frontGlow = exp(-sFront * sFront * 1.50);
 
     // Restrained inner wash dissolves quickly so center typography stays razor-crisp
     float washMask = 1.0 - smoothstep(subWaveR - subWaveW * 0.55, subWaveR + subWaveW * 0.48, subDOrig);
-    float fadeIn = smoothstep(0.0, 0.07, subProg);
+    float fadeIn = smoothstep(0.0, 0.09, subProg);
     float frontEnv = fadeIn * pow(max(subRem, 0.0001), 1.15) * step(0.0005, subRem);
     float washEnv = fadeIn * pow(max(subRem, 0.0001), 1.65) * step(0.0005, subRem);
 
@@ -354,8 +354,8 @@ void main() {
     float igniteEnv = subEdgeSurge * pow(max(subRem, 0.0001), 1.35) * step(0.0005, subRem);
     float igniteAlpha = edgeFalloff(dPerimPx, 32.0 * scale) * igniteEnv * 0.24;
 
-    // Brief Caret Ignition Pinpoint Halo (0–180ms out of 1150ms => subProg in [0.0, 0.1565])
-    float sparkNorm = clamp(subProg / 0.1565, 0.0, 1.0);
+    // Brief Caret Ignition Pinpoint Halo (0–180ms out of 1250ms => subProg in [0.0, 0.144])
+    float sparkNorm = clamp(subProg / 0.144, 0.0, 1.0);
     float sparkEnv = smoothstep(0.0, 0.18, sparkNorm) * (1.0 - smoothstep(0.28, 1.0, sparkNorm));
     float sparkR = mix(14.0, 34.0, sparkNorm) * scale;
     float sSpark = subDOrig / max(sparkR, 1.0);
@@ -398,7 +398,7 @@ const AMBIENT_INTENSITY = 0.0;
 const ACTIVE_INTENSITY = 1.0;
 const OPEN_WAVE_DURATION_MS = 1250;
 const CLOSE_WAVE_DURATION_MS = 920;
-const SUBMIT_WAVE_DURATION_MS = 1150;
+const SUBMIT_WAVE_DURATION_MS = 1250;
 const INTRO_WAVE_DURATION_MS = 920;
 const PHASE_WRAP = 628.3185307;
 
@@ -832,7 +832,7 @@ export class OracleAura {
       }
     }
 
-    // Decaying caret point-source submit shockwave (1.0 -> 0.0 over 1150ms)
+    // Decaying caret point-source submit shockwave (1.0 -> 0.0 over 1250ms)
     let submitWave = 0.0;
     if (!this._reducedMotion && this._submitWaveStartMs >= 0) {
       const elapsed = nowMs - this._submitWaveStartMs;

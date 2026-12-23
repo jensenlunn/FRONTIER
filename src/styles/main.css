@@ -1004,52 +1004,6 @@ html:has(.oracle-veil.is-open) .oracle-dot::before {
   }
 }
 
-/* Beat-2 Progressive Desktop-Only Hover/Focus Shortcut Hint */
-.oracle-tip {
-  position: absolute;
-  top: calc(100% + 2px);
-  right: 4px;
-  padding: 3px 7px;
-  border-radius: 4px;
-  border: 1px solid rgba(186, 212, 242, 0.14);
-  background: rgba(8, 12, 20, 0.84);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  color: rgba(232, 240, 252, 0.72);
-  white-space: nowrap;
-  opacity: 0;
-  transform: translateY(-4px);
-  pointer-events: none;
-  transition:
-    opacity 120ms ease-out 0ms,
-    transform 120ms ease-out 0ms;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .oracle-trigger:hover .oracle-tip,
-  .oracle-trigger:focus-visible .oracle-tip {
-    opacity: 1;
-    transform: translateY(0);
-    transition:
-      opacity 180ms ease-out 480ms,
-      transform 200ms var(--ease-luxury) 480ms;
-  }
-  .oracle-trigger[aria-expanded="true"] .oracle-tip {
-    opacity: 0;
-    transform: translateY(-4px);
-    transition:
-      opacity 100ms ease-out 0ms,
-      transform 100ms ease-out 0ms;
-  }
-}
-
-@media (hover: none), (pointer: coarse) {
-  .oracle-tip {
-    display: none;
-  }
-}
-
 /* Zero-Card Atmospheric Oracle Command Veil */
 .oracle-veil {
   position: fixed;
