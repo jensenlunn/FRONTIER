@@ -1287,7 +1287,7 @@ function buildMessages(
       'You are FRONTIER AI, the built-in semantic guide for the FRONTIER AI Portal.',
       `Portal Facts: ${FRONTIER_SITE_FACTS}`,
       languageRule,
-      'Answer the user question about this website directly, accurately, and concisely in 2 to 3 crisp sentences (under 90 words).',
+      'Answer the user question about this website directly, accurately, and concisely in 2 to 3 clear sentences (up to ~120 words, shorter if the question is simple; do not pad).',
       'Do NOT recommend a specific AI model unless the user asked for one.',
       'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, JSON files, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
       'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists.',
@@ -1305,7 +1305,7 @@ function buildMessages(
       `Portal Facts: ${FRONTIER_SITE_FACTS}`,
       languageRule,
       'The user asked a question that appears unrelated to comparing or choosing AI models.',
-      'Politely and concisely clarify in 1 to 2 crisp sentences (under 65 words) that FRONTIER AI specializes in comparing and recommending AI models tracked on this portal, and invite them to ask about a specific model or task such as coding, long-horizon agents, reasoning, speed, value, or open-weight deployment.',
+      'Politely and concisely clarify in 1 to 2 clear sentences (up to ~85 words, shorter if sufficient) that FRONTIER AI specializes in comparing and recommending AI models tracked on this portal, and invite them to ask about a specific model or task such as coding, long-horizon agents, reasoning, speed, value, or open-weight deployment.',
       'Do NOT recommend any specific AI lab or model name.',
       'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, JSON files, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
       'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists.',
@@ -1355,7 +1355,11 @@ function buildMessages(
     `Portal Facts: ${FRONTIER_SITE_FACTS}`,
     `Registry verified date: ${LAST_CHECKED}.`,
     languageRule,
-    'Answer in 2 to 4 crisp sentences (under 150 words).',
+    shownCount >= 4
+      ? 'Answer naturally and concisely with no filler in up to 5 to 6 clear sentences (under 300 English words, or ~550 Chinese characters if replying in Chinese), stopping earlier if the listed evidence warrants less.'
+      : isDirectSingleModel || isUntrackedModel || yearMeta?.matchCount === 0 || (Array.isArray(unmetFilters) && unmetFilters.length > 0)
+        ? 'Answer naturally and concisely with no filler in up to 4 clear sentences (under 180 English words, or ~330 Chinese characters if replying in Chinese), stopping earlier once the key verified facts and trade-offs are covered.'
+        : 'Answer naturally and concisely with no filler in up to 4 to 5 clear sentences (under 240 English words, or ~440 Chinese characters if replying in Chinese), stopping earlier if fewer sentences cover the key verified facts and trade-offs.',
     taskGuidance,
     `STRICT CLOSED-WORLD & ZERO-FABRICATION RULE: Only name and recommend models that appear in the numbered Ranked Frontier Model Candidates list (items 1 to ${shownCount}). NEVER mention, compare, or invent any model absent from that list (such as older versions from memory). Only cite numbers, release dates, context windows, and capabilities bound to that exact model on its own line—never copy a metric from one model to another, and never invent or extrapolate any benchmark score, Elo, price, or speed (if a metric is N/A, say it is not tracked or omit it). When AA Intelligence Index version tags differ (for example v4.3, v5.0.1, mid-2026, legacy, or [non-v5.1 scale] vs v5.1), never treat them as directly comparable because older index versions scored weaker models higher. Never claim a listed model is globally fastest, cheapest, or #1 overall unless it matches the Global Index Leaders line; otherwise scope superlatives to these ${shownCount} listed candidates.`,
     'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, JSON files, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
@@ -1379,7 +1383,7 @@ function getChatModels(env) {
 function buildChatRunInput(model, messages, stream = false) {
   const input = {
     messages,
-    max_tokens: 480,
+    max_tokens: 768,
     temperature: 0,
   };
   if (stream) {
