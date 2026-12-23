@@ -7,9 +7,9 @@ import {
 
 const DEFAULT_COLLECTION = 'frontier_models';
 const DEFAULT_EMBED_MODEL = '@cf/baai/bge-m3';
-const DEFAULT_CHAT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+const DEFAULT_CHAT_MODEL = '@cf/zai-org/glm-4.7-flash';
 const FALLBACK_CHAT_MODELS = [
-  '@cf/meta/llama-3.1-8b-instruct',
+  '@cf/meta/llama-4-scout-17b-16e-instruct',
   '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
 ];
 const MAX_QUERY_LENGTH = 400;
@@ -845,20 +845,30 @@ function buildMessages(query, mode, matches, intent, appliedFilters, modelMentio
 }
 
 function getChatModels(env) {
-  const configured = String(env.CHAT_MODEL || '').trim();
-  const list = configured ? [configured, ...FALLBACK_CHAT_MODELS] : [...FALLBACK_CHAT_MODELS];
-  return Array.from(new Set(list));
+  const configured = String(env.CHAT_MODEL || '').trim() || DEFAULT_CHAT_MODEL;
+  return Array.from(new Set([configured, ...FALLBACK_CHAT_MODELS]));
+}
+
+function buildChatRunInput(model, messages, stream = false) {
+  const input = {
+    messages,
+    max_tokens: 280,
+    temperature: 0.2,
+  };
+  if (stream) {
+    input.stream = true;
+  }
+  if (String(model).includes('glm-4.7')) {
+    input.chat_template_kwargs = { enable_thinking: false };
+  }
+  return input;
 }
 
 async function runChatWithFallback(env, messages) {
   let lastError = null;
   for (const model of getChatModels(env)) {
     try {
-      const res = await env.AI.run(model, {
-        messages,
-        max_tokens: 280,
-        temperature: 0.2,
-      });
+      const res = await env.AI.run(model, buildChatRunInput(model, messages, false));
       const text = sanitizeOutputText(extractChatText(res));
       if (text) {
         return { text, model };
@@ -875,12 +885,7 @@ async function openChatStreamWithFallback(env, messages) {
   let lastError = null;
   for (const model of getChatModels(env)) {
     try {
-      const stream = await env.AI.run(model, {
-        messages,
-        max_tokens: 280,
-        temperature: 0.2,
-        stream: true,
-      });
+      const stream = await env.AI.run(model, buildChatRunInput(model, messages, true));
       if (stream && typeof stream.getReader === 'function') {
         return { stream, model };
       }
@@ -1226,11 +1231,12 @@ async function handleAsk(request, env, ctx) {
 
   // Edge Cache lookup (Cloudflare caches.default): 20x-60x faster warm TTFB with exact LAST_CHECKED key
   const edgeCache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
+  const activeChatModel = String(env.CHAT_MODEL || '').trim() || DEFAULT_CHAT_MODEL;
   let askCacheKey = null;
   if (edgeCache) {
     try {
       const normQ = query.toLowerCase().replace(/\s+/g, ' ').trim();
-      const keyHash = await sha256Hex(`${CATALOG_CACHE_VERSION}|${normQ}|${wantsStream ? 'sse' : 'json'}`);
+      const keyHash = await sha256Hex(`${CATALOG_CACHE_VERSION}|${activeChatModel}|${normQ}|${wantsStream ? 'sse' : 'json'}`);
       askCacheKey = new Request(`https://frontier-cache.internal/api/ask/${keyHash}`, { method: 'GET' });
       const cachedRes = await edgeCache.match(askCacheKey);
       if (cachedRes) return cachedRes;
