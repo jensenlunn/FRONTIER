@@ -7,7 +7,7 @@
  * lazy morph sampling, 2-phase batched DOM layout reads, bucket-partitioned SoA
  * particle buffers, batched Canvas2D rect fills, and IntersectionObserver culling.
  *
- * Also coordinates cross-page Oracle spotlight linkage: dims sibling labs,
+ * Also coordinates cross-page Frontier AI spotlight linkage: dims sibling labs,
  * illuminates the targeted lab with a luminous arrival beam + FRONTIER AI telemetry tag,
  * and seamlessly hands control back on user pointer hover.
  */
@@ -66,7 +66,7 @@ class MorphInstance {
     this.progress = 0; // 0 = source lab name, 1 = target flagship model
     this.targetProgress = 0;
     this.isHovered = false;
-    this.isOracleFocused = false;
+    this.isFrontierFocused = false;
     this.isActive = false;
     this.isCanvasReady = false;
     this._inView = true;
@@ -144,11 +144,11 @@ class MorphInstance {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d', { alpha: true });
 
-    // Whisper-light Oracle arrival lock tag (visible only during cross-page focus)
+    // Whisper-light Frontier AI arrival lock tag (visible only during cross-page focus)
     const tag = document.createElement('span');
-    tag.className = 'oracle-lock-tag';
+    tag.className = 'frontier-lock-tag';
     tag.setAttribute('aria-hidden', 'true');
-    tag.innerHTML = '<span class="oracle-lock-dot"></span><span>FRONTIER AI</span>';
+    tag.innerHTML = '<span class="frontier-lock-dot"></span><span>FRONTIER AI</span>';
     if (this.alignRight) {
       this.linkEl.insertBefore(tag, this.linkEl.firstChild);
     } else {
@@ -162,7 +162,7 @@ class MorphInstance {
       if (typeof this.onUserInteract === 'function') {
         this.onUserInteract(this);
       }
-      this.clearOracleFocus({ resetMorph: false });
+      this.clearFrontierFocus({ resetMorph: false });
       this.isHovered = true;
       this.targetProgress = 1;
       if (this.reducedMotion) {
@@ -193,16 +193,16 @@ class MorphInstance {
     this.linkEl.addEventListener('blur', this._onLeave);
   }
 
-  clearOracleFocus({ resetMorph = true } = {}) {
+  clearFrontierFocus({ resetMorph = true } = {}) {
     if (this._focusTimer) {
       clearTimeout(this._focusTimer);
       this._focusTimer = null;
     }
-    if (this.isOracleFocused) {
-      this.isOracleFocused = false;
-      this.linkEl.classList.remove('is-oracle-focused');
+    if (this.isFrontierFocused) {
+      this.isFrontierFocused = false;
+      this.linkEl.classList.remove('is-frontier-focused');
       if (this.zoneEl) {
-        this.zoneEl.classList.remove('has-oracle-focus');
+        this.zoneEl.classList.remove('has-frontier-focus');
       }
     }
     if (resetMorph && !this.isHovered) {
@@ -221,13 +221,13 @@ class MorphInstance {
       this._focusTimer = null;
     }
 
-    this.isOracleFocused = true;
+    this.isFrontierFocused = true;
     // Restart arrival sweep keyframe cleanly on repeated jumps to the same lab
-    this.linkEl.classList.remove('is-oracle-focused');
+    this.linkEl.classList.remove('is-frontier-focused');
     void this.linkEl.offsetWidth;
-    this.linkEl.classList.add('is-oracle-focused');
+    this.linkEl.classList.add('is-frontier-focused');
     if (this.zoneEl) {
-      this.zoneEl.classList.add('has-oracle-focus');
+      this.zoneEl.classList.add('has-frontier-focus');
     }
 
     this.targetProgress = 1;
@@ -242,7 +242,7 @@ class MorphInstance {
 
     this._focusTimer = setTimeout(() => {
       this._focusTimer = null;
-      this.clearOracleFocus({ resetMorph: true });
+      this.clearFrontierFocus({ resetMorph: true });
     }, durationMs);
   }
 
@@ -380,7 +380,7 @@ class MorphInstance {
     this.srcSprite = this._createGlyphSprite(this.sourceText, this.fontSize, false);
     this._morphDirty = true;
 
-    if (eagerMorph || this.isActive || this.isHovered || this.isOracleFocused || this.progress > 0.0005) {
+    if (eagerMorph || this.isActive || this.isHovered || this.isFrontierFocused || this.progress > 0.0005) {
       this.ensureMorphReady();
       if (this.isActive || this.progress > 0.0005) {
         this._render();
@@ -663,7 +663,7 @@ class MorphInstance {
 
   update(dt) {
     if (this.reducedMotion || !this.isActive) return;
-    if (!this._inView && !this.isOracleFocused) return;
+    if (!this._inView && !this.isFrontierFocused) return;
 
     this.time += dt;
 
@@ -826,7 +826,7 @@ class MorphInstance {
   }
 
   destroy() {
-    this.clearOracleFocus({ resetMorph: false });
+    this.clearFrontierFocus({ resetMorph: false });
     this.linkEl.removeEventListener('pointerenter', this._onEnter);
     this.linkEl.removeEventListener('pointerleave', this._onLeave);
     this.linkEl.removeEventListener('focus', this._onEnter);
@@ -874,8 +874,8 @@ export class SwarmTextMorph {
     const handleUserInteract = (activeInst) => {
       for (let i = 0; i < this.instances.length; i++) {
         const inst = this.instances[i];
-        if (inst !== activeInst && inst.isOracleFocused) {
-          inst.clearOracleFocus({ resetMorph: true });
+        if (inst !== activeInst && inst.isFrontierFocused) {
+          inst.clearFrontierFocus({ resetMorph: true });
         }
       }
     };
@@ -921,14 +921,14 @@ export class SwarmTextMorph {
       const list = this.instances;
       // Pass 1: Clear widths (pure writes)
       for (let i = 0; i < list.length; i++) {
-        if (list[i]._inView || list[i].isCanvasReady || list[i].isOracleFocused) {
+        if (list[i]._inView || list[i].isCanvasReady || list[i].isFrontierFocused) {
           list[i]._prepareMeasure();
         }
       }
       // Pass 2: Read styles & rects (1 forced layout total instead of 10)
       const metrics = new Array(list.length);
       for (let i = 0; i < list.length; i++) {
-        if (list[i]._inView || list[i].isCanvasReady || list[i].isOracleFocused) {
+        if (list[i]._inView || list[i].isCanvasReady || list[i].isFrontierFocused) {
           metrics[i] = list[i]._readMetrics();
         }
       }
@@ -955,7 +955,7 @@ export class SwarmTextMorph {
 
   clearFocus() {
     for (let i = 0; i < this.instances.length; i++) {
-      this.instances[i].clearOracleFocus({ resetMorph: true });
+      this.instances[i].clearFrontierFocus({ resetMorph: true });
     }
   }
 
@@ -967,8 +967,8 @@ export class SwarmTextMorph {
 
     for (let i = 0; i < this.instances.length; i++) {
       const inst = this.instances[i];
-      if (inst !== match && inst.isOracleFocused) {
-        inst.clearOracleFocus({ resetMorph: true });
+      if (inst !== match && inst.isFrontierFocused) {
+        inst.clearFrontierFocus({ resetMorph: true });
       }
     }
 
