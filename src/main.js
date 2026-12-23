@@ -11,7 +11,7 @@ import { AetherScene } from './scene/AetherScene.js';
 import { InteractionEngine } from './ui/InteractionEngine.js';
 import { SwarmTextMorph } from './ui/SwarmTextMorph.js';
 import { MagneticScrollController } from './ui/MagneticScrollController.js';
-import { OracleCommand } from './ui/OracleCommand.js';
+import { FrontierCommand } from './ui/FrontierCommand.js';
 import { EntryReveal } from './ui/EntryReveal.js';
 import { FLAGSHIP_MODELS, LAST_CHECKED } from './data/flagshipModels.js';
 
@@ -48,8 +48,8 @@ function boot() {
   const magneticScroll = new MagneticScrollController();
   let locateTimer = null;
 
-  // Zero-card Frontier Oracle (Cloudflare Workers AI + Qdrant Cloud)
-  const oracle = new OracleCommand({
+  // Zero-card FRONTIER AI (Cloudflare Workers AI + Qdrant Cloud)
+  const frontierCommand = new FrontierCommand({
     onLocate: ({ lab, stage }) => {
       if (locateTimer) {
         clearTimeout(locateTimer);
@@ -67,7 +67,7 @@ function boot() {
   });
 
   // Coordinate self-hosted font + WebGL first-frame readiness -> radial flow-light entry reveal
-  const entryReveal = new EntryReveal({ hasWebGL: Boolean(scene), aura: oracle.aura });
+  const entryReveal = new EntryReveal({ hasWebGL: Boolean(scene), aura: frontierCommand.aura });
   entryReveal.start();
 
   let isBlueprint = false;

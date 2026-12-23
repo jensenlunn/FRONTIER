@@ -2,9 +2,9 @@
  * EntryReveal — Top-Right Luminous Dot Buffer & Radial Flow-Light Curtain Reveal
  *
  * State machine on <html data-entry="...">:
- *   - 'boot'      : t=0ms dark curtain (#04070c) with only the top-right .oracle-dot glowing
+ *   - 'boot'      : t=0ms dark curtain (#04070c) with only the top-right .frontier-dot glowing
  *   - 'ready'     : fonts & first WebGL frame settled; brief optical stabilization if needed
- *   - 'expanding' : OracleAura uIntroWave sweeps outward from .oracle-dot while synchronously
+ *   - 'expanding' : FrontierAura uIntroWave sweeps outward from .frontier-dot while synchronously
  *                   wiping the curtain via radial CSS mask-image
  *   - 'refresh'   : repeat-visit / reduced-motion silent font-gate (no curtain/ripple; waits
  *                   briefly for cached fonts to decode so typography never jumps)
@@ -62,7 +62,7 @@ export class EntryReveal {
     this.aura = aura || null;
     this.root = document.documentElement;
     this.curtainEl = document.getElementById('entry-curtain');
-    this.triggerEl = document.getElementById('oracle-trigger');
+    this.triggerEl = document.getElementById('frontier-trigger');
     this.mainEl = document.querySelector('main');
 
     this._started = false;
@@ -79,7 +79,7 @@ export class EntryReveal {
     window.addEventListener('pageshow', this._onPageShow);
 
     // Capture-phase early-open hook: if the user clicks the top-right orb or presses '/' / Cmd+K
-    // before the intro finishes, clear the curtain immediately BEFORE OracleCommand.open() measures origin
+    // before the intro finishes, clear the curtain immediately BEFORE FrontierCommand.open() measures origin
     this._onEarlyTriggerClick = () => {
       if (!this._finished) this.forceReveal();
     };
@@ -123,7 +123,7 @@ export class EntryReveal {
   }
 
   _getDotOrigin() {
-    const dot = (this.triggerEl && this.triggerEl.querySelector('.oracle-dot')) || this.triggerEl;
+    const dot = (this.triggerEl && this.triggerEl.querySelector('.frontier-dot')) || this.triggerEl;
     if (dot) {
       const rect = dot.getBoundingClientRect();
       if (rect.width > 0 || rect.height > 0) {

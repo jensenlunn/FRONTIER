@@ -1,5 +1,5 @@
 /**
- * OracleAura — Restrained, Borderless Apple Intelligence Laminar Edge Aura (WebGL1)
+ * FrontierAura — Restrained, Borderless Apple Intelligence Laminar Edge Aura (WebGL1)
  *
  * Calibrated in CSS pixels via uDpr so the glow hugs the screen perimeter cleanly
  * on mobile, laptop, and ultrawide displays without invading the center content.
@@ -402,7 +402,7 @@ const SUBMIT_WAVE_DURATION_MS = 1250;
 const INTRO_WAVE_DURATION_MS = 920;
 const PHASE_WRAP = 628.3185307;
 
-export class OracleAura {
+export class FrontierAura {
   constructor(canvas) {
     this.canvas = canvas;
     this.gl = null;
@@ -929,4 +929,4 @@ export class OracleAura {
   }
 }
 
-export default OracleAura;
+export default FrontierAura;

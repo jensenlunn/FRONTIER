@@ -1,7 +1,7 @@
 /**
- * OracleCommand — Zero-Card Atmospheric Streaming Command Line for FRONTIER
+ * FrontierCommand — Zero-Card Atmospheric Streaming Command Line for FRONTIER
  *
- * Opens via the top-right ORACLE trigger or '/' shortcut.
+ * Opens via the top-right FRONTIER AI trigger or '/' shortcut.
  * Streams real-time SSE tokens from /api/ask
  * with live thinking telemetry (THINKING 0.0s), quantum particle-to-glyph streaming
  * condensation (ParticleTextStream), clickable vector-match signals, and cross-page
@@ -9,7 +9,7 @@
  */
 
 import { ParticleTextStream } from './ParticleTextStream.js';
-import { OracleAura } from './OracleAura.js';
+import { FrontierAura } from './FrontierAura.js';
 
 const PRESET_PROMPTS = [
   { label: 'Coding & Agents', query: 'Which flagship model leads in coding and long-horizon agents?' },
@@ -146,7 +146,7 @@ function getInputCaretViewportPoint(inputEl, { preferEnd = false } = {}) {
   return { x, y };
 }
 
-export class OracleCommand {
+export class FrontierCommand {
   constructor({ onLocate } = {}) {
     this.onLocate = onLocate;
     this.isOpen = false;
@@ -160,23 +160,23 @@ export class OracleCommand {
     this._absorbTimer = null;
     this._submitFlashTimer = null;
 
-    this.triggerEl = document.getElementById('oracle-trigger');
-    this.veilEl = document.getElementById('oracle-veil');
-    this.auraEl = document.getElementById('oracle-aura');
-    this.formEl = document.getElementById('oracle-form');
-    this.inputEl = document.getElementById('oracle-input');
-    this.closeEl = document.getElementById('oracle-close');
-    this.presetsEl = document.getElementById('oracle-presets');
-    this.resultEl = document.getElementById('oracle-result');
-    this.thinkingEl = document.getElementById('oracle-thinking');
-    this.thinkLabelEl = document.getElementById('oracle-think-label');
-    this.thinkTimeEl = document.getElementById('oracle-think-time');
-    this.signalsEl = document.getElementById('oracle-signals');
-    this.answerStageEl = document.getElementById('oracle-answer-stage');
-    this.particleCanvasEl = document.getElementById('oracle-particle-canvas');
-    this.answerEl = document.getElementById('oracle-answer');
-    this.metaEl = document.getElementById('oracle-meta');
-    this.actionsEl = document.getElementById('oracle-actions');
+    this.triggerEl = document.getElementById('frontier-trigger');
+    this.veilEl = document.getElementById('frontier-veil');
+    this.auraEl = document.getElementById('frontier-aura');
+    this.formEl = document.getElementById('frontier-form');
+    this.inputEl = document.getElementById('frontier-input');
+    this.closeEl = document.getElementById('frontier-close');
+    this.presetsEl = document.getElementById('frontier-presets');
+    this.resultEl = document.getElementById('frontier-result');
+    this.thinkingEl = document.getElementById('frontier-thinking');
+    this.thinkLabelEl = document.getElementById('frontier-think-label');
+    this.thinkTimeEl = document.getElementById('frontier-think-time');
+    this.signalsEl = document.getElementById('frontier-signals');
+    this.answerStageEl = document.getElementById('frontier-answer-stage');
+    this.particleCanvasEl = document.getElementById('frontier-particle-canvas');
+    this.answerEl = document.getElementById('frontier-answer');
+    this.metaEl = document.getElementById('frontier-meta');
+    this.actionsEl = document.getElementById('frontier-actions');
 
     if (!this.veilEl || !this.formEl || !this.inputEl) return;
 
@@ -185,7 +185,7 @@ export class OracleCommand {
       this.answerEl,
       this.particleCanvasEl
     );
-    this.aura = this.auraEl ? new OracleAura(this.auraEl) : null;
+    this.aura = this.auraEl ? new FrontierAura(this.auraEl) : null;
 
     this._renderPresets();
     this._bindEvents();
@@ -197,7 +197,7 @@ export class OracleCommand {
     for (const preset of PRESET_PROMPTS) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'oracle-chip';
+      btn.className = 'frontier-chip';
       btn.textContent = preset.label;
       btn.addEventListener('click', () => {
         this.inputEl.value = preset.query;
@@ -256,8 +256,8 @@ export class OracleCommand {
   }
 
   _getTriggerOrigin() {
-    const trigger = this.triggerEl || document.getElementById('oracle-trigger');
-    const el = (trigger && trigger.querySelector('.oracle-dot')) || trigger;
+    const trigger = this.triggerEl || document.getElementById('frontier-trigger');
+    const el = (trigger && trigger.querySelector('.frontier-dot')) || trigger;
     if (el) {
       const rect = el.getBoundingClientRect();
       if (rect.width > 0 || rect.height > 0) {
@@ -493,30 +493,30 @@ export class OracleCommand {
     matches.forEach((m, index) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'oracle-signal';
+      btn.className = 'frontier-signal';
       btn.style.setProperty('--sig-i', String(index));
       if (activeLab && m.lab.toLowerCase() === activeLab.toLowerCase()) {
         btn.classList.add('is-primary');
       }
 
       const nameSpan = document.createElement('span');
-      nameSpan.className = 'oracle-signal-lab';
+      nameSpan.className = 'frontier-signal-lab';
       nameSpan.textContent = m.lab;
       btn.appendChild(nameSpan);
 
       const modelSpan = document.createElement('span');
-      modelSpan.className = 'oracle-signal-model';
+      modelSpan.className = 'frontier-signal-model';
       modelSpan.textContent = m.model;
       btn.appendChild(modelSpan);
 
       if (m.metricLabel && m.metricValue) {
         const scoreSpan = document.createElement('span');
-        scoreSpan.className = 'oracle-signal-score';
+        scoreSpan.className = 'frontier-signal-score';
         scoreSpan.textContent = `${m.metricLabel} ${m.metricValue}`;
         btn.appendChild(scoreSpan);
       } else if (typeof m.score === 'number' && m.score > 0 && m.score <= 1) {
         const scoreSpan = document.createElement('span');
-        scoreSpan.className = 'oracle-signal-score';
+        scoreSpan.className = 'frontier-signal-score';
         scoreSpan.textContent = `${Math.round(m.score * 100)}%`;
         btn.appendChild(scoreSpan);
       }
@@ -686,7 +686,7 @@ export class OracleCommand {
 
     const locateBtn = document.createElement('button');
     locateBtn.type = 'button';
-    locateBtn.className = 'oracle-action oracle-action-primary';
+    locateBtn.className = 'frontier-action frontier-action-primary';
     locateBtn.textContent = `MORPH ${data.recommendedLab} → ${data.recommendedModel}`;
     locateBtn.addEventListener('click', () => {
       this.close();
@@ -702,7 +702,7 @@ export class OracleCommand {
 
     if (data.recommendedUrl) {
       const visitLink = document.createElement('a');
-      visitLink.className = 'oracle-action';
+      visitLink.className = 'frontier-action';
       visitLink.href = data.recommendedUrl;
       visitLink.target = '_blank';
       visitLink.rel = 'noopener noreferrer';
@@ -712,4 +712,4 @@ export class OracleCommand {
   }
 }
 
-export default OracleCommand;
+export default FrontierCommand;

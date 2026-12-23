@@ -1,7 +1,7 @@
 /**
  * ParticleTextStream — Quantum Particle-to-Glyph Streaming Text Engine
  *
- * Every streaming token in FRONTIER Oracle materializes out of swirling
+ * Every streaming token in FRONTIER AI materializes out of swirling
  * starlight, electric cyan, and plasma amber micro-particles that converge
  * directly onto the rasterized strokes of each word or CJK character,
  * then crystallize seamlessly into razor-sharp selectable DOM typography.
@@ -204,7 +204,7 @@ export class ParticleTextStream {
         frag.appendChild(document.createTextNode(piece));
       } else {
         const span = document.createElement('span');
-        span.className = this.reducedMotion ? 'oracle-ptoken is-solid' : 'oracle-ptoken';
+        span.className = this.reducedMotion ? 'frontier-ptoken is-solid' : 'frontier-ptoken';
         span.textContent = piece;
         frag.appendChild(span);
         createdSpans.push({ el: span, text: piece });

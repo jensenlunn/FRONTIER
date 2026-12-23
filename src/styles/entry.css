@@ -26,8 +26,8 @@ html[data-entry="revealed"] .entry-curtain {
   display: none;
 }
 
-html[data-entry="boot"] .oracle-dot,
-html[data-entry="ready"] .oracle-dot {
+html[data-entry="boot"] .frontier-dot,
+html[data-entry="ready"] .frontier-dot {
   animation: entry-orb-breathe 1.6s ease-in-out infinite;
 }
 
@@ -54,8 +54,8 @@ html[data-entry="revealed"] .frontier-wordmark {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-entry="boot"] .oracle-dot,
-  html[data-entry="ready"] .oracle-dot {
+  html[data-entry="boot"] .frontier-dot,
+  html[data-entry="ready"] .frontier-dot {
     animation: none;
   }
   html[data-entry="revealed"] main,
