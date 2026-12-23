@@ -14,6 +14,16 @@ export const BENCHMARK_SOURCES = Array.isArray(benchmarksData?.sources)
   ? benchmarksData.sources
   : [];
 
+// Verified AA Intelligence Index version tags for older catalogModels.json records
+// whose raw scores predate the current v5.1 scale used by benchmarks.json flagships.
+const CATALOG_AA_VERSION_MAP = {
+  103: 'v4.3',     // GLM-5.3-Flash
+  110: 'v4.3',     // Kimi K3
+  121: 'v5.0.1',   // Gemini 4 Hydrogen
+  123: 'mid-2026', // Grok 4.6
+  126: 'v5.1',     // Mistral 5 Nano
+};
+
 export function normalizeModelKey(text) {
   return String(text || '')
     .toLowerCase()
@@ -41,10 +51,21 @@ function hydrateProfile(item, isFlagship) {
     )
   );
 
+  const rawBenchmarks = item.benchmarks || {};
+  const hasAaScore = typeof rawBenchmarks.artificialAnalysisIndex === 'number';
+  const resolvedAaVersion = hasAaScore
+    ? rawBenchmarks.aaVersion ||
+      (isFlagship ? 'v5.1' : CATALOG_AA_VERSION_MAP[item.id] || 'legacy')
+    : null;
+  const benchmarks = hasAaScore
+    ? { ...rawBenchmarks, aaVersion: resolvedAaVersion }
+    : rawBenchmarks;
+
   return {
     ...item,
     model: modelName,
     isFlagship,
+    benchmarks,
     aliases: dedupedAliases,
     license: item.meta?.license || item.license || 'Proprietary API',
     region: item.meta?.region || item.region || (item.stage === 2 ? 'China' : 'Global'),
@@ -88,6 +109,9 @@ export function buildProfileDocument(profile) {
     ctxWindow ? `Context Window: ${ctxWindow}` : '',
     `Modalities: ${modalities}`,
     `Strengths: ${(profile.strengths || []).join(', ')}`,
+    typeof profile.benchmarks?.artificialAnalysisIndex === 'number'
+      ? `AA Index: ${profile.benchmarks.artificialAnalysisIndex} (${profile.benchmarks.aaVersion || 'legacy'})`
+      : '',
     `Summary: ${profile.summary || ''}`,
     profile.notes ? `Trade-offs: ${profile.notes}` : '',
     `Verified: ${profile.lastChecked}`,
