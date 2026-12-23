@@ -41,7 +41,7 @@
       }, 2400);
     })();
   </script>
-  <noscript><style>#entry-curtain{display:none!important;}main,.frontier-wordmark,.oracle-tip{opacity:1!important;pointer-events:auto!important;}</style></noscript>
+  <noscript><style>#entry-curtain{display:none!important;}main,.frontier-wordmark{opacity:1!important;pointer-events:auto!important;}</style></noscript>
   <style>
     /* Unconditional t=0ms critical HUD geometry: guarantees 0px horizontal shift on boot AND refresh */
     html, body {
@@ -164,13 +164,6 @@
       .frontier-ai-track { grid-template-columns: 1fr; }
       .frontier-ai-inner { padding-left: 0.34em; }
     }
-    .oracle-tip {
-      position: absolute;
-      top: calc(100% + 2px);
-      right: 4px;
-      opacity: 0;
-      pointer-events: none;
-    }
     html[data-entry="boot"] .frontier-wordmark,
     html[data-entry="ready"] .frontier-wordmark,
     html[data-entry="refresh"] .frontier-wordmark {
@@ -199,7 +192,7 @@
   <div class="entry-curtain" id="entry-curtain" aria-hidden="true"></div>
 
   <header class="hud-top">
-    <button class="oracle-trigger" id="oracle-trigger" type="button" aria-label="FRONTIER AI" aria-haspopup="dialog" aria-expanded="false" aria-controls="oracle-veil" aria-describedby="oracle-tip" aria-keyshortcuts="/ Meta+K Control+K">
+    <button class="oracle-trigger" id="oracle-trigger" type="button" aria-label="FRONTIER AI" aria-haspopup="dialog" aria-expanded="false" aria-controls="oracle-veil" aria-keyshortcuts="/ Meta+K Control+K">
       <span class="oracle-dot" aria-hidden="true"></span>
       <span class="frontier-wordmark" aria-hidden="true">
         <span class="frontier-base">FRONTIER</span>
@@ -209,7 +202,6 @@
           </span>
         </span>
       </span>
-      <span class="oracle-tip" id="oracle-tip" role="tooltip">Press /</span>
     </button>
   </header>
 
