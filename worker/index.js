@@ -116,7 +116,7 @@ const DIMENSION_RULES = [
 ];
 
 const RANKING_INTENT_REGEX =
-  /\b(best|strongest|top|fastest|cheapest|highest|rank|ranking|leaderboard|benchmark|compare|vs|versus)\b|(最强|最好|第一|最快|最便宜|最高|排名|榜单|跑分|评分|对比|比较|哪个强|哪个好)/i;
+  /\b(best|strongest|top|fastest|cheapest|highest|rank|ranking|leaderboard|benchmark|compare|vs|versus)\b|(最强|最好|第一|前[二三四五六七八九十百\d]+|前几|最快|最便宜|最高|排名|榜单|跑分|评分|对比|比较|哪个强|哪个好)/i;
 const OPEN_WEIGHT_REGEX =
   /\b(open[- ]?weight|open[- ]?source|self[- ]?host|self[- ]?hosting|local|locally|on[- ]?prem|mit\s*license|weights)\b|(开源|开放权重|本地部署|私有化|自部署)/i;
 const CHINA_REGION_REGEX =
@@ -354,7 +354,9 @@ function sanitizeOutputText(text) {
   return String(text || '')
     .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/(^|\n)\s*#{1,6}\s*/g, '$1')
+    .replace(/`([^`]*)`/g, '$1')
+    .replace(/(^|\n)\s*#{1,6}\s+/g, '$1')
+    .replace(/#([1-9]\d*)(?=\s|$|[.,;:!?，。；：、])/g, '$1.')
     .replace(/(^|\n)\s*[-*•]\s+/g, '$1')
     .replace(/\s+/g, ' ')
     .trim();
@@ -476,7 +478,14 @@ function formatMetricBadge(profile, intent) {
     return { metricLabel: 'ELO', metricValue: String(benchmarks.lmArenaOverallElo) };
   }
   if (typeof benchmarks.artificialAnalysisIndex === 'number') {
-    return { metricLabel: 'INDEX', metricValue: String(benchmarks.artificialAnalysisIndex) };
+    const versionSuffix =
+      benchmarks.aaVersion && benchmarks.aaVersion !== 'v5.1'
+        ? ` (${benchmarks.aaVersion})`
+        : '';
+    return {
+      metricLabel: 'INDEX',
+      metricValue: `${benchmarks.artificialAnalysisIndex}${versionSuffix}`,
+    };
   }
   if (typeof benchmarks.gpqaDiamond === 'number') {
     return { metricLabel: 'GPQA', metricValue: `${benchmarks.gpqaDiamond}%` };
@@ -575,7 +584,7 @@ function rankCandidates(query, intent, qdrantResult, modelMention = { exactMatch
     }
 
     if (!hasExplicitModelQuery && p.isFlagship) {
-      finalScore += 0.015;
+      finalScore += intent.isRankingQuery ? 0.06 : 0.015;
     }
 
     if (exactIds.has(p.id)) {
@@ -832,12 +841,12 @@ function buildMessages(query, mode, matches, intent, appliedFilters, modelMentio
   let taskGuidance;
   if (isDirectSingleModel) {
     const target = modelMention.exactMatches[0];
-    taskGuidance = `The user specifically asked about ${target.lab}'s ${target.model} (ranked #1 below). Start immediately by evaluating ${target.model} using its verified metrics, license/context, and key trade-offs; if it is a Catalog / Sibling model and the lab's newer Current Flagship is listed as #2, briefly note how it compares to that flagship.`;
+    taskGuidance = `The user specifically asked about ${target.lab}'s ${target.model} (ranked first below). Start immediately by evaluating ${target.model} using its verified metrics, license/context, and key trade-offs; if it is a Catalog / Sibling model and the lab's newer Current Flagship is listed second, briefly note how it compares to that flagship.`;
   } else if (isUntrackedModel) {
-    taskGuidance = `The user asked about "${modelMention.untrackedMention.requestedModel}", which is NOT in the provided candidate list. Start immediately by clearly stating that "${modelMention.untrackedMention.requestedModel}" is not yet tracked in FRONTIER, then briefly introduce the #1 closest/latest tracked model from ${modelMention.untrackedMention.lab} with 1 to 2 verified metrics.`;
+    taskGuidance = `The user asked about "${modelMention.untrackedMention.requestedModel}", which is NOT in the provided candidate list. Start immediately by clearly stating that "${modelMention.untrackedMention.requestedModel}" is not yet tracked in FRONTIER, then briefly introduce the top closest/latest tracked model from ${modelMention.untrackedMention.lab} with 1 to 2 verified metrics.`;
   } else {
     taskGuidance =
-      'The candidate models below are already ranked in order from #1 (best match) to #3 based on verified multi-dimensional benchmarks and user constraints. Start immediately with the #1 ranked lab and exact model name, cite 1 to 2 concrete verified numbers from its Verified Metrics or Dimension Scores to justify why it leads, and optionally mention the #2 runner-up with a key trade-off (such as cost, speed, or open-weight access).';
+      'The candidate models below are already ranked in order from first (best match) to third based on verified multi-dimensional benchmarks and user constraints. Start immediately with the top-ranked lab and exact model name, cite 1 to 2 concrete verified numbers from its Verified Metrics or Dimension Scores to justify why it leads, and optionally mention the runner-up and third option with key trade-offs (such as cost, speed, or open-weight access).';
   }
 
   const systemPrompt = [
@@ -847,7 +856,7 @@ function buildMessages(query, mode, matches, intent, appliedFilters, modelMentio
     languageRule,
     'Answer in 2 to 4 crisp sentences (under 150 words).',
     taskGuidance,
-    'STRICT CLOSED-WORLD & ZERO-FABRICATION RULE: Only name and recommend models that appear in the numbered Ranked Frontier Model Candidates list (items 1 to 3). NEVER mention, compare, or invent any model absent from that list (such as older versions from memory). Only cite numbers, release dates, context windows, and capabilities bound to that exact model on its own line—never copy a metric from one model to another, and never invent or extrapolate any benchmark score, Elo, price, or speed (if a metric is N/A, say it is not tracked or omit it). When AA Intelligence Index version tags differ (for example v4.3, v5.0.1, mid-2026, or legacy vs v5.1), never treat them as directly comparable because older index versions scored weaker models higher.',
+    'STRICT CLOSED-WORLD & ZERO-FABRICATION RULE: Only name and recommend models that appear in the numbered Ranked Frontier Model Candidates list (items 1 to 3). NEVER mention, compare, or invent any model absent from that list (such as older versions from memory). Only cite numbers, release dates, context windows, and capabilities bound to that exact model on its own line—never copy a metric from one model to another, and never invent or extrapolate any benchmark score, Elo, price, or speed (if a metric is N/A, say it is not tracked or omit it). When AA Intelligence Index version tags differ (for example v4.3, v5.0.1, mid-2026, or legacy vs v5.1), never treat them as directly comparable because older index versions scored weaker models higher. Always scope superlatives such as fastest, cheapest, or highest-scoring to these three listed candidates rather than implying a global claim across all models.',
     'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, JSON files, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
     'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists, or greetings.',
   ].join(' ');
