@@ -802,7 +802,7 @@ h1 {
 }
 
 .frontier-trigger:focus-visible {
-  outline: 1.5px solid rgba(141, 159, 255, 0.78);
+  outline: 2px solid rgba(141, 159, 255, 0.78);
   outline-offset: 6px;
   border-radius: 6px;
 }
@@ -1008,11 +1008,12 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
 .frontier-veil {
   position: fixed;
   inset: 0;
+  height: 100dvh;
   z-index: 40;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
-  padding: 24px clamp(20px, 6vw, 64px);
+  padding: clamp(56px, 12vh, 120px) clamp(20px, 6vw, 64px) calc(40px + env(safe-area-inset-bottom, 0px));
   overflow-x: hidden;
   overflow-y: auto;
   background:
@@ -1042,6 +1043,7 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
   width: 100%;
   min-width: 0;
   max-width: 760px;
+  margin-block: auto;
   contain: layout style;
   opacity: 0;
   transform: translateY(-10px) scale(0.975);
@@ -1080,10 +1082,15 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
 
 .frontier-close {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 36px;
   border: 1px solid var(--line);
   border-radius: 3px;
   background: transparent;
-  padding: 3px 8px;
+  padding: 6px 12px;
   cursor: pointer;
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
@@ -1095,6 +1102,11 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
 .frontier-close:hover {
   color: var(--frontier-q-ink);
   border-color: var(--frontier-q-line-focus);
+}
+
+.frontier-close:focus-visible {
+  outline: 2px solid rgba(141, 159, 255, 0.78);
+  outline-offset: 3px;
 }
 
 .frontier-form {
@@ -1243,6 +1255,12 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
   text-shadow: 0 0 12px rgba(251, 146, 60, 0.45);
 }
 
+.frontier-submit:focus-visible {
+  outline: 2px solid rgba(141, 159, 255, 0.78);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
 .frontier-presets {
   display: flex;
   flex-wrap: wrap;
@@ -1252,9 +1270,12 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
 
 .frontier-chip {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
   border: none;
   background: transparent;
-  padding: 2px 0;
+  padding: 8px 4px;
   cursor: pointer;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
@@ -1268,6 +1289,12 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
   color: var(--frontier-q-ink);
   border-color: rgba(251, 146, 60, 0.55);
   text-shadow: 0 0 12px rgba(251, 146, 60, 0.25);
+}
+
+.frontier-chip:focus-visible {
+  outline: 2px solid rgba(141, 159, 255, 0.78);
+  outline-offset: 3px;
+  border-radius: 3px;
 }
 
 .frontier-result {
@@ -1458,6 +1485,12 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
   transform: translateY(-1px);
 }
 
+.frontier-signal:focus-visible {
+  outline: 2px solid rgba(141, 159, 255, 0.78);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
 .frontier-signal.is-primary {
   border-color: rgba(56, 189, 248, 0.72);
 }
@@ -1535,62 +1568,6 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
   opacity: 1;
 }
 
-.frontier-token {
-  display: inline-block;
-  animation: frontier-token-in 0.44s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.frontier-token.is-static {
-  animation: none;
-}
-
-@keyframes frontier-token-in {
-  0% {
-    opacity: 0;
-    transform: translateY(4px);
-    filter: blur(5px);
-    color: #7dd3fc;
-    text-shadow: 0 0 18px rgba(56, 189, 248, 0.9), 0 0 8px rgba(251, 146, 60, 0.45);
-  }
-  45% {
-    opacity: 0.96;
-    transform: translateY(0);
-    filter: blur(0.6px);
-    color: #e0f4ff;
-    text-shadow: 0 0 12px rgba(56, 189, 248, 0.42);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-    color: var(--frontier-a-ink);
-    text-shadow: 0 1px 14px rgba(4, 7, 12, 0.75);
-  }
-}
-
-/* Sleek Trailing Plasma Light Node (replaces boxy terminal caret) */
-.frontier-stream-orb {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 7px;
-  vertical-align: 0.14em;
-  border-radius: 50%;
-  background: radial-gradient(circle, #ffffff 15%, var(--cyan) 65%, var(--amber) 100%);
-  box-shadow: 0 0 10px var(--cyan), 0 0 20px rgba(56, 189, 248, 0.65), 0 0 28px rgba(251, 146, 60, 0.35);
-  animation: frontier-orb-breathe 0.95s ease-in-out infinite;
-}
-
-@keyframes frontier-orb-breathe {
-  0%, 100% {
-    transform: scale(0.88);
-    opacity: 0.95;
-  }
-  50% {
-    transform: scale(1.25);
-    opacity: 0.45;
-  }
-}
 
 .frontier-foot {
   display: flex;
@@ -1642,6 +1619,24 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
   border-color: var(--frontier-q-line-focus);
 }
 
+.frontier-action:focus-visible {
+  outline: 2px solid rgba(141, 159, 255, 0.78);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .frontier-action-primary {
   color: var(--frontier-a-metric);
   border-color: rgba(56, 189, 248, 0.38);
@@ -1674,11 +1669,11 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
 @media (prefers-reduced-motion: reduce) {
   .registry-pulse::after,
   .portal-link.is-frontier-focused .frontier-lock-dot::after,
+  .frontier-thinking.is-active .frontier-think-orb,
   .frontier-thinking.is-active .frontier-think-orb::after,
-  .frontier-thinking.is-active .frontier-think-wave::after,
-  .frontier-token,
+  .frontier-thinking.is-active .frontier-think-label,
+  .frontier-thinking.is-active .frontier-think-time,
   .frontier-signal,
-  .frontier-stream-orb,
   .frontier-dot::before,
   .portal-link.is-frontier-focused::before {
     animation: none;
@@ -1707,6 +1702,14 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
   .frontier-form.is-submitting .frontier-submit,
   .frontier-form.is-submitting .frontier-input {
     animation: none;
+  }
+  .frontier-thinking.is-active .frontier-think-label,
+  .frontier-thinking.is-active .frontier-think-time {
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: var(--cyan);
+    -webkit-text-fill-color: currentColor;
   }
   .frontier-stage,
   .frontier-veil.is-open .frontier-stage {
@@ -1755,7 +1758,7 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
   }
   .frontier-veil {
     align-items: flex-start;
-    padding: 76px 20px 36px;
+    padding: max(76px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) calc(36px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
   }
   .horizon-bar {
     grid-template-columns: 1fr 1fr;
@@ -1775,5 +1778,12 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
   }
   .zone-hub {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (forced-colors: active) {
+  .frontier-form:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
   }
 }
