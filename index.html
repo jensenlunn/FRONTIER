@@ -78,7 +78,7 @@
     html[data-entry="expanding"] .hud-top {
       z-index: 38;
     }
-    .oracle-trigger {
+    .frontier-trigger {
       box-sizing: border-box;
       position: relative;
       -webkit-appearance: none;
@@ -96,7 +96,7 @@
       gap: 10px;
       pointer-events: auto;
     }
-    .oracle-dot {
+    .frontier-dot {
       position: relative;
       width: 9px;
       height: 9px;
@@ -107,22 +107,22 @@
         0 0 10px rgba(141, 159, 255, 0.56),
         0 0 20px rgba(79, 172, 254, 0.30);
     }
-    .oracle-dot::before {
+    .frontier-dot::before {
       content: '';
       position: absolute;
       inset: -35%;
       border-radius: 50%;
       background: conic-gradient(from 0deg, #bc82f3, #8d9fff, #4facfe, #f5b9ea, #ff6778, #ffba71, #bc82f3);
-      animation: oracle-orb-spin 7.5s linear infinite;
+      animation: frontier-orb-spin 7.5s linear infinite;
     }
-    .oracle-dot::after {
+    .frontier-dot::after {
       content: '';
       position: absolute;
       inset: 1.5px;
       border-radius: 50%;
       background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.80), rgba(255, 255, 255, 0.08) 58%, transparent 100%);
     }
-    @keyframes oracle-orb-spin {
+    @keyframes frontier-orb-spin {
       to { transform: rotate(360deg); }
     }
     .frontier-wordmark {
@@ -174,7 +174,7 @@
       opacity: 0;
     }
     @media (prefers-reduced-motion: reduce) {
-      .oracle-dot::before {
+      .frontier-dot::before {
         animation: none;
       }
     }
@@ -192,8 +192,8 @@
   <div class="entry-curtain" id="entry-curtain" aria-hidden="true"></div>
 
   <header class="hud-top">
-    <button class="oracle-trigger" id="oracle-trigger" type="button" aria-label="FRONTIER AI" aria-haspopup="dialog" aria-expanded="false" aria-controls="oracle-veil" aria-keyshortcuts="/ Meta+K Control+K">
-      <span class="oracle-dot" aria-hidden="true"></span>
+    <button class="frontier-trigger" id="frontier-trigger" type="button" aria-label="FRONTIER AI" aria-haspopup="dialog" aria-expanded="false" aria-controls="frontier-veil" aria-keyshortcuts="/ Meta+K Control+K">
+      <span class="frontier-dot" aria-hidden="true"></span>
       <span class="frontier-wordmark" aria-hidden="true">
         <span class="frontier-base">FRONTIER</span>
         <span class="frontier-ai-track">
@@ -304,49 +304,49 @@
     </section>
   </main>
 
-  <!-- Zero-Card Atmospheric Oracle Command Veil -->
-  <div class="oracle-veil" id="oracle-veil" aria-hidden="true" role="dialog" aria-label="FRONTIER AI">
-    <div class="oracle-stage">
-      <div class="oracle-head">
-        <span class="oracle-eyebrow">FRONTIER AI · SEMANTIC MODEL ADVISOR</span>
-        <button class="oracle-close" id="oracle-close" type="button" aria-label="Close FRONTIER AI">ESC</button>
+  <!-- Zero-Card Atmospheric Frontier AI Command Veil -->
+  <div class="frontier-veil" id="frontier-veil" aria-hidden="true" role="dialog" aria-label="FRONTIER AI">
+    <div class="frontier-stage">
+      <div class="frontier-head">
+        <span class="frontier-eyebrow">FRONTIER AI · SEMANTIC MODEL ADVISOR</span>
+        <button class="frontier-close" id="frontier-close" type="button" aria-label="Close FRONTIER AI">ESC</button>
       </div>
 
-      <form class="oracle-form" id="oracle-form" autocomplete="off">
+      <form class="frontier-form" id="frontier-form" autocomplete="off">
         <input
-          class="oracle-input"
-          id="oracle-input"
+          class="frontier-input"
+          id="frontier-input"
           type="text"
           maxlength="400"
           placeholder="Ask which flagship model fits your task..."
           aria-label="Ask FRONTIER AI"
         />
-        <button class="oracle-submit" type="submit" aria-label="Submit question">↵</button>
+        <button class="frontier-submit" type="submit" aria-label="Submit question">↵</button>
       </form>
 
-      <div class="oracle-presets" id="oracle-presets"></div>
+      <div class="frontier-presets" id="frontier-presets"></div>
 
-      <div class="oracle-result" id="oracle-result" aria-live="polite">
-        <div class="oracle-thinking" id="oracle-thinking" aria-hidden="true">
-          <span class="oracle-think-orb" aria-hidden="true"></span>
-          <span class="oracle-think-label" id="oracle-think-label">THINKING</span>
-          <span class="oracle-think-time" id="oracle-think-time">0.0s</span>
+      <div class="frontier-result" id="frontier-result" aria-live="polite">
+        <div class="frontier-thinking" id="frontier-thinking" aria-hidden="true">
+          <span class="frontier-think-orb" aria-hidden="true"></span>
+          <span class="frontier-think-label" id="frontier-think-label">THINKING</span>
+          <span class="frontier-think-time" id="frontier-think-time">0.0s</span>
         </div>
-        <div class="oracle-signals" id="oracle-signals" aria-label="Semantic vector matches"></div>
-        <div class="oracle-answer-stage" id="oracle-answer-stage">
-          <canvas class="oracle-particle-canvas" id="oracle-particle-canvas" aria-hidden="true"></canvas>
-          <p class="oracle-answer" id="oracle-answer"></p>
+        <div class="frontier-signals" id="frontier-signals" aria-label="Semantic vector matches"></div>
+        <div class="frontier-answer-stage" id="frontier-answer-stage">
+          <canvas class="frontier-particle-canvas" id="frontier-particle-canvas" aria-hidden="true"></canvas>
+          <p class="frontier-answer" id="frontier-answer"></p>
         </div>
-        <div class="oracle-foot">
-          <span class="oracle-meta" id="oracle-meta"></span>
-          <div class="oracle-actions" id="oracle-actions"></div>
+        <div class="frontier-foot">
+          <span class="frontier-meta" id="frontier-meta"></span>
+          <div class="frontier-actions" id="frontier-actions"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Borderless WebGL Liquid-Light Oracle Aura -->
-  <canvas class="oracle-aura" id="oracle-aura" data-state="idle" aria-hidden="true"></canvas>
+  <!-- Borderless WebGL Liquid-Light Frontier Aura -->
+  <canvas class="frontier-aura" id="frontier-aura" data-state="idle" aria-hidden="true"></canvas>
 
   <script type="module" src="/src/main.js"></script>
 </body>

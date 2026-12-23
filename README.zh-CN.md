@@ -20,10 +20,10 @@
 - **磁吸四段式滚动（`MagneticScrollController.js`）**：顺滑衔接 Hero 视界、全球 AI 实验室（**OpenAI、Anthropic、DeepMind、xAI、Mistral**）、中国 AI 实验室（**DeepSeek、Qwen、Kimi、Zhipu、MiniMax**）与居中模型枢纽（**Hugging Face、ModelScope、Ollama、Civitai**）。
 - **每日核验时间戳与 `BEYOND` 入口**：页脚自动读取 `src/data/flagshipModels.js` 中的核验日期，并提供悬浮 `BEYOND` 传送门（**Briarhold**）。
 
-### FRONTIER AI 语义顾问（`src/ui/OracleCommand.js`、`worker/index.js`）
+### FRONTIER AI 语义顾问（`src/ui/FrontierCommand.js`、`worker/index.js`）
 - **无卡片流式对话层**：通过 `/api/ask` 实时 SSE 流式输出，内置 `THINKING` 计时遥测、可点击向量匹配信号条与一键跨页 `MORPH` 定位跳转。
 - **量子粒子聚字渲染（`ParticleTextStream.js`）**：流式文本经轻量 Canvas 粒子凝聚为清晰 DOM 排版。
-- **双向 WebGL 边缘流光（`OracleAura.js`）**：无边框、无噪点的 Apple Intelligence 风格层流光晕，按 CSS 像素校准并具备 `idle` / `ambient` / `active` 三态状态机。
+- **双向 WebGL 边缘流光（`FrontierAura.js`）**：无边框、无噪点的 Apple Intelligence 风格层流光晕，按 CSS 像素校准并具备 `idle` / `ambient` / `active` 三态状态机。
   - **打开**：以右上角微光球圆心为锚点向外扩散径向光波（`1250ms`）。
   - **关闭**：对称向内收拢的回收光波（`920ms`），逐边剥离光晕并在光球处触发柔和的珠光吸光脉冲。
 - **三模态意图路由与基准重排**：基于 `src/data/benchmarks.json` 与 `src/data/modelProfiles.js` 在 `model_advisor`、`site_info`、`off_topic` 间智能路由，支持每日定时同步任务（`0 0 * * *`）。
@@ -46,8 +46,8 @@
 │       ├── InteractionEngine.js        # 指针速度与归一化滚动采样
 │       ├── MagneticScrollController.js # 四段式平滑磁吸滚动控制
 │       ├── SwarmTextMorph.js           # 实验室名称 → 旗舰模型粒子变形
-│       ├── OracleCommand.js            # FRONTIER AI 对话框、SSE 流与光球吸光联动
-│       ├── OracleAura.js               # 无边框 WebGL 双向径向流光
+│       ├── FrontierCommand.js          # FRONTIER AI 对话框、SSE 流与光球吸光联动
+│       ├── FrontierAura.js             # 无边框 WebGL 双向径向流光
 │       └── ParticleTextStream.js       # 粒子凝聚流式文本渲染器
 ├── worker/index.js                     # 边缘 API（/api/health、/api/sync、/api/ask）与定时同步
 ├── wrangler.jsonc                      # Cloudflare Workers 静态资源与 AI 绑定配置

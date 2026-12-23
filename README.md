@@ -20,10 +20,10 @@ Live site: [loop.gv.uy](https://loop.gv.uy/)
 - **Magnetic Scroll Choreography (`MagneticScrollController.js`)**: Smooth 4-stage viewport pacing connecting the Hero Vista, Global AI Labs (**OpenAI, Anthropic, DeepMind, xAI, Mistral**), China AI Labs (**DeepSeek, Qwen, Kimi, Zhipu, MiniMax**), and the centered Model Hubs row (**Hugging Face, ModelScope, Ollama, Civitai**).
 - **Daily Verified Stamp & `BEYOND`**: Footer displays the verification date from `src/data/flagshipModels.js` alongside the `BEYOND` floating portal (**Briarhold**).
 
-### FRONTIER AI Semantic Advisor (`src/ui/OracleCommand.js`, `worker/index.js`)
+### FRONTIER AI Semantic Advisor (`src/ui/FrontierCommand.js`, `worker/index.js`)
 - **Zero-Card Streaming Command Veil**: Real-time SSE token streaming from `/api/ask` with live `THINKING` telemetry counter, clickable vector-match signal badges, and one-click cross-page `MORPH` jump straight to the recommended lab.
 - **Quantum Particle-to-Glyph Condensation (`ParticleTextStream.js`)**: Streamed text materializes through a lightweight Canvas particle condensation pass into crisp DOM typography.
-- **Bidirectional WebGL Edge Aura (`OracleAura.js`)**: Borderless, noise-free Apple Intelligence-style laminar perimeter glow calibrated in CSS pixels (`idle` / `ambient` / `active`).
+- **Bidirectional WebGL Edge Aura (`FrontierAura.js`)**: Borderless, noise-free Apple Intelligence-style laminar perimeter glow calibrated in CSS pixels (`idle` / `ambient` / `active`).
   - **Open**: Origin-anchored outward radial light bloom (`1250ms`) radiating from the top-right micro-orb center.
   - **Close**: Symmetric inward radial retraction wave (`920ms`) pulling the perimeter aura back into the orb with a subtle pearlescent absorption pulse.
 - **3-Mode Intent Router & Hybrid Reranking**: Routes between `model_advisor`, `site_info`, and `off_topic` queries using benchmark-grounded hybrid reranking (`src/data/benchmarks.json` + `src/data/modelProfiles.js`), plus scheduled daily cron sync (`0 0 * * *`).
@@ -46,8 +46,8 @@ Live site: [loop.gv.uy](https://loop.gv.uy/)
 │       ├── InteractionEngine.js      # Pointer velocity & normalized scroll loop
 │       ├── MagneticScrollController.js # 4-stage smooth scroll controller
 │       ├── SwarmTextMorph.js         # Particle-swarm lab -> flagship text morphing
-│       ├── OracleCommand.js          # FRONTIER AI dialog, SSE stream & orb absorb trigger
-│       ├── OracleAura.js             # Borderless WebGL bidirectional radial aura
+│       ├── FrontierCommand.js          # FRONTIER AI dialog, SSE stream & orb absorb trigger
+│       ├── FrontierAura.js             # Borderless WebGL bidirectional radial aura
 │       └── ParticleTextStream.js     # Particle-to-glyph streaming text renderer
 ├── worker/index.js                   # Edge API (/api/health, /api/sync, /api/ask) & cron sync
 ├── wrangler.jsonc                    # Cloudflare Workers Static Assets & AI binding config
