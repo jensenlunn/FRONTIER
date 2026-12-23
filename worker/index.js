@@ -1,6 +1,7 @@
 import {
   MODEL_PROFILES,
   LAST_CHECKED,
+  CURRENT_AA_VERSION,
   buildProfileDocument,
   normalizeModelKey,
 } from '../src/data/modelProfiles.js';
@@ -465,7 +466,7 @@ const GLOBAL_INDEX_LEADERS = {
   lmArenaText: pickLeader(MODEL_PROFILES, (p) => p.benchmarks?.lmArenaOverallElo, 'max'),
   aaIndexV51: pickLeader(
     MODEL_PROFILES,
-    (p) => (p.benchmarks?.aaVersion === 'v5.1' ? p.benchmarks?.artificialAnalysisIndex : null),
+    (p) => (p.benchmarks?.aaVersion === CURRENT_AA_VERSION ? p.benchmarks?.artificialAnalysisIndex : null),
     'max'
   ),
 };
@@ -999,7 +1000,7 @@ function formatMetricBadge(profile, intent) {
   }
   if (typeof benchmarks.artificialAnalysisIndex === 'number') {
     const versionSuffix =
-      benchmarks.aaVersion && benchmarks.aaVersion !== 'v5.1'
+      benchmarks.aaVersion && benchmarks.aaVersion !== CURRENT_AA_VERSION
         ? ` (${benchmarks.aaVersion})`
         : '';
     return {
@@ -1443,7 +1444,7 @@ function formatEvidenceBlock(
     if (typeof b.lmArenaCodingElo === 'number')
       verifiedMetrics.push(`LMArena Coding Elo ${b.lmArenaCodingElo}`);
     const aaScaleCaveat =
-      b.aaVersion && b.aaVersion !== 'v5.1' ? ' [non-v5.1 scale]' : '';
+      b.aaVersion && b.aaVersion !== CURRENT_AA_VERSION ? ` [non-${CURRENT_AA_VERSION} scale]` : '';
     verifiedMetrics.push(
       typeof b.artificialAnalysisIndex === 'number'
         ? `AA Intelligence Index ${b.artificialAnalysisIndex}${b.aaVersion ? ` (${b.aaVersion})` : ''}${aaScaleCaveat}`
@@ -1775,7 +1776,7 @@ function buildPointPayload(profile, contentHash) {
 
 async function computePointContentHash(profile, docText, embedModel) {
   // Exclude volatile lastChecked so daily date bumps do not invalidate unchanged models
-  const stableDoc = String(docText || '').replace(/\nVerified:.*$/, '');
+  const stableDoc = String(docText || '').replace(/\nVerified:[^\n]*(?=\n|$)/, '');
   const stablePayload = buildPointPayload(profile);
   delete stablePayload.lastChecked;
   delete stablePayload.contentHash;
