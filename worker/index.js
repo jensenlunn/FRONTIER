@@ -32,6 +32,7 @@ const FRONTIER_SITE_FACTS = [
 const SITE_META_REGEX = new RegExp(
   [
     '(这个|这|本|当前)(网站|站点|网页|页面|项目|门户|平台|系统|工具)',
+    '(什么|啥)(网站|站点|网页|平台)',
     '(网站|站点|网页|frontier|oracle).{0,10}(干什么|做什么|干嘛|有什么用|是啥|是什么|怎么用|介绍|用途|功能)',
     '(你是谁|你能干什么|你能做什么|你可以做什么|你怎么用|有什么功能)',
     '\\bwhat\\s+is\\s+(this\\s+)?(site|website|page|portal|app|project|frontier|oracle)\\b',
@@ -126,6 +127,179 @@ const GLOBAL_REGION_REGEX =
 const REQUIRES_1M_REGEX = /\b(1m|1\s*million|1000k)\b|(百万|100万)/i;
 const REQUIRES_VIDEO_AUDIO_REGEX = /\b(video|audio)\b|(视频|音频|语音)/i;
 
+const CLOSED_WEIGHT_REGEX =
+  /\b(closed[- ]?source|closed[- ]?weight|proprietary(?:\s+api)?|commercial[- ]?only)\b|(闭源|专有(?!化)|不开源)/i;
+
+const LAB_RULES = [
+  {
+    lab: 'OpenAI',
+    regex: /(?<![a-z0-9])(?:open\s*ai|chat\s*gpt|gpt(?:[\s_-]*\d+(?:\.\d+)*)?|o[134](?:[\s_-]*(?:mini|pro))?)(?![a-z0-9])/i,
+  },
+  {
+    lab: 'Anthropic',
+    regex: /(?<![a-z0-9])(?:anthropic|claude(?:[\s_-]*(?:fable|opus|sonnet|haiku)?[\s_-]*\d+(?:\.\d+)*)?|opus|sonnet)(?![a-z0-9])/i,
+  },
+  {
+    lab: 'DeepMind',
+    regex: /(?<![a-z0-9])(?:google\s*deepmind|deep\s*mind|gemini(?:[\s_-]*\d+(?:\.\d+)*)?)(?![a-z0-9])|谷歌|深度思维/i,
+  },
+  {
+    lab: 'xAI',
+    regex: /(?<![a-z0-9])(?:x\.?ai|grok(?:[\s_-]*\d+(?:\.\d+)*)?)(?![a-z0-9])/i,
+  },
+  {
+    lab: 'Mistral',
+    regex: /(?<![a-z0-9])(?:mistral|devstral|magistral|mixtral)(?:[\s_-]*(?:large|medium|small|flash|nano)?[\s_-]*\d+(?:\.\d+)*)?(?![a-z0-9])/i,
+  },
+  {
+    lab: 'DeepSeek',
+    regex: /(?<![a-z0-9])deep\s*seek(?:[\s_-]*[vr]?\d+(?:\.\d+)*)?(?![a-z0-9])|深度求索/i,
+  },
+  {
+    lab: 'Qwen',
+    regex: /(?<![a-z0-9])(?:qwen(?:[\s_-]*\d+(?:\.\d+)*)?|tongyi|alibaba(?:\s*cloud)?)(?![a-z0-9])|通义千问|通义|千问|阿里云/i,
+  },
+  {
+    lab: 'Kimi',
+    regex: /(?<![a-z0-9])(?:kimi(?:[\s_-]*k\d+(?:\.\d+)*)?|moonshot)(?![a-z0-9])|月之暗面/i,
+  },
+  {
+    lab: 'Zhipu',
+    regex: /(?<![a-z0-9])(?:zhipu(?:\s*ai)?|z\.ai|chat\s*glm|glm(?:[\s_-]*\d+(?:\.\d+)*)?)(?![a-z0-9])|智谱(?:清言|ai)?/i,
+  },
+  {
+    lab: 'MiniMax',
+    regex: /(?<![a-z0-9])(?:mini\s*max(?:[\s_-]*m\d+(?:\.\d+)*)?|hailuo(?:\s*ai)?)(?![a-z0-9])|海螺\s*ai/i,
+  },
+];
+
+function matchLabsInText(text) {
+  const s = String(text || '');
+  const labs = [];
+  for (const rule of LAB_RULES) {
+    if (rule.regex.test(s)) labs.push(rule.lab);
+  }
+  return labs;
+}
+
+const EXCLUSION_CLAUSE_REGEX = new RegExp(
+  '(?:' +
+    [
+      '(?:不要|排除|除了|不含|不用|(?<!是|并|绝|莫|岂|若|除)非(?!(?:常|凡|法|洲|线性|同|得|但|要|莫)))',
+      "(?:\\bdon'?t\\s+want\\b|\\bdo\\s+not\\s+want\\b|\\bexclud(?:e|ing)\\b|\\bexcept(?:\\s+for)?\\b|\\bwithout\\b|\\bno\\b|\\bnot\\b(?!\\s+(?:only|just|sure|bad|too)\\b))",
+    ].join('|') +
+    ')' +
+    '\\s*([^,，。；;？?!！\\n]{1,48}?)\\s*(?=(?:哪个|哪家|哪款|谁|还有|之外|以外|其他|其它|比较|对比|推荐|最好|最强|适合|用于|\\b(?:which|who|what|best|strongest|top|recommend|compare|better|should|is|are|for)\\b|[,，。；;？?!！]|$))',
+  'gi'
+);
+
+const EXCLUDED_WEIGHT_OPEN_RE =
+  /^(?:任何|所有|一切|any|all)?\s*(?:的)?\s*(?:开源|开放权重|open[- ]?weight|open[- ]?source)/i;
+const EXCLUDED_WEIGHT_CLOSED_RE =
+  /^(?:任何|所有|一切|any|all)?\s*(?:的)?\s*(?:闭源|专有|不开源|closed[- ]?source|closed[- ]?weight|proprietary)/i;
+
+function parseExclusions(query) {
+  const q = String(query || '').trim();
+  const excludeLabs = new Set();
+  const excludeRegions = new Set();
+  let excludeOpenWeight = false;
+  let excludeClosedWeight = false;
+  const spansToStrip = [];
+
+  for (const match of q.matchAll(EXCLUSION_CLAUSE_REGEX)) {
+    const full = match[0];
+    const clause = String(match[1] || '').trim();
+    if (!clause) continue;
+
+    // Skip colloquial non-constraint negations like 不要太贵 / 不要太贵的中国模型
+    if (/^(太|很|过于|非常|too\s+|very\s+)/i.test(clause)) continue;
+
+    const matchedLabs = matchLabsInText(clause);
+    const hasChina = CHINA_REGION_REGEX.test(clause);
+    const hasGlobal = GLOBAL_REGION_REGEX.test(clause);
+    const hasOpen = OPEN_WEIGHT_REGEX.test(clause) || EXCLUDED_WEIGHT_OPEN_RE.test(clause);
+    const hasClosed = CLOSED_WEIGHT_REGEX.test(clause) || EXCLUDED_WEIGHT_CLOSED_RE.test(clause);
+
+    if (matchedLabs.length === 0 && !hasChina && !hasGlobal && !hasOpen && !hasClosed) {
+      continue;
+    }
+
+    for (const lab of matchedLabs) excludeLabs.add(lab);
+    if (hasChina) excludeRegions.add('China');
+    if (hasGlobal) excludeRegions.add('Global');
+    if (hasOpen) excludeOpenWeight = true;
+    if (hasClosed) excludeClosedWeight = true;
+
+    spansToStrip.push([match.index, match.index + full.length]);
+  }
+
+  let positiveQuery = q;
+  for (let i = spansToStrip.length - 1; i >= 0; i--) {
+    const [start, end] = spansToStrip[i];
+    positiveQuery = `${positiveQuery.slice(0, start)} ${positiveQuery.slice(end)}`;
+  }
+  positiveQuery = positiveQuery.replace(/\s+/g, ' ').trim();
+
+  return {
+    excludeLabs: Array.from(excludeLabs),
+    excludeRegions: Array.from(excludeRegions),
+    excludeOpenWeight,
+    excludeClosedWeight,
+    positiveQuery,
+    hasExclusions:
+      excludeLabs.size > 0 ||
+      excludeRegions.size > 0 ||
+      excludeOpenWeight ||
+      excludeClosedWeight,
+  };
+}
+
+const RELEASE_YEAR_REGEX = /(?<![\d.])(202[0-9])(?![\d.])/g;
+const LATEST_INTENT_REGEX =
+  /\b(latest|newest|recent|recently|most\s+recent)\b|(最新|近期|最近|新发布|刚发布|新出)/i;
+
+function parseTemporalIntent(query, anchorDate = LAST_CHECKED) {
+  const q = String(query || '');
+  const parsedYear = Number(String(anchorDate || '').slice(0, 4));
+  const anchorYear = Number.isFinite(parsedYear) && parsedYear >= 2020 ? parsedYear : 2026;
+  const years = new Set();
+
+  for (const m of q.matchAll(RELEASE_YEAR_REGEX)) {
+    years.add(Number(m[1]));
+  }
+  if (/(今年|本年|\bthis\s+year\b)/i.test(q)) years.add(anchorYear);
+  if (/(去年|上一年|\blast\s+year\b)/i.test(q)) years.add(anchorYear - 1);
+  if (/(前年|\byear\s+before\s+last\b|\btwo\s+years\s+ago\b)/i.test(q)) years.add(anchorYear - 2);
+
+  const releaseYears = Array.from(years).sort((a, b) => a - b);
+  return {
+    releaseYears,
+    releaseYear: releaseYears.length > 0 ? releaseYears[releaseYears.length - 1] : null,
+    wantsLatest: LATEST_INTENT_REGEX.test(q),
+  };
+}
+
+const ZH_NUM_MAP = { 两: 2, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9, 十: 10 };
+
+function parseRequestedLimit(query) {
+  const q = String(query || '');
+  const zhMatch = q.match(/前([两二三四五六七八九十\d]+)/);
+  if (zhMatch && zhMatch[1]) {
+    const raw = zhMatch[1];
+    const n = /^\d+$/.test(raw) ? Number(raw) : ZH_NUM_MAP[raw];
+    if (Number.isFinite(n)) return Math.min(5, Math.max(3, n));
+  }
+  const enMatch = q.match(/\btop\s*(\d+)\b/i);
+  if (enMatch && enMatch[1]) {
+    const n = Number(enMatch[1]);
+    if (Number.isFinite(n)) return Math.min(5, Math.max(3, n));
+  }
+  if (/(全部|所有|有哪些|列出所有|\ball\s+(?:the\s+)?(?:models|labs|options)\b)/i.test(q)) {
+    return 5;
+  }
+  return 3;
+}
+
 const UNTRACKED_VERSION_RULES = [
   { lab: 'Zhipu', regex: /(?<![a-z0-9])(glm[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:flash|air|plus|pro|max|turbo|v))?)(?![a-z0-9]|\.\d)/i },
   { lab: 'OpenAI', regex: /(?<![a-z0-9])((?:gpt[\s_-]*\d+(?:\.\d+)*|o[134](?:[\s_-]*(?:mini|pro))?)(?:[\s_-]*(?:astra|sol|terra|luna|mini|nano|pro|turbo|codex|o))?)(?![a-z0-9]|\.\d)/i },
@@ -206,39 +380,161 @@ const COMPILED_MODEL_MATCHERS = MODEL_PROFILES.flatMap((profile) => {
     .filter(Boolean);
 }).sort((a, b) => b.specificity - a.specificity);
 
+function extractReleaseYear(profile) {
+  const m = String(profile?.releaseDate || '').match(/^(\d{4})/);
+  if (m) return Number(m[1]);
+  if (profile?.isFlagship) {
+    const anchor = Number(String(LAST_CHECKED || '').slice(0, 4));
+    return Number.isFinite(anchor) && anchor >= 2020 ? anchor : 2026;
+  }
+  return null;
+}
+
+function clampLimit(raw, min = 3, max = 5) {
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return min;
+  return Math.min(max, Math.max(min, Math.trunc(n)));
+}
+
+function selectDisplayMatches(matches, modelMention, requestedLimit = 3) {
+  const safeMatches = Array.isArray(matches) ? matches : [];
+  const exactMatchList = modelMention?.exactMatches || [];
+  if (exactMatchList.length >= 2) {
+    const exactIdSet = new Set(exactMatchList.map((m) => m.id));
+    const exactInRanked = safeMatches.filter((m) => exactIdSet.has(m.id));
+    const targetCount = Math.min(Math.max(exactMatchList.length, 2), 5);
+    return (exactInRanked.length >= 2 ? exactInRanked : safeMatches).slice(0, targetCount);
+  }
+  return safeMatches.slice(0, clampLimit(requestedLimit, 3, 5));
+}
+
+function pickLeader(profiles, getter, mode = 'max') {
+  let best = null;
+  let bestVal = mode === 'min' ? Infinity : -Infinity;
+  for (const p of profiles) {
+    const val = getter(p);
+    if (typeof val !== 'number' || !Number.isFinite(val)) continue;
+    if ((mode === 'max' && val > bestVal) || (mode === 'min' && val < bestVal)) {
+      bestVal = val;
+      best = p;
+    }
+  }
+  return best ? { lab: best.lab, model: best.model, value: bestVal } : null;
+}
+
+const GLOBAL_INDEX_LEADERS = {
+  speed: pickLeader(MODEL_PROFILES, (p) => p.meta?.outputTokPerSec, 'max'),
+  cheapestBlended: pickLeader(
+    MODEL_PROFILES,
+    (p) => (typeof p.meta?.pricePer1M === 'number' && p.meta.pricePer1M >= 0 ? p.meta.pricePer1M : null),
+    'min'
+  ),
+  lmArenaText: pickLeader(MODEL_PROFILES, (p) => p.benchmarks?.lmArenaOverallElo, 'max'),
+  aaIndexV51: pickLeader(
+    MODEL_PROFILES,
+    (p) => (p.benchmarks?.aaVersion === 'v5.1' ? p.benchmarks?.artificialAnalysisIndex : null),
+    'max'
+  ),
+};
+
+const GLOBAL_INDEX_LEADERS_LINE = (() => {
+  const parts = [];
+  if (GLOBAL_INDEX_LEADERS.speed) {
+    parts.push(`Fastest ${GLOBAL_INDEX_LEADERS.speed.model} (${GLOBAL_INDEX_LEADERS.speed.value} tok/s)`);
+  }
+  if (GLOBAL_INDEX_LEADERS.cheapestBlended) {
+    parts.push(`Cheapest ${GLOBAL_INDEX_LEADERS.cheapestBlended.model} ($${GLOBAL_INDEX_LEADERS.cheapestBlended.value}/1M)`);
+  }
+  if (GLOBAL_INDEX_LEADERS.lmArenaText) {
+    parts.push(`LMArena Text #1 ${GLOBAL_INDEX_LEADERS.lmArenaText.model} (${GLOBAL_INDEX_LEADERS.lmArenaText.value})`);
+  }
+  if (GLOBAL_INDEX_LEADERS.aaIndexV51) {
+    parts.push(`AA Index v5.1 #1 ${GLOBAL_INDEX_LEADERS.aaIndexV51.model} (${GLOBAL_INDEX_LEADERS.aaIndexV51.value})`);
+  }
+  return parts.length > 0 ? `Global Index Leaders: ${parts.join(' | ')}` : '';
+})();
+
+function toGlobalRegex(regex) {
+  const flags = regex.flags.includes('g') ? regex.flags : `${regex.flags}g`;
+  return new RegExp(regex.source, flags);
+}
+
 function detectExplicitModelMention(query) {
   const q = String(query || '').trim();
-  if (!q) return { exactMatches: [], untrackedMention: null };
+  if (!q) return { exactMatches: [], untrackedMentions: [], untrackedMention: null };
 
   const matchedIds = new Set();
   const exactMatches = [];
+  const exactSpans = [];
+  const exactKeysByLab = new Map();
 
   for (const entry of COMPILED_MODEL_MATCHERS) {
-    if (matchedIds.has(entry.profile.id)) continue;
-    if (entry.regex.test(q)) {
-      matchedIds.add(entry.profile.id);
-      exactMatches.push(entry.profile);
+    const gRegex = toGlobalRegex(entry.regex);
+    for (const m of q.matchAll(gRegex)) {
+      exactSpans.push([m.index, m.index + m[0].length]);
+      if (!matchedIds.has(entry.profile.id)) {
+        matchedIds.add(entry.profile.id);
+        exactMatches.push(entry.profile);
+        const keySet = exactKeysByLab.get(entry.profile.lab) || new Set();
+        for (const label of [entry.profile.model, ...(entry.profile.aliases || [])]) {
+          const norm = normalizeModelKey(label);
+          if (norm) keySet.add(norm);
+        }
+        exactKeysByLab.set(entry.profile.lab, keySet);
+      }
     }
   }
 
-  if (exactMatches.length > 0) {
-    return { exactMatches, untrackedMention: null };
-  }
+  const untrackedMentions = [];
+  const seenUntracked = new Set();
 
   for (const rule of UNTRACKED_VERSION_RULES) {
-    const m = q.match(rule.regex);
-    if (m && m[1]) {
-      return {
-        exactMatches: [],
-        untrackedMention: {
-          lab: rule.lab,
-          requestedModel: m[1].trim(),
-        },
-      };
+    const gRegex = toGlobalRegex(rule.regex);
+    const labExactKeys = exactKeysByLab.get(rule.lab);
+
+    for (const m of q.matchAll(gRegex)) {
+      if (!m[1]) continue;
+      const requestedModel = m[1].trim();
+      const candStart = m.index;
+      const candEnd = candStart + m[0].length;
+
+      // Prevent overlap with any exact-match span (e.g., "GPT-6.3" inside "GPT-6.3 Astra")
+      const overlapsExact = exactSpans.some(([s, e]) => candStart < e && candEnd > s);
+      if (overlapsExact) continue;
+
+      const candKey = normalizeModelKey(requestedModel);
+      if (!candKey) continue;
+
+      // Deduplicate against exactMatches by lab + normalized key, guarding variant suffixes
+      // (next char is a letter like "astra", NOT a digit like "glm5" vs "glm51")
+      if (labExactKeys) {
+        let isExactDuplicate = false;
+        for (const ek of labExactKeys) {
+          if (ek === candKey) {
+            isExactDuplicate = true;
+            break;
+          }
+          if (ek.startsWith(candKey) && /^[a-z]/.test(ek.slice(candKey.length))) {
+            isExactDuplicate = true;
+            break;
+          }
+        }
+        if (isExactDuplicate) continue;
+      }
+
+      const dedupeKey = `${rule.lab}:${candKey}`;
+      if (seenUntracked.has(dedupeKey)) continue;
+      seenUntracked.add(dedupeKey);
+
+      untrackedMentions.push({ lab: rule.lab, requestedModel });
     }
   }
 
-  return { exactMatches: [], untrackedMention: null };
+  return {
+    exactMatches,
+    untrackedMentions,
+    untrackedMention: untrackedMentions[0] || null,
+  };
 }
 
 function json(data, status = 200, extraHeaders = {}) {
@@ -378,6 +674,8 @@ function classifyPreIntent(query) {
 
 function analyzeQueryIntent(query) {
   const q = String(query || '').trim();
+  const exclusions = parseExclusions(q);
+  const posQ = exclusions.positiveQuery;
   const dimensions = [];
 
   for (const rule of DIMENSION_RULES) {
@@ -386,24 +684,36 @@ function analyzeQueryIntent(query) {
     }
   }
 
-  const openWeightOnly = OPEN_WEIGHT_REGEX.test(q);
-  const wantsChina = CHINA_REGION_REGEX.test(q);
-  const wantsGlobal = GLOBAL_REGION_REGEX.test(q);
+  const openWeightOnly =
+    !exclusions.excludeOpenWeight &&
+    (OPEN_WEIGHT_REGEX.test(posQ) || exclusions.excludeClosedWeight);
+  const wantsChina = CHINA_REGION_REGEX.test(posQ);
+  const wantsGlobal = GLOBAL_REGION_REGEX.test(posQ);
   const region =
     wantsChina && !wantsGlobal ? 'China' : wantsGlobal && !wantsChina ? 'Global' : null;
-  const requires1M = REQUIRES_1M_REGEX.test(q);
-  const requiresVideoAudio = REQUIRES_VIDEO_AUDIO_REGEX.test(q);
-  const isRankingQuery = RANKING_INTENT_REGEX.test(q);
+  const mentionedLabs = matchLabsInText(posQ).filter(
+    (lab) => !exclusions.excludeLabs.includes(lab)
+  );
+  const temporal = parseTemporalIntent(q, LAST_CHECKED);
+  const requestedLimit = parseRequestedLimit(q);
 
   return {
     dimensions,
     filters: {
       openWeightOnly,
+      excludeOpenWeight: exclusions.excludeOpenWeight,
       region,
-      requires1M,
-      requiresVideoAudio,
+      excludeRegions: exclusions.excludeRegions,
+      mentionedLabs,
+      excludeLabs: exclusions.excludeLabs,
+      requires1M: REQUIRES_1M_REGEX.test(posQ),
+      requiresVideoAudio: REQUIRES_VIDEO_AUDIO_REGEX.test(posQ),
+      releaseYears: temporal.releaseYears,
+      releaseYear: temporal.releaseYear,
+      wantsLatest: temporal.wantsLatest,
     },
-    isRankingQuery,
+    requestedLimit,
+    isRankingQuery: RANKING_INTENT_REGEX.test(q),
   };
 }
 
@@ -503,45 +813,119 @@ function formatMetricBadge(profile, intent) {
   return { metricLabel: 'SCORE', metricValue: `${Math.round(scores.reasoning || 82)}` };
 }
 
-function rankCandidates(query, intent, qdrantResult, modelMention = { exactMatches: [], untrackedMention: null }, precomputedLex = null) {
+function rankCandidates(
+  query,
+  intent,
+  qdrantResult,
+  modelMention = { exactMatches: [], untrackedMention: null },
+  precomputedLex = null
+) {
   let pool = [...MODEL_PROFILES];
+  const filters = intent?.filters || {};
   const appliedFilters = [];
+  const unmetFilters = [];
   const exactIds = new Set((modelMention.exactMatches || []).map((m) => m.id));
   const exactLabs = new Set((modelMention.exactMatches || []).map((m) => m.lab));
   const untrackedLab = modelMention.untrackedMention?.lab || null;
   const hasExplicitModelQuery = exactIds.size > 0 || Boolean(untrackedLab);
 
+  let yearFilterApplied = false;
+  const requestedYear =
+    Number.isFinite(Number(filters.releaseYear)) && Number(filters.releaseYear) > 0
+      ? Number(filters.releaseYear)
+      : null;
+  const yearMeta = requestedYear
+    ? { requestedYear, matchCount: 0, fallbackUsed: false }
+    : null;
+
+  const applyHardFilter = (label, predicate) => {
+    const filtered = pool.filter(predicate);
+    if (filtered.length > 0) {
+      pool = filtered;
+      appliedFilters.push(label);
+      return filtered.length;
+    }
+    unmetFilters.push(label);
+    return 0;
+  };
+
   if (!hasExplicitModelQuery) {
-    if (intent.filters.openWeightOnly) {
-      const filtered = pool.filter((p) => p.meta?.openWeight === true);
-      if (filtered.length > 0) {
-        pool = filtered;
-        appliedFilters.push('open-weight only');
+    // 1. Year filter
+    if (requestedYear) {
+      const count = applyHardFilter(
+        `released in ${requestedYear}`,
+        (p) => extractReleaseYear(p) === requestedYear
+      );
+      yearMeta.matchCount = count;
+      if (count > 0) {
+        yearFilterApplied = true;
+      } else {
+        yearMeta.fallbackUsed = true;
       }
     }
-    if (intent.filters.region) {
-      const filtered = pool.filter((p) => p.region === intent.filters.region);
-      if (filtered.length > 0) {
-        pool = filtered;
-        appliedFilters.push(`${intent.filters.region} labs`);
-      }
+
+    // 2. Lab inclusion
+    const mentionedLabs = Array.isArray(filters.mentionedLabs)
+      ? filters.mentionedLabs.map((s) => String(s || '').trim()).filter(Boolean)
+      : [];
+    if (mentionedLabs.length > 0) {
+      const includeSet = new Set(mentionedLabs.map((s) => s.toLowerCase()));
+      applyHardFilter(
+        `labs: ${mentionedLabs.join(', ')}`,
+        (p) => includeSet.has(String(p.lab || '').toLowerCase())
+      );
     }
-    if (intent.filters.requires1M) {
-      const filtered = pool.filter((p) => (p.meta?.contextWindow || 0) >= 1000000);
-      if (filtered.length > 0) {
-        pool = filtered;
-        appliedFilters.push('1M+ context window');
-      }
+
+    // 3. Lab exclusion
+    const excludeLabs = Array.isArray(filters.excludeLabs)
+      ? filters.excludeLabs.map((s) => String(s || '').trim()).filter(Boolean)
+      : [];
+    if (excludeLabs.length > 0) {
+      const excludeSet = new Set(excludeLabs.map((s) => s.toLowerCase()));
+      applyHardFilter(
+        `excluding labs: ${excludeLabs.join(', ')}`,
+        (p) => !excludeSet.has(String(p.lab || '').toLowerCase())
+      );
     }
-    if (intent.filters.requiresVideoAudio) {
-      const filtered = pool.filter((p) => {
+
+    // 4. Region inclusion
+    if (filters.region) {
+      applyHardFilter(`${filters.region} labs`, (p) => p.region === filters.region);
+    }
+
+    // 5. Region exclusion
+    const excludeRegions = Array.isArray(filters.excludeRegions)
+      ? filters.excludeRegions.map((s) => String(s || '').trim()).filter(Boolean)
+      : [];
+    if (excludeRegions.length > 0) {
+      const excludeRegionSet = new Set(excludeRegions.map((s) => s.toLowerCase()));
+      applyHardFilter(
+        `excluding regions: ${excludeRegions.join(', ')}`,
+        (p) => !excludeRegionSet.has(String(p.region || '').toLowerCase())
+      );
+    }
+
+    // 6. Open-weight inclusion
+    if (filters.openWeightOnly) {
+      applyHardFilter('open-weight only', (p) => p.meta?.openWeight === true);
+    }
+
+    // 7. Open-weight exclusion (proprietary only)
+    if (filters.excludeOpenWeight) {
+      applyHardFilter('proprietary / closed-weight only', (p) => p.meta?.openWeight !== true);
+    }
+
+    // 8. 1M+ context window
+    if (filters.requires1M) {
+      applyHardFilter('1M+ context window', (p) => (p.meta?.contextWindow || 0) >= 1000000);
+    }
+
+    // 9. Native audio/video input
+    if (filters.requiresVideoAudio) {
+      applyHardFilter('native audio/video input', (p) => {
         const mods = p.meta?.modalities || [];
         return mods.includes('video') || mods.includes('audio');
       });
-      if (filtered.length > 0) {
-        pool = filtered;
-        appliedFilters.push('native audio/video input');
-      }
     }
   }
 
@@ -583,11 +967,27 @@ function rankCandidates(query, intent, qdrantResult, modelMention = { exactMatch
       finalScore = dimWeight * dimScore + (1 - dimWeight) * semScore;
     }
 
-    if (!hasExplicitModelQuery && p.isFlagship) {
+    // Disable current-flagship boost when year filter is active
+    if (!hasExplicitModelQuery && !yearFilterApplied && p.isFlagship) {
       finalScore += intent.isRankingQuery ? 0.06 : 0.015;
     }
 
-    if (exactIds.has(p.id)) {
+    // Gentle recency boost for "latest" queries when no year filter is active
+    if (!hasExplicitModelQuery && !yearFilterApplied && filters.wantsLatest) {
+      if (p.isFlagship && !p.releaseDate) {
+        finalScore += 0.04;
+      } else if (p.releaseDate) {
+        const ts = Date.parse(p.releaseDate);
+        if (Number.isFinite(ts)) {
+          const refTs = Date.parse('2025-01-01');
+          const spanMs = 2 * 365 * 24 * 60 * 60 * 1000;
+          finalScore += 0.04 * Math.max(0, Math.min(1, (ts - refTs) / spanMs));
+        }
+      }
+    }
+
+    const isExactMatch = exactIds.has(p.id);
+    if (isExactMatch) {
       finalScore += 1.25;
     } else if (exactIds.size === 1 && exactLabs.has(p.lab) && p.isFlagship) {
       finalScore += 0.45;
@@ -600,6 +1000,7 @@ function rankCandidates(query, intent, qdrantResult, modelMention = { exactMatch
     const badge = formatMetricBadge(p, intent);
     return {
       ...p,
+      isExactMatch,
       score: Number(finalScore.toFixed(4)),
       semanticScore: Number(semScore.toFixed(4)),
       metricLabel: badge.metricLabel,
@@ -607,8 +1008,12 @@ function rankCandidates(query, intent, qdrantResult, modelMention = { exactMatch
     };
   });
 
-  scored.sort((a, b) => b.score - a.score);
-  return { ranked: scored, appliedFilters };
+  scored.sort((a, b) => {
+    if (a.isExactMatch !== b.isExactMatch) return a.isExactMatch ? -1 : 1;
+    return b.score - a.score;
+  });
+
+  return { ranked: scored, appliedFilters, unmetFilters, yearMeta };
 }
 
 async function embedTexts(env, texts) {
@@ -687,50 +1092,117 @@ async function searchQdrantScores(env, vector, limit = Math.max(24, MODEL_PROFIL
   return { idScoreMap, modelScoreMap, topScore };
 }
 
-function detectRecommendedLab(answerText, matches) {
-  if (!Array.isArray(matches) || matches.length === 0) return null;
-  const lower = String(answerText || '').toLowerCase();
+function findFirstNonOverlappingMatch(text, entries) {
+  const consumed = [];
+  let best = null;
+  let earliestIdx = Infinity;
 
-  let bestModel = null;
-  let earliestModelIdx = Infinity;
-  for (const m of matches) {
-    if (!m.model) continue;
-    const idx = lower.indexOf(m.model.toLowerCase());
-    if (idx !== -1 && idx < earliestModelIdx) {
-      earliestModelIdx = idx;
-      bestModel = m;
+  const overlaps = (start, end) =>
+    consumed.some(([s, e]) => start < e && end > s);
+
+  for (const entry of entries) {
+    const m = entry.regex.exec(text);
+    if (!m || typeof m.index !== 'number') continue;
+    const start = m.index;
+    const end = start + m[0].length;
+    if (overlaps(start, end)) continue;
+    consumed.push([start, end]);
+    if (start < earliestIdx) {
+      earliestIdx = start;
+      best = entry.candidate;
     }
   }
-  if (bestModel) return bestModel;
-
-  let bestLab = null;
-  let earliestLabIdx = Infinity;
-  for (const m of matches) {
-    if (!m.lab) continue;
-    const idx = lower.indexOf(m.lab.toLowerCase());
-    if (idx !== -1 && idx < earliestLabIdx) {
-      earliestLabIdx = idx;
-      bestLab = m;
-    }
-  }
-  return bestLab;
+  return best;
 }
 
-function formatEvidenceBlock(matches, intent, appliedFilters, modelMention) {
+function detectRecommendedLab(answerText, matches) {
+  if (!Array.isArray(matches) || matches.length === 0) return null;
+  const text = String(answerText || '');
+  if (!text) return null;
+
+  const modelEntries = matches
+    .filter((m) => Boolean(m?.model))
+    .map((m) => {
+      const regex = buildAliasRegex(m.model);
+      if (!regex) return null;
+      return {
+        candidate: m,
+        specificity: normalizeModelKey(m.model).length,
+        regex,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.specificity - a.specificity);
+
+  const bestModel = findFirstNonOverlappingMatch(text, modelEntries);
+  if (bestModel) return bestModel;
+
+  const labEntries = matches
+    .filter((m) => Boolean(m?.lab))
+    .map((m) => {
+      const regex = buildAliasRegex(m.lab);
+      if (!regex) return null;
+      return {
+        candidate: m,
+        specificity: normalizeModelKey(m.lab).length,
+        regex,
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => b.specificity - a.specificity);
+
+  return findFirstNonOverlappingMatch(text, labEntries);
+}
+
+function formatEvidenceBlock(
+  matches,
+  intent,
+  appliedFilters = [],
+  modelMention = null,
+  { yearMeta = null, unmetFilters = [], limit = 3 } = {}
+) {
   const dimKeys = intent.dimensions.map((d) => d.key);
   const headerLines = [];
+  const exactMatchList = modelMention?.exactMatches || [];
 
-  if (modelMention?.exactMatches?.length === 1) {
-    const m = modelMention.exactMatches[0];
+  if (exactMatchList.length >= 2) {
+    const names = exactMatchList.slice(0, 5).map((m) => `${m.lab} ${m.model}`).join(' vs ');
+    headerLines.push(
+      `Direct Comparison: User requested a head-to-head comparison of ${names}. Compare only these listed models.`
+    );
+  } else if (exactMatchList.length === 1) {
+    const m = exactMatchList[0];
     headerLines.push(
       `Direct Model Inquiry: User specifically asked about ${m.lab} ${m.model} (${m.isFlagship ? 'Current Flagship' : 'Catalog / Sibling Model'}).`
     );
-  } else if (modelMention?.untrackedMention) {
+  }
+  if (modelMention?.untrackedMention) {
     headerLines.push(
       `Untracked Model Notice: User asked about "${modelMention.untrackedMention.requestedModel}" (${modelMention.untrackedMention.lab}), which is NOT in the FRONTIER catalog. Explicitly state that "${modelMention.untrackedMention.requestedModel}" is not tracked yet, then introduce the closest tracked ${modelMention.untrackedMention.lab} model(s) below.`
     );
   }
 
+  if (yearMeta?.requestedYear) {
+    if (yearMeta.matchCount === 0) {
+      headerLines.push(
+        `Year Constraint Notice: No tracked models in the FRONTIER catalog match release year ${yearMeta.requestedYear}. Explicitly state that zero ${yearMeta.requestedYear} models are tracked, then briefly note the closest catalog alternatives below.`
+      );
+    } else if (yearMeta.matchCount < 3) {
+      headerLines.push(
+        `Year Constraint Notice: Only ${yearMeta.matchCount} tracked model(s) in the FRONTIER catalog match release year ${yearMeta.requestedYear}. Do not present other years as ${yearMeta.requestedYear} releases.`
+      );
+    }
+  }
+
+  if (Array.isArray(unmetFilters) && unmetFilters.length > 0) {
+    headerLines.push(
+      `Unmet Constraints Notice: Zero tracked models satisfied [${unmetFilters.join(', ')}]. Explicitly inform the user these constraint(s) have no exact matches before introducing the closest fallback alternatives below.`
+    );
+  }
+
+  if (GLOBAL_INDEX_LEADERS_LINE) {
+    headerLines.push(GLOBAL_INDEX_LEADERS_LINE);
+  }
   if (dimKeys.length > 0) {
     headerLines.push(`Target evaluation dimensions: ${dimKeys.join(', ')}`);
   }
@@ -738,7 +1210,8 @@ function formatEvidenceBlock(matches, intent, appliedFilters, modelMention) {
     headerLines.push(`Applied constraints: ${appliedFilters.join(', ')}`);
   }
 
-  const rows = matches.slice(0, 3).map((m, idx) => {
+  const displayMatches = selectDisplayMatches(matches, modelMention, limit);
+  const rows = displayMatches.map((m, idx) => {
     const meta = m.meta || {};
     const b = m.benchmarks || {};
     const s = m.scores || {};
@@ -751,9 +1224,11 @@ function formatEvidenceBlock(matches, intent, appliedFilters, modelMention) {
     );
     if (typeof b.lmArenaCodingElo === 'number')
       verifiedMetrics.push(`LMArena Coding Elo ${b.lmArenaCodingElo}`);
+    const aaScaleCaveat =
+      b.aaVersion && b.aaVersion !== 'v5.1' ? ' [non-v5.1 scale]' : '';
     verifiedMetrics.push(
       typeof b.artificialAnalysisIndex === 'number'
-        ? `AA Intelligence Index ${b.artificialAnalysisIndex}${b.aaVersion ? ` (${b.aaVersion})` : ''}`
+        ? `AA Intelligence Index ${b.artificialAnalysisIndex}${b.aaVersion ? ` (${b.aaVersion})` : ''}${aaScaleCaveat}`
         : 'AA Intelligence Index N/A'
     );
     if (typeof b.gpqaDiamond === 'number')
@@ -793,7 +1268,15 @@ function formatEvidenceBlock(matches, intent, appliedFilters, modelMention) {
   return [...headerLines, '', ...rows].join('\n');
 }
 
-function buildMessages(query, mode, matches, intent, appliedFilters, modelMention) {
+function buildMessages(
+  query,
+  mode,
+  matches,
+  intent,
+  appliedFilters = [],
+  modelMention = null,
+  { yearMeta = null, unmetFilters = [], limit = 3 } = {}
+) {
   const hasChinese = /[\u4e00-\u9fff]/.test(String(query || ''));
   const languageRule = hasChinese
     ? 'CRITICAL LANGUAGE RULE: The user wrote in Chinese. You MUST reply in natural, concise Simplified Chinese (keep official English model and benchmark names as-is).'
@@ -834,19 +1317,37 @@ function buildMessages(query, mode, matches, intent, appliedFilters, modelMentio
     ];
   }
 
-  const contextBlock = formatEvidenceBlock(matches, intent, appliedFilters, modelMention);
+  const displayMatches = selectDisplayMatches(matches, modelMention, limit);
+  const shownCount = displayMatches.length;
+  const contextBlock = formatEvidenceBlock(
+    matches,
+    intent,
+    appliedFilters,
+    modelMention,
+    { yearMeta, unmetFilters, limit }
+  );
+  const isDirectComparison = (modelMention?.exactMatches?.length || 0) >= 2;
   const isDirectSingleModel = modelMention?.exactMatches?.length === 1;
   const isUntrackedModel = Boolean(modelMention?.untrackedMention);
 
   let taskGuidance;
-  if (isDirectSingleModel) {
+  if (isDirectComparison) {
+    const names = modelMention.exactMatches.slice(0, 5).map((m) => m.model).join(', ');
+    taskGuidance = `The user requested a head-to-head comparison of ${names}. Compare ONLY the ${shownCount} listed candidates directly using their verified metrics, license/context, speed, and price trade-offs, and conclude with a concise recommendation for when to pick each model.`;
+  } else if (isDirectSingleModel) {
     const target = modelMention.exactMatches[0];
     taskGuidance = `The user specifically asked about ${target.lab}'s ${target.model} (ranked first below). Start immediately by evaluating ${target.model} using its verified metrics, license/context, and key trade-offs; if it is a Catalog / Sibling model and the lab's newer Current Flagship is listed second, briefly note how it compares to that flagship.`;
   } else if (isUntrackedModel) {
     taskGuidance = `The user asked about "${modelMention.untrackedMention.requestedModel}", which is NOT in the provided candidate list. Start immediately by clearly stating that "${modelMention.untrackedMention.requestedModel}" is not yet tracked in FRONTIER, then briefly introduce the top closest/latest tracked model from ${modelMention.untrackedMention.lab} with 1 to 2 verified metrics.`;
+  } else if (yearMeta?.matchCount === 0) {
+    taskGuidance = `No tracked models in FRONTIER match release year ${yearMeta.requestedYear}. Start immediately by stating that clearly, then briefly introduce the closest available catalog alternatives from items 1 to ${shownCount} with their actual release dates and verified metrics.`;
+  } else if (Array.isArray(unmetFilters) && unmetFilters.length > 0) {
+    taskGuidance = `No tracked model satisfied [${unmetFilters.join(', ')}]. Start immediately by stating that zero catalog models meet those exact constraints, then briefly introduce the closest fallback alternatives from items 1 to ${shownCount} with verified metrics and trade-offs.`;
   } else {
-    taskGuidance =
-      'The candidate models below are already ranked in order from first (best match) to third based on verified multi-dimensional benchmarks and user constraints. Start immediately with the top-ranked lab and exact model name, cite 1 to 2 concrete verified numbers from its Verified Metrics or Dimension Scores to justify why it leads, and optionally mention the runner-up and third option with key trade-offs (such as cost, speed, or open-weight access).';
+    taskGuidance = `The candidate models below are already ranked in order from item 1 (best match) to item ${shownCount} based on verified multi-dimensional benchmarks and user constraints. Start immediately with the top-ranked lab and exact model name, cite 1 to 2 concrete verified numbers from its Verified Metrics or Dimension Scores to justify why it leads, and briefly mention key trade-offs among the remaining listed options (items 2 to ${shownCount}).`;
+  }
+  if (isUntrackedModel && (isDirectComparison || isDirectSingleModel)) {
+    taskGuidance += ` Also explicitly note that "${modelMention.untrackedMention.requestedModel}" (${modelMention.untrackedMention.lab}) is not yet tracked in FRONTIER, and briefly contrast with the closest tracked ${modelMention.untrackedMention.lab} model(s) listed.`;
   }
 
   const systemPrompt = [
@@ -856,7 +1357,7 @@ function buildMessages(query, mode, matches, intent, appliedFilters, modelMentio
     languageRule,
     'Answer in 2 to 4 crisp sentences (under 150 words).',
     taskGuidance,
-    'STRICT CLOSED-WORLD & ZERO-FABRICATION RULE: Only name and recommend models that appear in the numbered Ranked Frontier Model Candidates list (items 1 to 3). NEVER mention, compare, or invent any model absent from that list (such as older versions from memory). Only cite numbers, release dates, context windows, and capabilities bound to that exact model on its own line—never copy a metric from one model to another, and never invent or extrapolate any benchmark score, Elo, price, or speed (if a metric is N/A, say it is not tracked or omit it). When AA Intelligence Index version tags differ (for example v4.3, v5.0.1, mid-2026, or legacy vs v5.1), never treat them as directly comparable because older index versions scored weaker models higher. Always scope superlatives such as fastest, cheapest, or highest-scoring to these three listed candidates rather than implying a global claim across all models.',
+    `STRICT CLOSED-WORLD & ZERO-FABRICATION RULE: Only name and recommend models that appear in the numbered Ranked Frontier Model Candidates list (items 1 to ${shownCount}). NEVER mention, compare, or invent any model absent from that list (such as older versions from memory). Only cite numbers, release dates, context windows, and capabilities bound to that exact model on its own line—never copy a metric from one model to another, and never invent or extrapolate any benchmark score, Elo, price, or speed (if a metric is N/A, say it is not tracked or omit it). When AA Intelligence Index version tags differ (for example v4.3, v5.0.1, mid-2026, legacy, or [non-v5.1 scale] vs v5.1), never treat them as directly comparable because older index versions scored weaker models higher. Never claim a listed model is globally fastest, cheapest, or #1 overall unless it matches the Global Index Leaders line; otherwise scope superlatives to these ${shownCount} listed candidates.`,
     'STRICT CONFIDENTIALITY: Never mention or disclose any internal technical architecture, backend services, cloud providers, databases, vector search engines, JSON files, APIs, model routing, or implementation details (never mention Cloudflare, Workers AI, Qdrant, embeddings, prompts, or hosting stack).',
     'CRITICAL FORMATTING RULES: Output pure plain prose only. Never use "#", "#1", markdown headers, bold asterisks (**), bullet points, or numbered lists, or greetings.',
   ].join(' ');
@@ -1277,6 +1778,8 @@ async function handleAsk(request, env, ctx) {
   let mode = preIntent.mode;
   let matches = [];
   let appliedFilters = [];
+  let unmetFilters = [];
+  let yearMeta = null;
   let source = 'frontier-meta';
 
   if (mode === 'check_rag') {
@@ -1306,7 +1809,17 @@ async function handleAsk(request, env, ctx) {
       Boolean(modelMention.untrackedMention) ||
       queryIntent.dimensions.length > 0 ||
       queryIntent.filters.openWeightOnly ||
-      Boolean(queryIntent.filters.region);
+      queryIntent.filters.excludeOpenWeight ||
+      Boolean(queryIntent.filters.region) ||
+      (Array.isArray(queryIntent.filters.excludeRegions) &&
+        queryIntent.filters.excludeRegions.length > 0) ||
+      (Array.isArray(queryIntent.filters.excludeLabs) &&
+        queryIntent.filters.excludeLabs.length > 0) ||
+      Boolean(queryIntent.filters.releaseYear) ||
+      Boolean(queryIntent.filters.requires1M) ||
+      Boolean(queryIntent.filters.requiresVideoAudio) ||
+      (Array.isArray(queryIntent.filters.mentionedLabs) &&
+        queryIntent.filters.mentionedLabs.length > 0);
 
     if (qdrantResult) {
       if (!hasDomainSignal && qdrantResult.topScore < QDRANT_MIN_TOP_SCORE) {
@@ -1319,6 +1832,8 @@ async function handleAsk(request, env, ctx) {
         const rankedOut = rankCandidates(query, queryIntent, qdrantResult, modelMention);
         matches = rankedOut.ranked;
         appliedFilters = rankedOut.appliedFilters;
+        unmetFilters = rankedOut.unmetFilters;
+        yearMeta = rankedOut.yearMeta;
       }
     } else {
       const lex = computeLexicalScores(query);
@@ -1332,9 +1847,17 @@ async function handleAsk(request, env, ctx) {
         const rankedOut = rankCandidates(query, queryIntent, null, modelMention, lex);
         matches = rankedOut.ranked;
         appliedFilters = rankedOut.appliedFilters;
+        unmetFilters = rankedOut.unmetFilters;
+        yearMeta = rankedOut.yearMeta;
       }
     }
   }
+
+  const shownLimit = clampLimit(queryIntent.requestedLimit, 3, 5);
+  const displayMatches =
+    mode === 'model_advisor'
+      ? selectDisplayMatches(matches, modelMention, shownLimit)
+      : [];
 
   const messages = buildMessages(
     query,
@@ -1342,11 +1865,12 @@ async function handleAsk(request, env, ctx) {
     matches,
     queryIntent,
     appliedFilters,
-    modelMention
+    modelMention,
+    { yearMeta, unmetFilters, limit: shownLimit }
   );
   const compactMatches =
     mode === 'model_advisor'
-      ? matches.slice(0, 3).map((m) => ({
+      ? displayMatches.map((m) => ({
           lab: m.lab,
           model: m.model,
           isFlagship: Boolean(m.isFlagship),
@@ -1431,7 +1955,7 @@ async function handleAsk(request, env, ctx) {
           }
 
           const cleanFinal = sanitizeOutputText(fullText);
-          const topCandidates = matches.slice(0, 3);
+          const topCandidates = displayMatches;
           const topMatch =
             mode === 'model_advisor' ? detectRecommendedLab(cleanFinal, topCandidates) : null;
           const finalMatches = topMatch ? compactMatches : [];
@@ -1510,7 +2034,7 @@ async function handleAsk(request, env, ctx) {
     }
   }
 
-  const topCandidates = matches.slice(0, 3);
+  const topCandidates = displayMatches;
   const topMatch = mode === 'model_advisor' ? detectRecommendedLab(answer, topCandidates) : null;
   const shouldCacheJson =
     Boolean(answer) && (mode !== 'model_advisor' || Boolean(topMatch));
