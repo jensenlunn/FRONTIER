@@ -13,7 +13,16 @@ const FALLBACK_CHAT_MODELS = [
   '@cf/meta/llama-3.3-70b-instruct-fp8-fast',
 ];
 const MAX_QUERY_LENGTH = 400;
+const MAX_HISTORY_MESSAGES = 6;
+const MAX_HISTORY_USER_CHARS = 300;
+const MAX_HISTORY_ASSISTANT_CHARS = 500;
+const MAX_HISTORY_TOTAL_CHARS = 1600;
 const QDRANT_MIN_TOP_SCORE = 0.54;
+const QDRANT_TIMEOUT_MS = 2_000;
+const QDRANT_SYNC_TIMEOUT_MS = 15_000;
+const AI_CALL_TIMEOUT_MS = 12_000;
+const AI_TOTAL_DEADLINE_MS = 18_000;
+const AI_STREAM_IDLE_TIMEOUT_MS = 15_000;
 const EMBED_BATCH_SIZE = 20;
 
 const ALLOWED_EXACT_HOSTS = new Set(['loop.gv.uy', 'localhost', '127.0.0.1']);
@@ -49,7 +58,7 @@ const AI_DOMAIN_REGEX = new RegExp(
   [
     '(?:^|[^a-z0-9])(openai|gpt[-\\s]?\\d*|anthropic|claude|opus|sonnet|haiku|fable|deepmind|gemini[-\\s]?\\d*|xai|grok[-\\s]?\\d*|mistral[-\\s]?\\d*|deepseek[-\\s]?[vr]?\\d*|qwen[-\\s]?\\d*|kimi[-\\s]?k?\\d*|moonshot|zhipu|glm[-\\s]?\\d*|minimax|m2\\.[57]|m4|llama[-\\s]?\\d*|hugging\\s*face|modelscope|ollama|civitai)',
     '\\b(model|models|llm|llms|ai|agent|agents|agentic|coding|code|coder|programming|software|frontend|backend|webgl|three\\.?js|3d|game\\s*dev|vision|multimodal|context|window|token|tokens|open[-\\s]?weight|open[-\\s]?source|self[-\\s]?host|local|reasoning|math|science|research|benchmark|leaderboard|elo|flagship|api|cost|cheap|cheapest|budget|value|fast|fastest|speed|latency|video|audio|image|translation|writing|creative|summarize|compare|recommend|best|strongest|top)\\b',
-    '(模型|大模型|旗舰|实验室|开源|闭源|本地部署|私有化|推理|深度思考|写代码|代码|编程|开发|前端|后端|软件工程|长程|智能体|代理|上下文|长文本|多模态|视觉|识图|视频|音频|语音|写作|文案|创意|翻译|中文|总结|数学|科研|科学|金融|性价比|便宜|省钱|价格|速度快|最快|延迟|榜单|跑分|评分|推荐|对比|比较|最强|最好|哪个强|哪个好|用哪个|选哪个|适合|怎么样|通义|千问|智谱|月之暗面|深度求索|海螺)',
+    '(模型|大模型|旗舰|实验室|开源|闭源|本地部署|私有化|推理|深度思考|写代码|代码|编程|开发|前端|后端|软件工程|长程|智能体|代理|上下文|长文本|多模态|视觉|识图|视频|音频|语音|写作|文案|创意|翻译|中文|总结|数学|科研|科学|金融|性价比|便宜|省钱|价格|速度快|最快|延迟|榜单|跑分|评分|推荐|对比|比较|最强|最好|哪个强|哪个好|用哪个|选哪个|适合|通义|千问|智谱|月之暗面|深度求索|海螺)',
   ].join('|'),
   'i'
 );
@@ -185,7 +194,7 @@ function matchLabsInText(text) {
 const EXCLUSION_CLAUSE_REGEX = new RegExp(
   '(?:' +
     [
-      '(?:不要|排除|除了|不含|不用|(?<!是|并|绝|莫|岂|若|除)非(?!(?:常|凡|法|洲|线性|同|得|但|要|莫)))',
+      '(?:不要|不是|不想|不考虑|排除|除了|不含|不用|(?<!是|并|绝|莫|岂|若|除)非(?!(?:常|凡|法|洲|线性|同|得|但|要|莫)))',
       "(?:\\bdon'?t\\s+want\\b|\\bdo\\s+not\\s+want\\b|\\bexclud(?:e|ing)\\b|\\bexcept(?:\\s+for)?\\b|\\bwithout\\b|\\bno\\b|\\bnot\\b(?!\\s+(?:only|just|sure|bad|too)\\b))",
     ].join('|') +
     ')' +
@@ -254,7 +263,7 @@ function parseExclusions(query) {
   };
 }
 
-const RELEASE_YEAR_REGEX = /(?<![\d.])(202[0-9])(?![\d.])/g;
+const RELEASE_YEAR_REGEX = /(?<![\d.])(202[0-9])(?!\d|\.\d)/g;
 const LATEST_INTENT_REGEX =
   /\b(latest|newest|recent|recently|most\s+recent)\b|(最新|近期|最近|新发布|刚发布|新出)/i;
 
@@ -320,7 +329,7 @@ function escapeRegex(str) {
 function buildAliasRegex(alias) {
   const cleaned = String(alias || '').trim().toLowerCase();
   if (!cleaned) return null;
-  const parts = cleaned.split(/[\s_-]+/).filter(Boolean).map(escapeRegex);
+  const parts = cleaned.split(/[\s_-]+|(?<=[a-z])(?=\d)|(?<=\d)(?=[a-z])/i).filter(Boolean).map(escapeRegex);
   if (parts.length === 0) return null;
   const body = parts.join('[\\s_-]*');
   const startsAscii = /^[a-z0-9]/i.test(cleaned);
@@ -337,7 +346,31 @@ const SCROLL_PAGE_SIZE = 256;
 const SCROLL_MAX_PAGES = 100;
 const UPSERT_BATCH_SIZE = 100;
 const DELETE_BATCH_SIZE = 256;
-const CATALOG_CACHE_VERSION = `${LAST_CHECKED}|${MODEL_PROFILES.length}|${MODEL_PROFILES.map((p) => `${p.id}:${p.lastChecked || ''}`).join(',')}`;
+function hashCatalogDigest(str) {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch + (h1 >>> 16);
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
+}
+
+const CATALOG_CACHE_VERSION = `${MODEL_PROFILES.length}|${hashCatalogDigest(
+  JSON.stringify(
+    canonicalizeForHash(
+      MODEL_PROFILES.map((p) => {
+        const copy = { ...p };
+        delete copy.lastChecked;
+        delete copy.contentHash;
+        return copy;
+      })
+    )
+  )
+)}`;
 
 async function sha256Hex(text) {
   const digest = await crypto.subtle.digest('SHA-256', SHARED_TEXT_ENCODER.encode(text));
@@ -468,20 +501,37 @@ function detectExplicitModelMention(query) {
   const exactSpans = [];
   const exactKeysByLab = new Map();
 
+  const candidateMatches = [];
   for (const entry of COMPILED_MODEL_MATCHERS) {
     const gRegex = toGlobalRegex(entry.regex);
     for (const m of q.matchAll(gRegex)) {
-      exactSpans.push([m.index, m.index + m[0].length]);
-      if (!matchedIds.has(entry.profile.id)) {
-        matchedIds.add(entry.profile.id);
-        exactMatches.push(entry.profile);
-        const keySet = exactKeysByLab.get(entry.profile.lab) || new Set();
-        for (const label of [entry.profile.model, ...(entry.profile.aliases || [])]) {
-          const norm = normalizeModelKey(label);
-          if (norm) keySet.add(norm);
-        }
-        exactKeysByLab.set(entry.profile.lab, keySet);
+      candidateMatches.push({
+        entry,
+        start: m.index,
+        end: m.index + m[0].length,
+      });
+    }
+  }
+  candidateMatches.sort(
+    (a, b) =>
+      b.entry.specificity - a.entry.specificity ||
+      (b.end - b.start) - (a.end - a.start) ||
+      a.start - b.start
+  );
+
+  for (const { entry, start, end } of candidateMatches) {
+    const overlapsExact = exactSpans.some(([s, e]) => start < e && end > s);
+    if (overlapsExact) continue;
+    exactSpans.push([start, end]);
+    if (!matchedIds.has(entry.profile.id)) {
+      matchedIds.add(entry.profile.id);
+      exactMatches.push(entry.profile);
+      const keySet = exactKeysByLab.get(entry.profile.lab) || new Set();
+      for (const label of [entry.profile.model, ...(entry.profile.aliases || [])]) {
+        const norm = normalizeModelKey(label);
+        if (norm) keySet.add(norm);
       }
+      exactKeysByLab.set(entry.profile.lab, keySet);
     }
   }
 
@@ -555,28 +605,117 @@ function isAllowedHostname(hostname) {
   return ALLOWED_DOMAIN_SUFFIXES.some((suffix) => normalized.endsWith(suffix));
 }
 
+function isAllowedOriginUrl(urlString) {
+  try {
+    const { hostname, protocol } = new URL(urlString);
+    const normalized = String(hostname || '').toLowerCase();
+    if (!isAllowedHostname(normalized)) return false;
+    const isLocal = normalized === 'localhost' || normalized === '127.0.0.1';
+    if (!isLocal && protocol !== 'https:') return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function isAllowedOrigin(request) {
   const origin = request.headers.get('origin');
   if (origin) {
-    try {
-      const { hostname } = new URL(origin);
-      return isAllowedHostname(hostname);
-    } catch {
-      return false;
-    }
+    return isAllowedOriginUrl(origin);
   }
 
   const referer = request.headers.get('referer');
   if (referer) {
-    try {
-      const { hostname } = new URL(referer);
-      return isAllowedHostname(hostname);
-    } catch {
-      return false;
-    }
+    return isAllowedOriginUrl(referer);
   }
 
   return request.headers.get('sec-fetch-site') === 'same-origin';
+}
+
+function getCorsHeaders(request) {
+  const origin = request?.headers?.get('origin');
+  if (!origin) return {};
+  if (!isAllowedOriginUrl(origin)) return {};
+  return {
+    'access-control-allow-origin': origin,
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-headers': 'content-type, accept, authorization',
+    vary: 'Origin',
+  };
+}
+
+function withTimeout(promise, ms, label = 'operation', abortController = null) {
+  if (ms <= 0) {
+    if (abortController && !abortController.signal.aborted) {
+      abortController.abort();
+    }
+    return Promise.reject(new Error(`${label} timed out after 0ms`));
+  }
+  let timerId;
+  const timeout = new Promise((_, reject) => {
+    timerId = setTimeout(() => {
+      if (abortController && !abortController.signal.aborted) {
+        abortController.abort();
+      }
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timerId));
+}
+
+function sanitizeHistory(rawHistory) {
+  if (!Array.isArray(rawHistory) || rawHistory.length === 0) return [];
+  const normalized = [];
+  for (const item of rawHistory) {
+    if (!item || typeof item !== 'object') continue;
+    const role = item.role === 'user' || item.role === 'assistant' ? item.role : null;
+    if (!role) continue;
+    if (typeof item.content !== 'string') continue;
+    const maxLen = role === 'user' ? MAX_HISTORY_USER_CHARS : MAX_HISTORY_ASSISTANT_CHARS;
+    const content = item.content.trim().slice(0, maxLen);
+    if (!content) continue;
+    // Enforce strict user/assistant alternation
+    if (normalized.length > 0 && normalized[normalized.length - 1].role === role) {
+      continue;
+    }
+    normalized.push({ role, content });
+  }
+  const tail = normalized.slice(-MAX_HISTORY_MESSAGES);
+  const kept = [];
+  let total = 0;
+  for (let i = tail.length - 1; i >= 0; i--) {
+    const msg = tail[i];
+    if (total + msg.content.length > MAX_HISTORY_TOTAL_CHARS) {
+      if (kept.length === 0 && msg.content.length > 0) {
+        kept.push({ role: msg.role, content: msg.content.slice(0, MAX_HISTORY_TOTAL_CHARS) });
+      }
+      break;
+    }
+    kept.push(msg);
+    total += msg.content.length;
+  }
+  const clamped = kept.reverse();
+  while (clamped.length > 0 && clamped[0].role === 'assistant') {
+    clamped.shift();
+  }
+  while (clamped.length > 0 && clamped[clamped.length - 1].role === 'user') {
+    clamped.pop();
+  }
+  return clamped;
+}
+
+function logAskEvent({ mode, cache, exactCount = 0, untrackedCount = 0, latencyMs = 0, llmModel = null }) {
+  console.log(
+    JSON.stringify({
+      ev: 'ask',
+      mode,
+      cache,
+      exactCount,
+      untrackedCount,
+      latencyMs,
+      llmModel,
+    })
+  );
 }
 
 function checkRateLimit(request) {
@@ -647,15 +786,83 @@ function extractChatText(aiResult) {
 }
 
 function sanitizeOutputText(text) {
-  return String(text || '')
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .replace(/\*\*(.*?)\*\*/g, '$1')
-    .replace(/`([^`]*)`/g, '$1')
-    .replace(/(^|\n)\s*#{1,6}\s+/g, '$1')
-    .replace(/#([1-9]\d*)(?=\s|$|[.,;:!?，。；：、])/g, '$1.')
-    .replace(/(^|\n)\s*[-*•]\s+/g, '$1')
-    .replace(/\s+/g, ' ')
-    .trim();
+  let out = String(text || '').replace(/\r\n?/g, '\n');
+
+  const placeholders = [];
+  const stash = (match) => {
+    const token = `\u0000CODE_${placeholders.length}\u0000`;
+    placeholders.push(match);
+    return token;
+  };
+
+  // Protect fenced code blocks (closed and line-anchored unclosed trailing) and inline code before <think>/markdown cleanup
+  out = out.replace(/```[\s\S]*?```/g, stash);
+  out = out.replace(/(^|\n)([ \t]*```[\s\S]*)$/g, (_, lead, fence) => `${lead}${stash(fence)}`);
+  out = out.replace(/`[^`\n]*`/g, stash);
+
+  let prevOut;
+  do {
+    prevOut = out;
+    out = out.replace(/<think>(?:(?!<think>)[\s\S])*?<\/think>/gi, '');
+  } while (out !== prevOut);
+  out = out.replace(/<think>[\s\S]*$/gi, '');
+
+  // Strip markdown emphasis without corrupting identifiers/calls like fn(*args, **kwargs)
+  out = out
+    .replace(/\*\*([^\s*](?:[\s\S]*?[^\s*])?)\*\*/g, '$1')
+    .replace(/(?<![\w*(])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?![\w*])/g, '$1');
+
+  // Track heading lines before stripping markdown heading prefixes
+  const isHeadingLine = (line) => /^[ \t]*#{1,6}[ \t]+/.test(line);
+  const rawLines = out.split('\n');
+  const headingFlags = rawLines.map((line) => isHeadingLine(line));
+  const lines = rawLines.map((line) => line.replace(/^[ \t]*#{1,6}[ \t]+/, ''));
+
+  // Normalize excessive blank lines while preserving list, heading, and code line structure
+  const isListLine = (line) => /^[ \t]*(?:[-*•]|\d+[.)])[ \t]+/.test(line);
+  const isCodePlaceholderLine = (line) => /\u0000CODE_\d+\u0000/.test(line);
+  const normalizedLines = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      if (normalizedLines.length > 0 && normalizedLines[normalizedLines.length - 1] !== '') {
+        normalizedLines.push('');
+      }
+      continue;
+    }
+
+    const prevLine = normalizedLines[normalizedLines.length - 1];
+    const currentIsList = isListLine(rawLine);
+    const prevWasList = i > 0 && isListLine(lines[i - 1]);
+    const currentIsHeading = headingFlags[i];
+    const prevWasHeading = i > 0 && headingFlags[i - 1];
+    const isCode = isCodePlaceholderLine(rawLine) || (i > 0 && isCodePlaceholderLine(lines[i - 1]));
+
+    const cleanedLine = rawLine.replace(/^[ \t]*[-*•][ \t]+/, '').trim();
+    if (
+      prevLine !== undefined &&
+      prevLine !== '' &&
+      !currentIsList &&
+      !prevWasList &&
+      !currentIsHeading &&
+      !prevWasHeading &&
+      !isCode
+    ) {
+      normalizedLines[normalizedLines.length - 1] = `${prevLine} ${cleanedLine}`;
+    } else {
+      normalizedLines.push(cleanedLine);
+    }
+  }
+
+  while (normalizedLines.length > 0 && normalizedLines[normalizedLines.length - 1] === '') {
+    normalizedLines.pop();
+  }
+
+  out = normalizedLines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  out = out.replace(/\u0000CODE_(\d+)\u0000/g, (_, idx) => placeholders[Number(idx)] ?? '');
+  return out;
 }
 
 function classifyPreIntent(query) {
@@ -679,7 +886,7 @@ function analyzeQueryIntent(query) {
   const dimensions = [];
 
   for (const rule of DIMENSION_RULES) {
-    if (rule.regex.test(q)) {
+    if (rule.regex.test(posQ)) {
       dimensions.push({ key: rule.key, label: rule.label });
     }
   }
@@ -719,7 +926,10 @@ function analyzeQueryIntent(query) {
 
 function computeLexicalScores(query) {
   const q = String(query || '').toLowerCase();
-  const baseTokens = q.split(/[\s,，。/?？!！;；]+/).filter(Boolean);
+  const baseTokens = q
+    .split(/[\s,，。/?？!！;；]+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2 && /[a-z0-9\u4e00-\u9fff]/i.test(t));
   const cjkTokens = [];
   for (const t of baseTokens) {
     const runs = t.match(/[\u4e00-\u9fff]{2,}/g) || [];
@@ -979,7 +1189,9 @@ function rankCandidates(
       } else if (p.releaseDate) {
         const ts = Date.parse(p.releaseDate);
         if (Number.isFinite(ts)) {
-          const refTs = Date.parse('2025-01-01');
+          const anchorYear = Number(String(LAST_CHECKED || '').slice(0, 4));
+          const refYear = Number.isFinite(anchorYear) && anchorYear >= 2021 ? anchorYear - 1 : 2025;
+          const refTs = Date.parse(`${refYear}-01-01`);
           const spanMs = 2 * 365 * 24 * 60 * 60 * 1000;
           finalScore += 0.04 * Math.max(0, Math.min(1, (ts - refTs) / spanMs));
         }
@@ -1038,13 +1250,15 @@ async function qdrantFetch(env, path, options = {}) {
   if (!baseUrl || !apiKey) {
     return null;
   }
+  const { timeoutMs = QDRANT_TIMEOUT_MS, signal, headers, ...fetchOptions } = options;
 
   return fetch(`${baseUrl}${path}`, {
-    ...options,
+    ...fetchOptions,
+    signal: signal ?? AbortSignal.timeout(timeoutMs),
     headers: {
       'content-type': 'application/json',
       'api-key': apiKey,
-      ...(options.headers || {}),
+      ...(headers || {}),
     },
   });
 }
@@ -1121,15 +1335,19 @@ function detectRecommendedLab(answerText, matches) {
   if (!text) return null;
 
   const modelEntries = matches
-    .filter((m) => Boolean(m?.model))
-    .map((m) => {
-      const regex = buildAliasRegex(m.model);
-      if (!regex) return null;
-      return {
-        candidate: m,
-        specificity: normalizeModelKey(m.model).length,
-        regex,
-      };
+    .flatMap((m) => {
+      const names = Array.from(
+        new Set([m?.model, ...(Array.isArray(m?.aliases) ? m.aliases : [])].filter(Boolean))
+      );
+      return names.map((name) => {
+        const regex = buildAliasRegex(name);
+        if (!regex) return null;
+        return {
+          candidate: m,
+          specificity: normalizeModelKey(name).length,
+          regex,
+        };
+      });
     })
     .filter(Boolean)
     .sort((a, b) => b.specificity - a.specificity);
@@ -1275,7 +1493,7 @@ function buildMessages(
   intent,
   appliedFilters = [],
   modelMention = null,
-  { yearMeta = null, unmetFilters = [], limit = 3 } = {}
+  { yearMeta = null, unmetFilters = [], limit = 3, history = [] } = {}
 ) {
   const hasChinese = /[\u4e00-\u9fff]/.test(String(query || ''));
   const languageRule = hasChinese
@@ -1295,6 +1513,7 @@ function buildMessages(
 
     return [
       { role: 'system', content: systemPrompt },
+      ...(Array.isArray(history) ? history : []),
       { role: 'user', content: query },
     ];
   }
@@ -1313,6 +1532,7 @@ function buildMessages(
 
     return [
       { role: 'system', content: systemPrompt },
+      ...(Array.isArray(history) ? history : []),
       { role: 'user', content: query },
     ];
   }
@@ -1368,6 +1588,7 @@ function buildMessages(
 
   return [
     { role: 'system', content: systemPrompt },
+    ...(Array.isArray(history) ? history : []),
     {
       role: 'user',
       content: `Ranked Frontier Model Candidates:\n${contextBlock}\n\nUser Question: ${query}`,
@@ -1383,7 +1604,7 @@ function getChatModels(env) {
 function buildChatRunInput(model, messages, stream = false) {
   const input = {
     messages,
-    max_tokens: 768,
+    max_tokens: 896,
     temperature: 0,
   };
   if (stream) {
@@ -1396,13 +1617,32 @@ function buildChatRunInput(model, messages, stream = false) {
 }
 
 async function runChatWithFallback(env, messages) {
+  const startedAt = Date.now();
+  const totalDeadline = startedAt + AI_TOTAL_DEADLINE_MS;
   let lastError = null;
   for (const model of getChatModels(env)) {
+    const remainingMs = totalDeadline - Date.now();
+    if (remainingMs <= 0) {
+      lastError = lastError || new Error(`AI total deadline (${AI_TOTAL_DEADLINE_MS}ms) exhausted`);
+      break;
+    }
+    const controller = new AbortController();
     try {
-      const res = await env.AI.run(model, buildChatRunInput(model, messages, false));
+      // Workers AI may ignore unknown 3rd arg or honor signal in newer runtimes; always swallow late rejections.
+      const aiPromise = Promise.resolve().then(() =>
+        env.AI.run(model, buildChatRunInput(model, messages, false), { signal: controller.signal })
+      );
+      aiPromise.catch(() => {});
+      const res = await withTimeout(
+        aiPromise,
+        Math.min(AI_CALL_TIMEOUT_MS, remainingMs),
+        `AI.run (${model})`,
+        controller
+      );
       const text = sanitizeOutputText(extractChatText(res));
+      const finishReason = res?.choices?.[0]?.finish_reason ?? res?.finish_reason ?? null;
       if (text) {
-        return { text, model };
+        return { text, model, finishReason };
       }
     } catch (err) {
       lastError = err;
@@ -1412,20 +1652,89 @@ async function runChatWithFallback(env, messages) {
   throw lastError || new Error('Chat models failed');
 }
 
-async function openChatStreamWithFallback(env, messages) {
+async function openChatStreamWithFallback(env, messages, isCancelled = () => false) {
+  const startedAt = Date.now();
+  const totalDeadline = startedAt + AI_TOTAL_DEADLINE_MS;
   let lastError = null;
   for (const model of getChatModels(env)) {
+    if (isCancelled()) break;
+    const remainingBeforeOpen = totalDeadline - Date.now();
+    if (remainingBeforeOpen <= 0) {
+      lastError =
+        lastError || new Error(`AI stream total deadline (${AI_TOTAL_DEADLINE_MS}ms) exhausted`);
+      break;
+    }
+    let reader = null;
+    let timedOut = false;
+    const controller = new AbortController();
     try {
-      const stream = await env.AI.run(model, buildChatRunInput(model, messages, true));
-      if (stream && typeof stream.getReader === 'function') {
-        return { stream, model };
+      // Workers AI may ignore unknown 3rd arg or honor signal in newer runtimes; cancel late streams if timed out or disconnected.
+      const streamPromise = Promise.resolve().then(() =>
+        env.AI.run(model, buildChatRunInput(model, messages, true), { signal: controller.signal })
+      );
+      streamPromise
+        .then((lateStream) => {
+          if ((!timedOut && !isCancelled()) || !lateStream) return;
+          if (typeof lateStream.cancel === 'function') {
+            lateStream.cancel().catch(() => {});
+          } else if (typeof lateStream.getReader === 'function') {
+            lateStream.getReader().cancel().catch(() => {});
+          }
+        })
+        .catch(() => {});
+
+      const stream = await withTimeout(
+        streamPromise,
+        Math.min(AI_CALL_TIMEOUT_MS, remainingBeforeOpen),
+        `AI stream (${model})`,
+        controller
+      );
+      if (isCancelled()) {
+        if (stream && typeof stream.cancel === 'function') stream.cancel().catch(() => {});
+        break;
       }
+      if (!stream || typeof stream.getReader !== 'function') {
+        continue;
+      }
+      const remainingBeforeRead = totalDeadline - Date.now();
+      if (remainingBeforeRead <= 0) {
+        if (typeof stream.cancel === 'function') stream.cancel().catch(() => {});
+        lastError =
+          lastError || new Error(`AI stream total deadline (${AI_TOTAL_DEADLINE_MS}ms) exhausted`);
+        break;
+      }
+      reader = stream.getReader();
+      if (isCancelled()) {
+        reader.cancel().catch(() => {});
+        break;
+      }
+      const readPromise = reader.read();
+      readPromise.catch(() => {});
+      const firstChunk = await withTimeout(
+        readPromise,
+        Math.min(AI_CALL_TIMEOUT_MS, remainingBeforeRead),
+        `AI stream first chunk (${model})`,
+        controller
+      );
+      if (isCancelled()) {
+        reader.cancel().catch(() => {});
+        break;
+      }
+      if (firstChunk.done || !firstChunk.value || firstChunk.value.byteLength === 0) {
+        reader.cancel().catch(() => {});
+        lastError = new Error(`AI stream (${model}) returned empty body`);
+        continue;
+      }
+      return { reader, firstChunk, model };
     } catch (err) {
+      timedOut = true;
+      if (reader) reader.cancel().catch(() => {});
       lastError = err;
+      if (isCancelled()) break;
     }
   }
 
-  throw lastError || new Error('Streaming models failed');
+  throw lastError || new Error(isCancelled() ? 'Client disconnected' : 'Streaming models failed');
 }
 
 function canonicalizeForHash(value) {
@@ -1493,6 +1802,7 @@ async function scrollExistingHashes(env, collection) {
 
     const res = await qdrantFetch(env, `/collections/${encodedCollection}/points/scroll`, {
       method: 'POST',
+      timeoutMs: QDRANT_SYNC_TIMEOUT_MS,
       body: JSON.stringify(reqBody),
     });
     if (!res || !res.ok) {
@@ -1537,6 +1847,7 @@ async function syncQdrantIndex(env, { force = false } = {}) {
   // Step 1: Inspect collection BEFORE calling Workers AI so Qdrant errors never waste embeddings
   const checkRes = await qdrantFetch(env, `/collections/${encodedCollection}`, {
     method: 'GET',
+    timeoutMs: QDRANT_SYNC_TIMEOUT_MS,
   });
   let collectionExisted = true;
   if (!checkRes) {
@@ -1604,6 +1915,7 @@ async function syncQdrantIndex(env, { force = false } = {}) {
     if (!collectionExisted) {
       const createRes = await qdrantFetch(env, `/collections/${encodedCollection}`, {
         method: 'PUT',
+        timeoutMs: QDRANT_SYNC_TIMEOUT_MS,
         body: JSON.stringify({
           vectors: {
             size: vectorSize,
@@ -1630,6 +1942,7 @@ async function syncQdrantIndex(env, { force = false } = {}) {
         `/collections/${encodedCollection}/points?wait=true`,
         {
           method: 'PUT',
+          timeoutMs: QDRANT_SYNC_TIMEOUT_MS,
           body: JSON.stringify({ points: batch }),
         }
       );
@@ -1651,6 +1964,7 @@ async function syncQdrantIndex(env, { force = false } = {}) {
         `/collections/${encodedCollection}/points/delete?wait=true`,
         {
           method: 'POST',
+          timeoutMs: QDRANT_SYNC_TIMEOUT_MS,
           body: JSON.stringify({ points: batch }),
         }
       );
@@ -1675,12 +1989,16 @@ async function syncQdrantIndex(env, { force = false } = {}) {
   };
 }
 
-async function handleHealth() {
-  return json({
-    ok: true,
-    lastChecked: LAST_CHECKED,
-    profilesLoaded: MODEL_PROFILES.length,
-  });
+async function handleHealth(request) {
+  return json(
+    {
+      ok: true,
+      lastChecked: LAST_CHECKED,
+      profilesLoaded: MODEL_PROFILES.length,
+    },
+    200,
+    getCorsHeaders(request)
+  );
 }
 
 async function handleSync(request, env) {
@@ -1724,8 +2042,11 @@ async function handleSync(request, env) {
 }
 
 async function handleAsk(request, env, ctx) {
+  const startedAt = Date.now();
+  const corsHeaders = getCorsHeaders(request);
+
   if (!isAllowedOrigin(request)) {
-    return json({ error: 'Forbidden origin' }, 403);
+    return json({ error: 'Forbidden origin' }, 403, corsHeaders);
   }
 
   const rateLimit = checkRateLimit(request);
@@ -1733,44 +2054,64 @@ async function handleAsk(request, env, ctx) {
     return json(
       { error: 'Too many requests. Please try again shortly.' },
       429,
-      { 'retry-after': String(rateLimit.retryAfterSec) }
+      { ...corsHeaders, 'retry-after': String(rateLimit.retryAfterSec) }
     );
   }
 
   if (!env.AI) {
-    return json({ error: 'FRONTIER AI is temporarily unavailable.' }, 503);
+    return json({ error: 'FRONTIER AI is temporarily unavailable.' }, 503, corsHeaders);
   }
 
   let body;
   try {
     body = await request.json();
   } catch {
-    return json({ error: 'Invalid JSON body' }, 400);
+    return json({ error: 'Invalid JSON body' }, 400, corsHeaders);
   }
 
   const query = String(body?.query || '').trim();
   if (!query) {
-    return json({ error: 'Query is required' }, 400);
+    return json({ error: 'Query is required' }, 400, corsHeaders);
   }
   if (query.length > MAX_QUERY_LENGTH) {
-    return json({ error: `Query exceeds ${MAX_QUERY_LENGTH} characters` }, 400);
+    return json({ error: `Query exceeds ${MAX_QUERY_LENGTH} characters` }, 400, corsHeaders);
   }
 
+  const history = sanitizeHistory(body?.history);
+  const isFollowUp = history.length > 0;
   const wantsStream =
     body?.stream === true ||
     (request.headers.get('accept') || '').includes('text/event-stream');
 
-  // Edge Cache lookup (Cloudflare caches.default): 20x-60x faster warm TTFB with exact LAST_CHECKED key
+  // Edge Cache lookup (Cloudflare caches.default): Turn 1 only, content-versioned key
   const edgeCache = typeof caches !== 'undefined' && caches.default ? caches.default : null;
   const activeChatModel = String(env.CHAT_MODEL || '').trim() || DEFAULT_CHAT_MODEL;
   let askCacheKey = null;
-  if (edgeCache) {
+  if (edgeCache && !isFollowUp) {
     try {
-      const normQ = query.toLowerCase().replace(/\s+/g, ' ').trim();
+      const normQ = query
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/[?？。.,!！]+$/g, '')
+        .trim();
       const keyHash = await sha256Hex(`${CATALOG_CACHE_VERSION}|${activeChatModel}|${normQ}|${wantsStream ? 'sse' : 'json'}`);
       askCacheKey = new Request(`https://frontier-cache.internal/api/ask/${keyHash}`, { method: 'GET' });
       const cachedRes = await edgeCache.match(askCacheKey);
-      if (cachedRes) return cachedRes;
+      if (cachedRes) {
+        logAskEvent({
+          mode: 'cached',
+          cache: 'HIT',
+          exactCount: 0,
+          untrackedCount: 0,
+          latencyMs: Date.now() - startedAt,
+          llmModel: null,
+        });
+        if (Object.keys(corsHeaders).length === 0) return cachedRes;
+        const headers = new Headers(cachedRes.headers);
+        for (const [k, v] of Object.entries(corsHeaders)) headers.set(k, v);
+        return new Response(cachedRes.body, { status: cachedRes.status, headers });
+      }
     } catch {
       askCacheKey = null;
     }
@@ -1779,6 +2120,17 @@ async function handleAsk(request, env, ctx) {
   const preIntent = classifyPreIntent(query);
   const queryIntent = analyzeQueryIntent(query);
   const modelMention = detectExplicitModelMention(query);
+  const prevUserMessage = isFollowUp
+    ? [...history].reverse().find((m) => m.role === 'user')?.content || ''
+    : '';
+  const hasExplicitInCurrent =
+    modelMention.exactMatches.length > 0 ||
+    Boolean(modelMention.untrackedMention) ||
+    queryIntent.filters.mentionedLabs.length > 0;
+  const retrievalQuery =
+    isFollowUp && !hasExplicitInCurrent && prevUserMessage
+      ? `${prevUserMessage} ${query}`
+      : query;
   let mode = preIntent.mode;
   let matches = [];
   let appliedFilters = [];
@@ -1787,26 +2139,6 @@ async function handleAsk(request, env, ctx) {
   let source = 'frontier-meta';
 
   if (mode === 'check_rag') {
-    let qdrantResult = null;
-
-    if (normalizeQdrantUrl(env.QDRANT_URL) && env.QDRANT_API_KEY) {
-      try {
-        const embedRes = await env.AI.run(env.EMBED_MODEL || DEFAULT_EMBED_MODEL, {
-          text: [query],
-        });
-        const vector = extractEmbeddingVector(embedRes);
-        if (vector) {
-          qdrantResult = await searchQdrantScores(
-            env,
-            vector,
-            Math.max(24, MODEL_PROFILES.length)
-          );
-        }
-      } catch {
-        // Fall back seamlessly to structured benchmark ranking + lexical scoring
-      }
-    }
-
     const hasDomainSignal =
       preIntent.hasAiDomain ||
       modelMention.exactMatches.length > 0 ||
@@ -1825,30 +2157,90 @@ async function handleAsk(request, env, ctx) {
       (Array.isArray(queryIntent.filters.mentionedLabs) &&
         queryIntent.filters.mentionedLabs.length > 0);
 
-    if (qdrantResult) {
-      if (!hasDomainSignal && qdrantResult.topScore < QDRANT_MIN_TOP_SCORE) {
-        mode = 'off_topic';
-        source = 'frontier-guard';
-        matches = [];
+    const hasQdrantConfig = Boolean(normalizeQdrantUrl(env.QDRANT_URL) && env.QDRANT_API_KEY);
+    let qdrantResult = null;
+    let currentQdrantResult = null;
+    let isCurrentOffTopic = false;
+
+    // Guard off-topic queries against the CURRENT user message before concatenating prevUserMessage
+    if (!hasDomainSignal) {
+      if (hasQdrantConfig) {
+        try {
+          const currentEmbedRes = await withTimeout(
+            env.AI.run(env.EMBED_MODEL || DEFAULT_EMBED_MODEL, {
+              text: [query],
+            }),
+            AI_CALL_TIMEOUT_MS,
+            'AI embed (guard)'
+          );
+          const currentVector = extractEmbeddingVector(currentEmbedRes);
+          if (currentVector) {
+            currentQdrantResult = await searchQdrantScores(
+              env,
+              currentVector,
+              Math.max(24, MODEL_PROFILES.length)
+            );
+          }
+        } catch {
+          // Fall back to lexical check on current message
+        }
+      }
+      if (currentQdrantResult) {
+        if (currentQdrantResult.topScore < QDRANT_MIN_TOP_SCORE) {
+          isCurrentOffTopic = true;
+        }
       } else {
+        const currentLex = computeLexicalScores(query);
+        if (currentLex.maxHits === 0) {
+          isCurrentOffTopic = true;
+        }
+      }
+    }
+
+    if (isCurrentOffTopic) {
+      mode = 'off_topic';
+      source = 'frontier-guard';
+      matches = [];
+    } else {
+      if (hasQdrantConfig) {
+        if (retrievalQuery === query && currentQdrantResult) {
+          qdrantResult = currentQdrantResult;
+        } else {
+          try {
+            const embedRes = await withTimeout(
+              env.AI.run(env.EMBED_MODEL || DEFAULT_EMBED_MODEL, {
+                text: [retrievalQuery],
+              }),
+              AI_CALL_TIMEOUT_MS,
+              'AI embed'
+            );
+            const vector = extractEmbeddingVector(embedRes);
+            if (vector) {
+              qdrantResult = await searchQdrantScores(
+                env,
+                vector,
+                Math.max(24, MODEL_PROFILES.length)
+              );
+            }
+          } catch {
+            // Fall back seamlessly to structured benchmark ranking + lexical scoring
+          }
+        }
+      }
+
+      if (qdrantResult) {
         mode = 'model_advisor';
         source = 'frontier-index';
-        const rankedOut = rankCandidates(query, queryIntent, qdrantResult, modelMention);
+        const rankedOut = rankCandidates(retrievalQuery, queryIntent, qdrantResult, modelMention);
         matches = rankedOut.ranked;
         appliedFilters = rankedOut.appliedFilters;
         unmetFilters = rankedOut.unmetFilters;
         yearMeta = rankedOut.yearMeta;
-      }
-    } else {
-      const lex = computeLexicalScores(query);
-      if (!hasDomainSignal && lex.maxHits === 0) {
-        mode = 'off_topic';
-        source = 'frontier-guard';
-        matches = [];
       } else {
+        const lex = computeLexicalScores(retrievalQuery);
         mode = 'model_advisor';
         source = 'frontier-index';
-        const rankedOut = rankCandidates(query, queryIntent, null, modelMention, lex);
+        const rankedOut = rankCandidates(retrievalQuery, queryIntent, null, modelMention, lex);
         matches = rankedOut.ranked;
         appliedFilters = rankedOut.appliedFilters;
         unmetFilters = rankedOut.unmetFilters;
@@ -1870,7 +2262,7 @@ async function handleAsk(request, env, ctx) {
     queryIntent,
     appliedFilters,
     modelMention,
-    { yearMeta, unmetFilters, limit: shownLimit }
+    { yearMeta, unmetFilters, limit: shownLimit, history }
   );
   const compactMatches =
     mode === 'model_advisor'
@@ -1891,14 +2283,25 @@ async function handleAsk(request, env, ctx) {
     const encoder = SHARED_TEXT_ENCODER;
     const decoder = new TextDecoder();
     const cachedFrames = askCacheKey ? [] : null;
+    let activeReader = null;
+    let streamClosed = false;
+    let usedModel = null;
 
     const sseStream = new ReadableStream({
       async start(controller) {
         const sendEvent = (event, payload) => {
+          if (streamClosed) return;
           const frame = `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
           if (cachedFrames) cachedFrames.push(frame);
-          controller.enqueue(encoder.encode(frame));
+          try {
+            controller.enqueue(encoder.encode(frame));
+          } catch {
+            streamClosed = true;
+          }
         };
+
+        let cacheStatus = isFollowUp ? 'BYPASS' : 'MISS';
+        let finalMode = mode;
 
         try {
           sendEvent('meta', {
@@ -1908,13 +2311,45 @@ async function handleAsk(request, env, ctx) {
             lastChecked: LAST_CHECKED,
           });
 
-          const { stream: aiStream } = await openChatStreamWithFallback(env, messages);
-          const reader = aiStream.getReader();
+          const { reader, firstChunk, model } = await openChatStreamWithFallback(
+            env,
+            messages,
+            () => streamClosed
+          );
+          if (streamClosed) {
+            reader.cancel().catch(() => {});
+            return;
+          }
+          activeReader = reader;
+          usedModel = model;
           let buffer = '';
           let fullText = '';
+          let finishReason = null;
+          let nextRead = firstChunk;
 
-          while (true) {
-            const { done, value } = await reader.read();
+          while (!streamClosed) {
+            let readResult;
+            if (nextRead) {
+              readResult = nextRead;
+              nextRead = null;
+            } else {
+              const readPromise = activeReader.read();
+              readPromise.catch(() => {});
+              try {
+                readResult = await withTimeout(
+                  readPromise,
+                  AI_STREAM_IDLE_TIMEOUT_MS,
+                  `AI stream read (${usedModel || 'unknown'})`
+                );
+              } catch (err) {
+                if (activeReader) {
+                  activeReader.cancel().catch(() => {});
+                  activeReader = null;
+                }
+                throw err;
+              }
+            }
+            const { done, value } = readResult;
             if (done) break;
 
             buffer += decoder.decode(value, { stream: true });
@@ -1929,6 +2364,8 @@ async function handleAsk(request, env, ctx) {
 
               try {
                 const parsed = JSON.parse(raw);
+                const fr = parsed?.choices?.[0]?.finish_reason ?? parsed?.finish_reason;
+                if (fr) finishReason = fr;
                 const chunk = extractChatText(parsed);
                 if (chunk) {
                   fullText += chunk;
@@ -1947,6 +2384,8 @@ async function handleAsk(request, env, ctx) {
             if (raw && raw !== '[DONE]') {
               try {
                 const parsed = JSON.parse(raw);
+                const fr = parsed?.choices?.[0]?.finish_reason ?? parsed?.finish_reason;
+                if (fr) finishReason = fr;
                 const chunk = extractChatText(parsed);
                 if (chunk) {
                   fullText += chunk;
@@ -1962,12 +2401,13 @@ async function handleAsk(request, env, ctx) {
           const topCandidates = displayMatches;
           const topMatch =
             mode === 'model_advisor' ? detectRecommendedLab(cleanFinal, topCandidates) : null;
+          finalMode = topMatch ? mode : mode === 'model_advisor' ? 'off_topic' : mode;
           const finalMatches = topMatch ? compactMatches : [];
           const shouldCache =
             Boolean(cleanFinal) && (mode !== 'model_advisor' || Boolean(topMatch));
 
           sendEvent('done', {
-            mode: topMatch ? mode : mode === 'model_advisor' ? 'off_topic' : mode,
+            mode: finalMode,
             answer: cleanFinal,
             recommendedLab: topMatch?.lab || null,
             recommendedModel: topMatch?.model || null,
@@ -1976,9 +2416,11 @@ async function handleAsk(request, env, ctx) {
             matches: finalMatches,
             source: topMatch ? source : 'frontier-meta',
             lastChecked: LAST_CHECKED,
+            ...(finishReason === 'length' ? { truncated: true } : {}),
           });
 
-          if (edgeCache && askCacheKey && cachedFrames && shouldCache) {
+          if (!streamClosed && edgeCache && askCacheKey && cachedFrames && shouldCache) {
+            cacheStatus = 'STORE';
             const cacheableSse = new Response(cachedFrames.join(''), {
               status: 200,
               headers: {
@@ -1991,6 +2433,7 @@ async function handleAsk(request, env, ctx) {
             if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putPromise);
           }
         } catch {
+          if (streamClosed) return;
           const fallbackText =
             mode === 'model_advisor' && matches[0]
               ? `${matches[0].lab}'s ${matches[0].model} leads this query: ${matches[0].summary}`
@@ -2009,7 +2452,33 @@ async function handleAsk(request, env, ctx) {
             lastChecked: LAST_CHECKED,
           });
         } finally {
-          controller.close();
+          if (activeReader) {
+            activeReader.cancel().catch(() => {});
+            activeReader = null;
+          }
+          logAskEvent({
+            mode: finalMode,
+            cache: cacheStatus,
+            exactCount: modelMention.exactMatches.length,
+            untrackedCount: modelMention.untrackedMentions.length,
+            latencyMs: Date.now() - startedAt,
+            llmModel: usedModel,
+          });
+          if (!streamClosed) {
+            streamClosed = true;
+            try {
+              controller.close();
+            } catch {
+              // ignore if already cancelled
+            }
+          }
+        }
+      },
+      cancel() {
+        streamClosed = true;
+        if (activeReader) {
+          activeReader.cancel().catch(() => {});
+          activeReader = null;
         }
       },
     });
@@ -2020,31 +2489,45 @@ async function handleAsk(request, env, ctx) {
         'content-type': 'text/event-stream; charset=utf-8',
         'cache-control': 'no-cache, no-transform',
         connection: 'keep-alive',
-        'x-frontier-cache': 'MISS',
+        'x-frontier-cache': isFollowUp ? 'BYPASS' : 'MISS',
+        ...corsHeaders,
       },
     });
   }
 
   let answer = '';
+  let usedModel = null;
+  let finishReason = null;
   try {
     const result = await runChatWithFallback(env, messages);
     answer = result.text;
+    usedModel = result.model;
+    finishReason = result.finishReason || null;
   } catch {
     const top = mode === 'model_advisor' ? matches[0] : null;
     if (top) {
       answer = `${top.lab}'s ${top.model}: ${top.summary}`;
     } else {
-      return json({ error: 'FRONTIER AI is temporarily unavailable.' }, 502);
+      logAskEvent({
+        mode: 'error',
+        cache: isFollowUp ? 'BYPASS' : 'MISS',
+        exactCount: modelMention.exactMatches.length,
+        untrackedCount: modelMention.untrackedMentions.length,
+        latencyMs: Date.now() - startedAt,
+        llmModel: null,
+      });
+      return json({ error: 'FRONTIER AI is temporarily unavailable.' }, 502, corsHeaders);
     }
   }
 
   const topCandidates = displayMatches;
   const topMatch = mode === 'model_advisor' ? detectRecommendedLab(answer, topCandidates) : null;
+  const finalMode = topMatch ? mode : mode === 'model_advisor' ? 'off_topic' : mode;
   const shouldCacheJson =
     Boolean(answer) && (mode !== 'model_advisor' || Boolean(topMatch));
 
   const payload = {
-    mode: topMatch ? mode : mode === 'model_advisor' ? 'off_topic' : mode,
+    mode: finalMode,
     answer,
     recommendedLab: topMatch?.lab || null,
     recommendedModel: topMatch?.model || null,
@@ -2053,9 +2536,12 @@ async function handleAsk(request, env, ctx) {
     matches: topMatch ? compactMatches : [],
     source: topMatch ? source : 'frontier-meta',
     lastChecked: LAST_CHECKED,
+    ...(finishReason === 'length' ? { truncated: true } : {}),
   };
   const serializedPayload = JSON.stringify(payload);
+  let cacheStatus = isFollowUp ? 'BYPASS' : 'MISS';
   if (edgeCache && askCacheKey && shouldCacheJson) {
+    cacheStatus = 'STORE';
     const cacheableJson = new Response(serializedPayload, {
       status: 200,
       headers: {
@@ -2067,12 +2553,21 @@ async function handleAsk(request, env, ctx) {
     const putPromise = edgeCache.put(askCacheKey, cacheableJson).catch(() => {});
     if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(putPromise);
   }
+  logAskEvent({
+    mode: finalMode,
+    cache: cacheStatus,
+    exactCount: modelMention.exactMatches.length,
+    untrackedCount: modelMention.untrackedMentions.length,
+    latencyMs: Date.now() - startedAt,
+    llmModel: usedModel,
+  });
   return new Response(serializedPayload, {
     status: 200,
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
-      'x-frontier-cache': 'MISS',
+      'x-frontier-cache': isFollowUp ? 'BYPASS' : 'MISS',
+      ...corsHeaders,
     },
   });
 }
@@ -2083,7 +2578,7 @@ export default {
       const url = new URL(request.url);
 
       if (url.pathname === '/api/health' && request.method === 'GET') {
-        return await handleHealth();
+        return await handleHealth(request);
       }
 
       if (url.pathname === '/api/sync' && request.method === 'POST') {
@@ -2092,21 +2587,25 @@ export default {
 
       if (url.pathname === '/api/ask') {
         if (request.method === 'OPTIONS') {
-          return new Response(null, { status: 204 });
+          return new Response(null, { status: 204, headers: getCorsHeaders(request) });
         }
         if (request.method === 'POST') {
           return await handleAsk(request, env, ctx);
         }
-        return json({ error: 'Method not allowed' }, 405);
+        return json({ error: 'Method not allowed' }, 405, getCorsHeaders(request));
       }
 
       if (env.ASSETS) {
         return env.ASSETS.fetch(request);
       }
 
+      if (url.pathname.startsWith('/api/')) {
+        return json({ error: 'Not Found' }, 404, getCorsHeaders(request));
+      }
+
       return new Response('Not Found', { status: 404 });
     } catch {
-      return json({ error: 'Service temporarily unavailable' }, 500);
+      return json({ error: 'Service temporarily unavailable' }, 500, getCorsHeaders(request));
     }
   },
 

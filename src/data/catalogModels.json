@@ -6,7 +6,13 @@
       "id": 101,
       "lab": "Zhipu",
       "model": "GLM-5.1",
-      "aliases": ["glm5.1", "glm-5.1", "glm 5.1", "zhipu glm-5.1", "智谱5.1"],
+      "aliases": [
+        "glm5.1",
+        "glm-5.1",
+        "glm 5.1",
+        "zhipu glm-5.1",
+        "智谱5.1"
+      ],
       "releaseDate": "2026-04-07",
       "stage": 2,
       "url": "https://z.ai/blog/glm-5.1",
@@ -15,7 +21,9 @@
         "openWeight": true,
         "license": "MIT",
         "contextWindow": 203000,
-        "modalities": ["text"],
+        "modalities": [
+          "text"
+        ],
         "pricePer1M": 2.15,
         "outputTokPerSec": null
       },
@@ -37,7 +45,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": 86.2,
-        "artificialAnalysisIndex": null
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
       },
       "strengths": [
         "long-horizon agentic coding",
@@ -53,7 +62,13 @@
       "id": 102,
       "lab": "Zhipu",
       "model": "GLM-5",
-      "aliases": ["glm5", "glm-5", "glm 5", "zhipu glm-5", "智谱5"],
+      "aliases": [
+        "glm5",
+        "glm-5",
+        "glm 5",
+        "zhipu glm-5",
+        "智谱5"
+      ],
       "releaseDate": "2026-02-11",
       "stage": 2,
       "url": "https://z.ai/blog/glm-5",
@@ -62,7 +77,9 @@
         "openWeight": true,
         "license": "MIT",
         "contextWindow": 200000,
-        "modalities": ["text"],
+        "modalities": [
+          "text"
+        ],
         "pricePer1M": 1.55,
         "outputTokPerSec": 84
       },
@@ -84,7 +101,8 @@
         "sweBenchVerified": 77.8,
         "liveCodeBench": null,
         "gpqaDiamond": 86.0,
-        "artificialAnalysisIndex": 28
+        "artificialAnalysisIndex": 28,
+        "aaVersion": null
       },
       "strengths": [
         "MIT open-weight 744B MoE",
@@ -100,7 +118,13 @@
       "id": 103,
       "lab": "Zhipu",
       "model": "GLM-5.3-Flash",
-      "aliases": ["glm5.3-flash", "glm-5.3-flash", "glm 5.3 flash", "glm5.3 flash", "智谱5.3-flash"],
+      "aliases": [
+        "glm5.3-flash",
+        "glm-5.3-flash",
+        "glm 5.3 flash",
+        "glm5.3 flash",
+        "智谱5.3-flash"
+      ],
       "releaseDate": "2026-08-26",
       "stage": 2,
       "url": "https://artificialanalysis.ai/models/glm-5-3-flash",
@@ -109,7 +133,10 @@
         "openWeight": true,
         "license": "MIT",
         "contextWindow": 1000000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 0.24,
         "outputTokPerSec": 64
       },
@@ -131,7 +158,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": 42
+        "artificialAnalysisIndex": 42,
+        "aaVersion": "v4.3"
       },
       "strengths": [
         "MIT open-weight 320B/18B MoE",
@@ -147,7 +175,12 @@
       "id": 104,
       "lab": "DeepSeek",
       "model": "DeepSeek-V4-Pro",
-      "aliases": ["deepseek-v4-pro", "deepseek v4 pro", "ds-v4-pro", "deepseek v4"],
+      "aliases": [
+        "deepseek-v4-pro",
+        "deepseek v4 pro",
+        "ds-v4-pro",
+        "深度求索v4-pro"
+      ],
       "releaseDate": "2026-08-13",
       "stage": 2,
       "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro",
@@ -156,7 +189,9 @@
         "openWeight": true,
         "license": "MIT",
         "contextWindow": 1000000,
-        "modalities": ["text"],
+        "modalities": [
+          "text"
+        ],
         "pricePer1M": 1.98,
         "outputTokPerSec": 100
       },
@@ -178,7 +213,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": 42
+        "artificialAnalysisIndex": 42,
+        "aaVersion": null
       },
       "strengths": [
         "1.6T MoE (49B active) MIT open-weight",
@@ -194,7 +230,12 @@
       "id": 105,
       "lab": "DeepSeek",
       "model": "DeepSeek-V3.2",
-      "aliases": ["deepseek-v3.2", "deepseek v3.2", "ds-v3.2", "deepseek v3"],
+      "aliases": [
+        "deepseek-v3.2",
+        "deepseek v3.2",
+        "ds-v3.2",
+        "深度求索v3.2"
+      ],
       "releaseDate": "2025-12-01",
       "stage": 2,
       "url": "https://llm-stats.com/models/deepseek-v3.2",
@@ -203,7 +244,9 @@
         "openWeight": true,
         "license": "MIT",
         "contextWindow": 128000,
-        "modalities": ["text"],
+        "modalities": [
+          "text"
+        ],
         "pricePer1M": 0.29,
         "outputTokPerSec": 38
       },
@@ -225,7 +268,8 @@
         "sweBenchVerified": 73.1,
         "liveCodeBench": null,
         "gpqaDiamond": 82.4,
-        "artificialAnalysisIndex": null
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
       },
       "strengths": [
         "MIT open-weight 685B MoE",
@@ -241,7 +285,12 @@
       "id": 106,
       "lab": "DeepSeek",
       "model": "DeepSeek-R1",
-      "aliases": ["deepseek-r1", "deepseek r1", "ds-r1", "r1"],
+      "aliases": [
+        "deepseek-r1",
+        "deepseek r1",
+        "ds-r1",
+        "深度求索r1"
+      ],
       "releaseDate": "2025-01-20",
       "stage": 2,
       "url": "https://atomic.chat/models/deepseek-r1",
@@ -250,7 +299,9 @@
         "openWeight": true,
         "license": "MIT",
         "contextWindow": 128000,
-        "modalities": ["text"],
+        "modalities": [
+          "text"
+        ],
         "pricePer1M": 2.2,
         "outputTokPerSec": 130
       },
@@ -272,7 +323,8 @@
         "sweBenchVerified": 49.2,
         "liveCodeBench": 65.9,
         "gpqaDiamond": 71.5,
-        "artificialAnalysisIndex": null
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
       },
       "strengths": [
         "landmark MIT open-weight reasoning",
@@ -288,7 +340,13 @@
       "id": 107,
       "lab": "Qwen",
       "model": "Qwen4-35B-A3B",
-      "aliases": ["qwen4-35b-a3b", "qwen4 35b a3b", "qwen 4 35b", "qwen4-35b", "千问4-35b"],
+      "aliases": [
+        "qwen4-35b-a3b",
+        "qwen4 35b a3b",
+        "qwen 4 35b",
+        "qwen4-35b",
+        "千问4-35b"
+      ],
       "releaseDate": "2026-12-04",
       "stage": 2,
       "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
@@ -297,7 +355,10 @@
         "openWeight": true,
         "license": "Apache 2.0",
         "contextWindow": 1000000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 0.14,
         "outputTokPerSec": null
       },
@@ -319,7 +380,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": null
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
       },
       "strengths": [
         "Apache 2.0 35B/3B active MoE",
@@ -335,7 +397,12 @@
       "id": 108,
       "lab": "Qwen",
       "model": "Qwen3.8-27B",
-      "aliases": ["qwen3.8-27b", "qwen 3.8 27b", "qwen3.8", "千问3.8-27b"],
+      "aliases": [
+        "qwen3.8-27b",
+        "qwen 3.8 27b",
+        "qwen3.8",
+        "千问3.8-27b"
+      ],
       "releaseDate": "2026-08-13",
       "stage": 2,
       "url": "https://huggingface.co/Qwen/Qwen3.8-27B",
@@ -344,7 +411,11 @@
         "openWeight": true,
         "license": "Apache 2.0",
         "contextWindow": 262000,
-        "modalities": ["text", "vision", "video"],
+        "modalities": [
+          "text",
+          "vision",
+          "video"
+        ],
         "pricePer1M": 1.13,
         "outputTokPerSec": null
       },
@@ -366,7 +437,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": null
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
       },
       "strengths": [
         "dense 27B Apache 2.0 open-weight",
@@ -382,7 +454,12 @@
       "id": 109,
       "lab": "Qwen",
       "model": "Qwen3-Coder 480B-A35B",
-      "aliases": ["qwen3-coder", "qwen3 coder", "qwen3-coder-480b-a35b", "千问3-coder"],
+      "aliases": [
+        "qwen3-coder",
+        "qwen3 coder",
+        "qwen3-coder-480b-a35b",
+        "千问3-coder"
+      ],
       "releaseDate": "2025-07-22",
       "stage": 2,
       "url": "https://openrouter.ai/qwen/qwen3-coder",
@@ -391,7 +468,9 @@
         "openWeight": true,
         "license": "Apache 2.0",
         "contextWindow": 262000,
-        "modalities": ["text"],
+        "modalities": [
+          "text"
+        ],
         "pricePer1M": 0.48,
         "outputTokPerSec": null
       },
@@ -413,7 +492,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": 38
+        "artificialAnalysisIndex": 38,
+        "aaVersion": null
       },
       "strengths": [
         "Apache 2.0 480B/35B coding MoE",
@@ -429,7 +509,13 @@
       "id": 110,
       "lab": "Kimi",
       "model": "Kimi K3",
-      "aliases": ["kimi k3", "kimi-k3", "kimik3", "moonshot kimi k3"],
+      "aliases": [
+        "kimi k3",
+        "kimi-k3",
+        "kimik3",
+        "moonshot kimi k3",
+        "月之暗面k3"
+      ],
       "releaseDate": "2026-07-16",
       "stage": 2,
       "url": "https://huggingface.co/moonshotai/Kimi-K3",
@@ -438,7 +524,10 @@
         "openWeight": true,
         "license": "Kimi K3 License",
         "contextWindow": 1000000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 6.0,
         "outputTokPerSec": null
       },
@@ -460,7 +549,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": 44
+        "artificialAnalysisIndex": 44,
+        "aaVersion": "v4.3"
       },
       "strengths": [
         "2.8T native multimodal open-weight MoE",
@@ -476,7 +566,13 @@
       "id": 111,
       "lab": "Kimi",
       "model": "Kimi K2.5",
-      "aliases": ["kimi k2.5", "kimi-k2.5", "kimik2.5", "moonshot kimi k2.5"],
+      "aliases": [
+        "kimi k2.5",
+        "kimi-k2.5",
+        "kimik2.5",
+        "moonshot kimi k2.5",
+        "月之暗面k2.5"
+      ],
       "releaseDate": "2026-01-27",
       "stage": 2,
       "url": "https://huggingface.co/moonshotai/Kimi-K2.5",
@@ -485,7 +581,10 @@
         "openWeight": true,
         "license": "Modified MIT",
         "contextWindow": 262000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 0.9,
         "outputTokPerSec": 88
       },
@@ -507,7 +606,8 @@
         "sweBenchVerified": 76.8,
         "liveCodeBench": 85.0,
         "gpqaDiamond": 87.6,
-        "artificialAnalysisIndex": null
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
       },
       "strengths": [
         "open-weight native multimodal",
@@ -523,7 +623,12 @@
       "id": 112,
       "lab": "MiniMax",
       "model": "MiniMax M2.7",
-      "aliases": ["minimax m2.7", "minimax-m2.7", "m2.7", "海螺m2.7"],
+      "aliases": [
+        "minimax m2.7",
+        "minimax-m2.7",
+        "m2.7",
+        "海螺m2.7"
+      ],
       "releaseDate": "2026-03-25",
       "stage": 2,
       "url": "https://huggingface.co/MiniMaxAI/MiniMax-M2.7",
@@ -532,7 +637,9 @@
         "openWeight": true,
         "license": "Open-Weight (HF)",
         "contextWindow": 200000,
-        "modalities": ["text"],
+        "modalities": [
+          "text"
+        ],
         "pricePer1M": 0.53,
         "outputTokPerSec": null
       },
@@ -554,7 +661,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": 87.0,
-        "artificialAnalysisIndex": 50
+        "artificialAnalysisIndex": 50,
+        "aaVersion": null
       },
       "strengths": [
         "87.0% GPQA Diamond",
@@ -570,7 +678,12 @@
       "id": 113,
       "lab": "MiniMax",
       "model": "MiniMax M2.5",
-      "aliases": ["minimax m2.5", "minimax-m2.5", "m2.5", "海螺m2.5"],
+      "aliases": [
+        "minimax m2.5",
+        "minimax-m2.5",
+        "m2.5",
+        "海螺m2.5"
+      ],
       "releaseDate": "2026-02-12",
       "stage": 2,
       "url": "https://huggingface.co/MiniMaxAI/MiniMax-M2.5",
@@ -579,7 +692,9 @@
         "openWeight": true,
         "license": "MIT",
         "contextWindow": 200000,
-        "modalities": ["text"],
+        "modalities": [
+          "text"
+        ],
         "pricePer1M": 0.53,
         "outputTokPerSec": 100
       },
@@ -601,7 +716,8 @@
         "sweBenchVerified": 80.2,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": 42
+        "artificialAnalysisIndex": 42,
+        "aaVersion": null
       },
       "strengths": [
         "MIT open-weight coding model",
@@ -617,7 +733,13 @@
       "id": 114,
       "lab": "OpenAI",
       "model": "GPT-6.2 Sol",
-      "aliases": ["gpt-6.2 sol", "gpt6.2 sol", "gpt-6.2-sol", "gpt 6.2 sol", "sol 6.2"],
+      "aliases": [
+        "gpt-6.2 sol",
+        "gpt6.2 sol",
+        "gpt-6.2-sol",
+        "gpt 6.2 sol",
+        "sol 6.2"
+      ],
       "releaseDate": "2026-11-17",
       "stage": 1,
       "url": "https://developers.openai.com/api/docs/pricing",
@@ -626,7 +748,10 @@
         "openWeight": false,
         "license": "Proprietary API",
         "contextWindow": 922000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 4.0,
         "outputTokPerSec": 63
       },
@@ -648,7 +773,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": null
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
       },
       "strengths": [
         "mid-tier GPT-6 workhorse",
@@ -664,7 +790,13 @@
       "id": 115,
       "lab": "OpenAI",
       "model": "GPT-6.1 Terra",
-      "aliases": ["gpt-6.1 terra", "gpt6.1 terra", "gpt-6.1-terra", "gpt 6.1 terra", "terra 6.1"],
+      "aliases": [
+        "gpt-6.1 terra",
+        "gpt6.1 terra",
+        "gpt-6.1-terra",
+        "gpt 6.1 terra",
+        "terra 6.1"
+      ],
       "releaseDate": "2026-10-26",
       "stage": 1,
       "url": "https://developers.openai.com/api/docs/pricing",
@@ -673,7 +805,10 @@
         "openWeight": false,
         "license": "Proprietary API",
         "contextWindow": 922000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 2.0,
         "outputTokPerSec": 62
       },
@@ -695,7 +830,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": null
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
       },
       "strengths": [
         "visual reasoning & computer use",
@@ -711,7 +847,11 @@
       "id": 116,
       "lab": "OpenAI",
       "model": "GPT-6 Luna",
-      "aliases": ["gpt-6 luna", "gpt6 luna", "gpt-6-luna", "luna"],
+      "aliases": [
+        "gpt-6 luna",
+        "gpt6 luna",
+        "gpt-6-luna"
+      ],
       "releaseDate": "2026-09-22",
       "stage": 1,
       "url": "https://openrouter.ai/openai/gpt-6-luna",
@@ -720,7 +860,10 @@
         "openWeight": false,
         "license": "Proprietary API",
         "contextWindow": 1050000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 0.2,
         "outputTokPerSec": 81
       },
@@ -742,7 +885,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": 19
+        "artificialAnalysisIndex": 19,
+        "aaVersion": null
       },
       "strengths": [
         "ultra-low cost ($0.20/1M blended)",
@@ -758,7 +902,13 @@
       "id": 117,
       "lab": "Anthropic",
       "model": "Claude Opus 5.5",
-      "aliases": ["claude opus 5.5", "opus 5.5", "claude-opus-5-5", "opus5.5"],
+      "aliases": [
+        "claude opus 5.5",
+        "opus 5.5",
+        "claude-opus-5-5",
+        "opus5.5",
+        "克劳德opus5.5"
+      ],
       "releaseDate": "2026-09-22",
       "stage": 1,
       "url": "https://platform.claude.com/docs/en/models/opus-5-5/overview",
@@ -767,7 +917,10 @@
         "openWeight": false,
         "license": "Proprietary API",
         "contextWindow": 1000000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 8.0,
         "outputTokPerSec": null
       },
@@ -789,7 +942,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": 55
+        "artificialAnalysisIndex": 55,
+        "aaVersion": null
       },
       "strengths": [
         "agentic coding & adaptive thinking",
@@ -805,7 +959,13 @@
       "id": 118,
       "lab": "Anthropic",
       "model": "Claude Sonnet 5.5",
-      "aliases": ["claude sonnet 5.5", "sonnet 5.5", "claude-sonnet-5-5", "sonnet5.5"],
+      "aliases": [
+        "claude sonnet 5.5",
+        "sonnet 5.5",
+        "claude-sonnet-5-5",
+        "sonnet5.5",
+        "克劳德sonnet5.5"
+      ],
       "releaseDate": "2026-09-28",
       "stage": 1,
       "url": "https://platform.claude.com/docs/en/models/sonnet-5-5/overview",
@@ -814,7 +974,10 @@
         "openWeight": false,
         "license": "Proprietary API",
         "contextWindow": 1000000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 4.0,
         "outputTokPerSec": null
       },
@@ -836,7 +999,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": null
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
       },
       "strengths": [
         "balanced speed & coding intelligence",
@@ -852,7 +1016,13 @@
       "id": 119,
       "lab": "Anthropic",
       "model": "Claude Haiku 5.5",
-      "aliases": ["claude haiku 5.5", "haiku 5.5", "claude-haiku-5-5", "haiku5.5"],
+      "aliases": [
+        "claude haiku 5.5",
+        "haiku 5.5",
+        "claude-haiku-5-5",
+        "haiku5.5",
+        "克劳德haiku5.5"
+      ],
       "releaseDate": "2026-10-07",
       "stage": 1,
       "url": "https://www.anthropic.com/claude-haiku-5-5",
@@ -861,7 +1031,10 @@
         "openWeight": false,
         "license": "Proprietary API",
         "contextWindow": 1000000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 0.2,
         "outputTokPerSec": null
       },
@@ -883,7 +1056,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": null
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
       },
       "strengths": [
         "fastest & cheapest Claude tier",
@@ -899,7 +1073,11 @@
       "id": 120,
       "lab": "DeepMind",
       "model": "Gemini 4 Neon",
-      "aliases": ["gemini 4 neon", "gemini4 neon", "gemini-4-neon", "neon"],
+      "aliases": [
+        "gemini 4 neon",
+        "gemini4 neon",
+        "gemini-4-neon"
+      ],
       "releaseDate": "2026-11-18",
       "stage": 1,
       "url": "https://cloud.google.com/model-garden/pricing",
@@ -908,7 +1086,12 @@
         "openWeight": false,
         "license": "Proprietary API",
         "contextWindow": 1000000,
-        "modalities": ["text", "vision", "audio", "video"],
+        "modalities": [
+          "text",
+          "vision",
+          "audio",
+          "video"
+        ],
         "pricePer1M": 6.0,
         "outputTokPerSec": null
       },
@@ -930,7 +1113,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": 59
+        "artificialAnalysisIndex": 59,
+        "aaVersion": null
       },
       "strengths": [
         "fast Gemini 4 reasoning tier",
@@ -946,7 +1130,11 @@
       "id": 121,
       "lab": "DeepMind",
       "model": "Gemini 4 Hydrogen",
-      "aliases": ["gemini 4 hydrogen", "gemini4 hydrogen", "gemini-4-hydrogen", "hydrogen"],
+      "aliases": [
+        "gemini 4 hydrogen",
+        "gemini4 hydrogen",
+        "gemini-4-hydrogen"
+      ],
       "releaseDate": "2026-11-12",
       "stage": 1,
       "url": "https://cloud.google.com/model-garden/pricing",
@@ -955,7 +1143,12 @@
         "openWeight": false,
         "license": "Proprietary API",
         "contextWindow": 1000000,
-        "modalities": ["text", "vision", "audio", "video"],
+        "modalities": [
+          "text",
+          "vision",
+          "audio",
+          "video"
+        ],
         "pricePer1M": 3.0,
         "outputTokPerSec": null
       },
@@ -977,7 +1170,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": 54
+        "artificialAnalysisIndex": 54,
+        "aaVersion": "v5.0.1"
       },
       "strengths": [
         "everyday Gemini 4 tier ($3.00/1M)",
@@ -993,7 +1187,13 @@
       "id": 122,
       "lab": "DeepMind",
       "model": "Gemini 3.8 Flash",
-      "aliases": ["gemini 3.8 flash", "gemini-3.8-flash", "3.8 flash"],
+      "aliases": [
+        "gemini 3.8 flash",
+        "gemini-3.8-flash",
+        "3.8 flash",
+        "双子座3.8flash",
+        "双子座3.8"
+      ],
       "releaseDate": "2026-09-02",
       "stage": 1,
       "url": "https://aissist.io/insights/google-gemini-pricing",
@@ -1002,7 +1202,12 @@
         "openWeight": false,
         "license": "Proprietary API",
         "contextWindow": 1048576,
-        "modalities": ["text", "vision", "audio", "video"],
+        "modalities": [
+          "text",
+          "vision",
+          "audio",
+          "video"
+        ],
         "pricePer1M": 1.5,
         "outputTokPerSec": null
       },
@@ -1024,7 +1229,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": null
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
       },
       "strengths": [
         "long video understanding (LVBench 87.8%)",
@@ -1040,7 +1246,11 @@
       "id": 123,
       "lab": "xAI",
       "model": "Grok 4.6",
-      "aliases": ["grok 4.6", "grok-4.6", "grok4.6"],
+      "aliases": [
+        "grok 4.6",
+        "grok-4.6",
+        "grok4.6"
+      ],
       "releaseDate": "2026-08-12",
       "stage": 1,
       "url": "https://openrouter.ai/x-ai/grok-4.6",
@@ -1049,7 +1259,10 @@
         "openWeight": false,
         "license": "Proprietary API",
         "contextWindow": 500000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 3.0,
         "outputTokPerSec": 79
       },
@@ -1071,7 +1284,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": 94.9,
-        "artificialAnalysisIndex": 61
+        "artificialAnalysisIndex": 61,
+        "aaVersion": "mid-2026"
       },
       "strengths": [
         "94.9% GPQA Diamond (High)",
@@ -1087,7 +1301,11 @@
       "id": 124,
       "lab": "xAI",
       "model": "Grok 4.5",
-      "aliases": ["grok 4.5", "grok-4.5", "grok4.5"],
+      "aliases": [
+        "grok 4.5",
+        "grok-4.5",
+        "grok4.5"
+      ],
       "releaseDate": "2026-07-08",
       "stage": 1,
       "url": "https://docs.x.ai/developers/release-notes",
@@ -1096,7 +1314,10 @@
         "openWeight": false,
         "license": "Proprietary API",
         "contextWindow": 500000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 3.0,
         "outputTokPerSec": null
       },
@@ -1118,7 +1339,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": 56
+        "artificialAnalysisIndex": 56,
+        "aaVersion": null
       },
       "strengths": [
         "configurable low/medium/high effort",
@@ -1134,7 +1356,12 @@
       "id": 125,
       "lab": "Mistral",
       "model": "Mistral Large 4",
-      "aliases": ["mistral large 4", "mistral-large-4", "mistral-large-4-0", "ml4"],
+      "aliases": [
+        "mistral large 4",
+        "mistral-large-4",
+        "mistral-large-4-0",
+        "ml4"
+      ],
       "releaseDate": "2026-10-06",
       "stage": 1,
       "url": "https://openrouter.ai/mistralai/mistral-large-4-0",
@@ -1143,7 +1370,10 @@
         "openWeight": true,
         "license": "Modified MIT (non-commercial restriction)",
         "contextWindow": 1000000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 1.05,
         "outputTokPerSec": 91
       },
@@ -1165,7 +1395,8 @@
         "sweBenchVerified": 61.7,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": 38
+        "artificialAnalysisIndex": 38,
+        "aaVersion": null
       },
       "strengths": [
         "open-weight 1.05T MoE (52B active)",
@@ -1181,7 +1412,11 @@
       "id": 126,
       "lab": "Mistral",
       "model": "Mistral 5 Nano",
-      "aliases": ["mistral 5 nano", "mistral-5-nano", "mistral5 nano"],
+      "aliases": [
+        "mistral 5 nano",
+        "mistral-5-nano",
+        "mistral5 nano"
+      ],
       "releaseDate": "2026-12-17",
       "stage": 1,
       "url": "https://mistral.ai/news/mistral-5/",
@@ -1190,7 +1425,10 @@
         "openWeight": true,
         "license": "Open-Weight (Mistral 5 Preview)",
         "contextWindow": 1000000,
-        "modalities": ["text", "vision"],
+        "modalities": [
+          "text",
+          "vision"
+        ],
         "pricePer1M": 0.154,
         "outputTokPerSec": 221
       },
@@ -1212,7 +1450,8 @@
         "sweBenchVerified": null,
         "liveCodeBench": null,
         "gpqaDiamond": null,
-        "artificialAnalysisIndex": 33
+        "artificialAnalysisIndex": 33,
+        "aaVersion": null
       },
       "strengths": [
         "single-GPU 95.2B/6.7B active MoE",

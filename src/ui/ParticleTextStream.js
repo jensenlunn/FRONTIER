@@ -32,7 +32,7 @@ const BUCKET_FILL = [
 
 const PAD_X = 36;
 const PAD_Y = 28;
-const CONDENSE_DURATION = 0.56; // seconds for particles -> solid glyph
+const CONDENSE_DURATION = 0.42; // seconds for particles -> solid glyph
 const MAX_ACTIVE_PARTICLES = 1600;
 const GLYPH_CACHE_MAX = 256;
 const HEAD_EMBER_COUNT = 18;
@@ -123,10 +123,48 @@ export class ParticleTextStream {
     this._scratchCtx = this._scratch.getContext('2d', { willReadFrequently: true });
     this._glyphCache = new Map();
 
-    this.reducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this._motionQuery =
+      typeof window !== 'undefined' && window.matchMedia
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    this.reducedMotion = Boolean(this._motionQuery && this._motionQuery.matches);
+
+    this._onMotionChange = (e) => {
+      if (this._disposed) return;
+      this.reducedMotion = Boolean(e.matches);
+      if (this.reducedMotion) {
+        for (let i = 0; i < this.tokens.length; i++) {
+          const t = this.tokens[i];
+          t.el.classList.add('is-solid');
+          t.el.style.opacity = '';
+          t.el.style.textShadow = '';
+        }
+        this.tokens.length = 0;
+        this._head = 0;
+        this._count = 0;
+        this.headAlpha = 0;
+        this._clearCanvas();
+        this._stopLoop();
+      } else if (this.isStreaming) {
+        this._ensureLoop();
+      }
+    };
+    if (this._motionQuery && typeof this._motionQuery.addEventListener === 'function') {
+      this._motionQuery.addEventListener('change', this._onMotionChange);
+    }
+
+    this._resizeObserver = null;
+    this._resizeRafId = null;
+    if (typeof ResizeObserver !== 'undefined' && this.stageEl) {
+      this._resizeObserver = new ResizeObserver(() => {
+        if (this._disposed || this._resizeRafId !== null) return;
+        this._resizeRafId = requestAnimationFrame(() => {
+          this._resizeRafId = null;
+          if (!this._disposed) this._syncCanvasSize();
+        });
+      });
+      this._resizeObserver.observe(this.stageEl);
+    }
 
     this._onVisibilityChange = () => {
       if (this._disposed) return;
@@ -279,7 +317,7 @@ export class ParticleTextStream {
 
   _sampleGlyphPoints(text, boxW, boxH, fontStr, fontSize) {
     const step = fontSize >= 18 ? 2 : 1;
-    const cacheKey = `${text}\0${fontStr}\0${Math.round(fontSize * 10)}\0${step}\0${this.dpr}`;
+    const cacheKey = `${text}\0${fontStr}\0${Math.round(fontSize * 10)}\0${step}`;
     const cached = this._glyphCache.get(cacheKey);
     if (cached) {
       // LRU promote
@@ -448,8 +486,8 @@ export class ParticleTextStream {
         t.el.style.textShadow = '';
       } else {
         this.tokens[tokenWrite++] = t;
-        // Particles dominate 0..0.52, DOM glyph crystallizes smoothly 0.50..0.94
-        const reveal = smootherstep((p - 0.50) / 0.44);
+        // Particles lead 0..0.22, DOM glyph crystallizes early 0.22..0.67 for crisp readability
+        const reveal = smootherstep((p - 0.22) / 0.45);
         t.el.style.opacity = reveal.toFixed(3);
         const glow = Math.sin(Math.PI * reveal);
         const gq = glow > 0.04 ? Math.round(glow * 20) : 0;
@@ -571,8 +609,8 @@ export class ParticleTextStream {
             const alpha =
               rawT < 0.14
                 ? smootherstep(rawT / 0.14)
-                : rawT > 0.70
-                  ? 1 - smootherstep((rawT - 0.70) / 0.30)
+                : rawT > 0.55
+                  ? 1 - smootherstep((rawT - 0.55) / 0.45)
                   : 1;
             if (alpha <= 0.02) continue;
 
@@ -653,6 +691,17 @@ export class ParticleTextStream {
     this.reset();
     if (typeof document !== 'undefined' && this._onVisibilityChange) {
       document.removeEventListener('visibilitychange', this._onVisibilityChange);
+    }
+    if (this._motionQuery && typeof this._motionQuery.removeEventListener === 'function') {
+      this._motionQuery.removeEventListener('change', this._onMotionChange);
+    }
+    if (this._resizeRafId !== null) {
+      cancelAnimationFrame(this._resizeRafId);
+      this._resizeRafId = null;
+    }
+    if (this._resizeObserver) {
+      this._resizeObserver.disconnect();
+      this._resizeObserver = null;
     }
     this._glyphCache.clear();
     if (this._scratch) {
