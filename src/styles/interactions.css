@@ -1,0 +1,100 @@
+/* Precision link hit-areas (text-width only) & two-point horizon footer */
+
+/* 1. Keep 50% layout lanes for SwarmTextMorph maxTextWidth, but disable empty-space hover/dimming */
+.portal-zone {
+  pointer-events: none;
+}
+
+.zone-left {
+  align-items: flex-start;
+  padding-left: clamp(24px, 6vw, 84px);
+}
+
+.zone-right {
+  align-items: flex-end;
+  padding-right: clamp(24px, 6vw, 84px);
+}
+
+/* Constrain hover/click box strictly to each link's text + arrow */
+.portal-link {
+  width: fit-content;
+  padding: clamp(12px, 1.8vh, 20px) 0;
+  pointer-events: auto;
+}
+
+.zone-left .portal-link {
+  padding-left: 0;
+}
+
+.zone-right .portal-link {
+  padding-right: 0;
+}
+
+/* Take invisible .frontier-lock-tag out of flex flow so it adds 0px to the hit box */
+.frontier-lock-tag {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 12px);
+  margin: 0;
+  white-space: nowrap;
+  transform: translateY(-50%) translateX(-8px);
+}
+
+.zone-right .frontier-lock-tag {
+  left: auto;
+  right: calc(100% + 12px);
+  transform: translateY(-50%) translateX(8px);
+}
+
+.portal-link.is-frontier-focused .frontier-lock-tag {
+  transform: translateY(-50%) translateX(14px);
+}
+
+.zone-right .portal-link.is-frontier-focused .frontier-lock-tag {
+  transform: translateY(-50%) translateX(-14px);
+}
+
+/* Screen 4 Hub links: center each text-hugging link inside its grid cell */
+.zone-hub {
+  justify-items: center;
+}
+
+.zone-hub .portal-link {
+  padding: 28px 0;
+}
+
+/* Avoid sticky sibling dimming on touchscreens after tapping a link (without breaking Frontier AI focus dim) */
+@media (hover: none), (pointer: coarse) {
+  .portal-zone:hover:not(.has-frontier-focus) .portal-link {
+    --hover-o: 1;
+  }
+}
+
+/* 2. Clean 2-column Horizon Footer (BEYOND left, RETURN right) + iOS safe-area bottom clearance */
+.horizon-footer {
+  padding-bottom: max(44px, env(safe-area-inset-bottom, 0px));
+}
+
+.horizon-bar {
+  grid-template-columns: 1fr 1fr;
+}
+
+@media (max-width: 640px) {
+  .zone-left {
+    padding-left: 20px;
+  }
+  .zone-right {
+    padding-right: 20px;
+  }
+  .zone-left .portal-link,
+  .zone-right .portal-link {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .portal-link.is-frontier-focused .frontier-lock-tag {
+    transform: translateY(-50%) translateX(4px);
+  }
+  .zone-right .portal-link.is-frontier-focused .frontier-lock-tag {
+    transform: translateY(-50%) translateX(-4px);
+  }
+}
