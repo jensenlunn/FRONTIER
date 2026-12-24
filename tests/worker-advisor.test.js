@@ -18,6 +18,8 @@ const {
   detectRecommendedLab,
   buildAskCacheKeyInput,
   resolveFollowUpIntent,
+  isAllowedOrigin,
+  getCorsHeaders,
 } = workerMod;
 
 function newestGeneralInLab(lab) {
@@ -41,6 +43,8 @@ test('exports pure advisor helpers alongside default Worker fetch/scheduled hand
   assert.equal(typeof rankCandidates, 'function');
   assert.equal(typeof buildAskCacheKeyInput, 'function');
   assert.equal(typeof resolveFollowUpIntent, 'function');
+  assert.equal(typeof isAllowedOrigin, 'function');
+  assert.equal(typeof getCorsHeaders, 'function');
 });
 
 test('LAB_RULES maps google, deepmind, and 谷歌 identically to DeepMind', () => {
@@ -265,4 +269,68 @@ test('buildProfileDocument includes bilingual lab synonyms and task category for
   if (!dmNewest.isFlagship) {
     assert.match(doc, /Release Status: Newest General Release from DeepMind/);
   }
+});
+
+test('isAllowedOrigin and getCorsHeaders preserve default loop.gv.uy and localhost origins when ALLOWED_ORIGINS is unset', () => {
+  const prodReq = new Request('https://loop.gv.uy/api/ask', {
+    headers: { origin: 'https://loop.gv.uy' },
+  });
+  const subReq = new Request('https://beta.loop.gv.uy/api/ask', {
+    headers: { origin: 'https://beta.loop.gv.uy' },
+  });
+  const localReq = new Request('http://localhost:5173/api/ask', {
+    headers: { origin: 'http://localhost:5173' },
+  });
+  const httpProdReq = new Request('http://loop.gv.uy/api/ask', {
+    headers: { origin: 'http://loop.gv.uy' },
+  });
+  const evilReq = new Request('https://loop.gv.uy/api/ask', {
+    headers: { origin: 'https://evil.example.com' },
+  });
+
+  assert.equal(isAllowedOrigin(prodReq, {}), true);
+  assert.equal(isAllowedOrigin(subReq, {}), true);
+  assert.equal(isAllowedOrigin(localReq, {}), true);
+  assert.equal(isAllowedOrigin(httpProdReq, {}), false);
+  assert.equal(isAllowedOrigin(evilReq, {}), false);
+  assert.equal(getCorsHeaders(prodReq, {})['access-control-allow-origin'], 'https://loop.gv.uy');
+  assert.deepEqual(getCorsHeaders(evilReq, {}), {});
+});
+
+test('isAllowedOrigin and getCorsHeaders honor custom env.ALLOWED_ORIGINS for forks/self-hosting', () => {
+  const env = { ALLOWED_ORIGINS: 'ai.example.org, .preview.example.org' };
+  const customReq = new Request('https://ai.example.org/api/ask', {
+    headers: { origin: 'https://ai.example.org' },
+  });
+  const subReq = new Request('https://pr-42.preview.example.org/api/ask', {
+    headers: { origin: 'https://pr-42.preview.example.org' },
+  });
+  const localReq = new Request('http://127.0.0.1:8787/api/ask', {
+    headers: { origin: 'http://127.0.0.1:8787' },
+  });
+  const oldDefaultReq = new Request('https://ai.example.org/api/ask', {
+    headers: { origin: 'https://loop.gv.uy' },
+  });
+
+  assert.equal(isAllowedOrigin(customReq, env), true);
+  assert.equal(isAllowedOrigin(subReq, env), true);
+  assert.equal(isAllowedOrigin(localReq, env), true);
+  assert.equal(isAllowedOrigin(oldDefaultReq, env), false);
+  assert.equal(
+    getCorsHeaders(customReq, env)['access-control-allow-origin'],
+    'https://ai.example.org'
+  );
+  assert.deepEqual(getCorsHeaders(oldDefaultReq, env), {});
+});
+
+test('POST /api/sync enforces timing-safe bearer auth and rejects invalid tokens cleanly', async () => {
+  const unauthReq = new Request('https://loop.gv.uy/api/sync', {
+    method: 'POST',
+    headers: { authorization: 'Bearer wrong-token' },
+  });
+  const unauthRes = await workerDefault.fetch(unauthReq, { SYNC_SECRET: 'expected-secret' }, {});
+  assert.equal(unauthRes.status, 401);
+
+  const unconfiguredRes = await workerDefault.fetch(unauthReq, {}, {});
+  assert.equal(unconfiguredRes.status, 503);
 });

@@ -116,7 +116,18 @@ Sources tracked in `benchmarks.json`: `LMArena`, `Artificial Analysis`, `SWE-ben
 │       ├── FrontierAura.js           # 0.5× dual-VBO WebGL edge aura (intro/open/submit/close waves)
 │       └── ParticleTextStream.js     # SoA ring-buffer particle-to-glyph streaming renderer
 ├── tests/                            # Zero-dependency Node regression & catalog integrity test suite
-├── worker/index.js                   # Edge API (/api/health, /api/sync, /api/ask) & daily cron sync
+├── worker/                           # Modular Cloudflare Worker backend
+│   ├── index.js                      # Thin router (/api/health, /api/sync, /api/ask) & cron entry
+│   ├── config.js                     # Runtime constants, catalog digest & lab rules
+│   ├── httpSecurity.js               # Dynamic ALLOWED_ORIGINS CORS, rate limit & sanitizers
+│   ├── intent.js                     # Query intent, exclusions, temporal & follow-up resolution
+│   ├── matching.js                   # Explicit model matchers, lexical scoring & lab detection
+│   ├── ranking.js                    # Multi-signal benchmark ranking & metric badges
+│   ├── prompting.js                  # Grounded evidence blocks, prompt builder & output sanitizer
+│   ├── aiClient.js                   # Workers AI embedding & chat fallback/streaming client
+│   ├── qdrantSync.js                 # Qdrant search & contentHash incremental sync (/api/sync)
+│   ├── askHandler.js                 # /api/ask orchestration, Edge Cache & JSON response
+│   └── askStream.js                  # SSE streaming pipeline & edge-cache frame writer
 ├── wrangler.jsonc                    # Cloudflare Workers Static Assets, AI binding & cron config
 ├── vite.config.js                    # Vite 6 build, Three.js chunking & font preload/block plugins
 └── package.json                      # Dependencies (three, vite, @fontsource/*) & scripts
@@ -132,7 +143,7 @@ npm run build    # outputs ./dist (base: './')
 npm run preview
 ```
 
-To test the Worker API locally with Wrangler, provide your secrets in `.dev.vars`:
+To test the Worker API locally with Wrangler, copy `.dev.vars.example` to `.dev.vars` and fill in your secrets:
 
 ```bash
 QDRANT_URL=https://your-cluster.qdrant.io
@@ -150,9 +161,9 @@ SYNC_SECRET=your-sync-bearer-secret
 
 ## Configuration & Deployment
 
-- **Cloudflare Workers Static Assets + Workers AI** (primary, configured in `wrangler.jsonc`, `compatibility_date: 2026-12-18`, worker name `aether-monolith`, cron `0 0 * * *` UTC):
+- **Cloudflare Workers Static Assets + Workers AI** (primary, configured in `wrangler.jsonc`, `compatibility_date: 2026-12-18`, worker name `frontier`, cron `0 0 * * *` UTC):
   - **Binding**: `AI` (Workers AI), `ASSETS` (`./dist`, SPA fallback, `run_worker_first: ["/api/*"]`)
-  - **Vars**: `QDRANT_COLLECTION` (`frontier_models`), `EMBED_MODEL` (`@cf/baai/bge-m3`), `CHAT_MODEL` (`@cf/zai-org/glm-4.7-flash`)
+  - **Vars**: `QDRANT_COLLECTION` (`frontier_models`), `EMBED_MODEL` (`@cf/baai/bge-m3`), `CHAT_MODEL` (`@cf/zai-org/glm-4.7-flash`), `ALLOWED_ORIGINS` (`loop.gv.uy,.loop.gv.uy` — override for custom domains; `localhost`/`127.0.0.1` always allowed)
   - **Secrets**: `QDRANT_URL`, `QDRANT_API_KEY`, `SYNC_SECRET`
   ```bash
   npm run build && npx wrangler deploy
@@ -165,3 +176,7 @@ SYNC_SECRET=your-sync-bearer-secret
 - `src/audio/SoundEngine.js` provides optional procedural Web Audio synthesis (drone + chimes) and is currently standalone (not mounted in `src/main.js`).
 - `ParticleTextStream.js` and `SwarmTextMorph.js` check `prefers-reduced-motion` once at initialization; `EntryReveal`, `FrontierAura`, and `MagneticScrollController` respond dynamically to runtime changes.
 - In `src/data/benchmarks.json`, `GPT-6.3 Astra` can benefit from adding the short alias `gpt-6.3` for strict single-token matching.
+
+## License
+
+Released under the [MIT License](./LICENSE).

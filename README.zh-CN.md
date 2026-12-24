@@ -116,7 +116,18 @@
 │       ├── FrontierAura.js           # 0.5× 双 VBO WebGL 边缘流光（揭幕/开/提交/关波）
 │       └── ParticleTextStream.js     # SoA 环形缓冲粒子凝聚成字流式渲染器
 ├── tests/                            # 零依赖 Node 回归与目录完整性测试套件
-├── worker/index.js                   # 边缘 API（/api/health、/api/sync、/api/ask）与每日同步
+├── worker/                           # 模块化 Cloudflare Worker 后端
+│   ├── index.js                      # 轻量路由入口（/api/health、/api/sync、/api/ask）与定时同步
+│   ├── config.js                     # 运行时常量、目录摘要哈希与实验室规则
+│   ├── httpSecurity.js               # 可配置 ALLOWED_ORIGINS CORS、限流与输入清洗
+│   ├── intent.js                     # 意图识别、排除条件、时间意图与多轮上下文解析
+│   ├── matching.js                   # 显式模型匹配、词法打分与推荐实验室检测
+│   ├── ranking.js                    # 多信号基准排序与指标徽章格式化
+│   ├── prompting.js                  # 接地证据块、提示词构造与输出清洗
+│   ├── aiClient.js                   # Workers AI 向量化与多模型回退/流式调用
+│   ├── qdrantSync.js                 # Qdrant 检索与 contentHash 增量同步（/api/sync）
+│   ├── askHandler.js                 # /api/ask 主流程编排、Edge Cache 与 JSON 响应
+│   └── askStream.js                  # SSE 流式响应管线与边缘缓存帧写入
 ├── wrangler.jsonc                    # Cloudflare Workers 静态资源、AI 绑定与定时任务配置
 ├── vite.config.js                    # Vite 6 构建、Three.js 分包与字体预加载/block 插件
 └── package.json                      # 依赖（three、vite、@fontsource/*）与脚本
@@ -132,7 +143,7 @@ npm run build    # 构建产物输出至 ./dist（base: './'）
 npm run preview
 ```
 
-如需通过 Wrangler 本地调试 Worker API，请在 `.dev.vars` 中配置以下机密变量：
+如需通过 Wrangler 本地调试 Worker API，可复制 `.dev.vars.example` 为 `.dev.vars` 并填入机密变量：
 
 ```bash
 QDRANT_URL=https://your-cluster.qdrant.io
@@ -150,9 +161,9 @@ SYNC_SECRET=your-sync-bearer-secret
 
 ## 配置与部署
 
-- **Cloudflare Workers Static Assets + Workers AI**（主部署方式，配置见 `wrangler.jsonc`，`compatibility_date: 2026-12-18`，Worker 名称 `aether-monolith`，Cron `0 0 * * *` UTC）：
+- **Cloudflare Workers Static Assets + Workers AI**（主部署方式，配置见 `wrangler.jsonc`，`compatibility_date: 2026-12-18`，Worker 名称 `frontier`，Cron `0 0 * * *` UTC）：
   - **Binding**：`AI`（Workers AI）、`ASSETS`（`./dist`，SPA 回退，`run_worker_first: ["/api/*"]`）
-  - **Vars**：`QDRANT_COLLECTION`（`frontier_models`）、`EMBED_MODEL`（`@cf/baai/bge-m3`）、`CHAT_MODEL`（`@cf/zai-org/glm-4.7-flash`）
+  - **Vars**：`QDRANT_COLLECTION`（`frontier_models`）、`EMBED_MODEL`（`@cf/baai/bge-m3`）、`CHAT_MODEL`（`@cf/zai-org/glm-4.7-flash`）、`ALLOWED_ORIGINS`（`loop.gv.uy,.loop.gv.uy`，自托管可替换为自定义域名，`localhost`/`127.0.0.1` 始终放行）
   - **Secrets**：`QDRANT_URL`、`QDRANT_API_KEY`、`SYNC_SECRET`
   ```bash
   npm run build && npx wrangler deploy
@@ -165,3 +176,7 @@ SYNC_SECRET=your-sync-bearer-secret
 - `src/audio/SoundEngine.js` 提供可选的程序化 Web Audio 合成音效（drone 与 chime），当前为独立模块，尚未挂载到 `src/main.js`。
 - `ParticleTextStream.js` 与 `SwarmTextMorph.js` 仅在初始化时检测一次 `prefers-reduced-motion`；`EntryReveal`、`FrontierAura` 与 `MagneticScrollController` 支持运行时动态响应。
 - `src/data/benchmarks.json` 中的 `GPT-6.3 Astra` 后续可补充短别名 `gpt-6.3`，以增强单 token 精确匹配率。
+
+## 开源协议
+
+本项目基于 [MIT License](./LICENSE) 开源。
