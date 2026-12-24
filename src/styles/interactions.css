@@ -1,0 +1,201 @@
+/* Precision link hit-areas (text-width only) & minimalist GitHub horizon slot */
+
+/* 1. Keep 50% layout lanes for SwarmTextMorph maxTextWidth, but disable empty-space hover/dimming */
+.portal-zone {
+  pointer-events: none;
+}
+
+.zone-left {
+  align-items: flex-start;
+  padding-left: clamp(24px, 6vw, 84px);
+}
+
+.zone-right {
+  align-items: flex-end;
+  padding-right: clamp(24px, 6vw, 84px);
+}
+
+/* Constrain hover/click box strictly to each link's text + arrow */
+.portal-link {
+  width: fit-content;
+  padding: clamp(12px, 1.8vh, 20px) 0;
+  pointer-events: auto;
+}
+
+.zone-left .portal-link {
+  padding-left: 0;
+}
+
+.zone-right .portal-link {
+  padding-right: 0;
+}
+
+/* Take invisible .frontier-lock-tag out of flex flow so it adds 0px to the hit box */
+.frontier-lock-tag {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 12px);
+  margin: 0;
+  white-space: nowrap;
+  transform: translateY(-50%) translateX(-8px);
+}
+
+.zone-right .frontier-lock-tag {
+  left: auto;
+  right: calc(100% + 12px);
+  transform: translateY(-50%) translateX(8px);
+}
+
+.portal-link.is-frontier-focused .frontier-lock-tag {
+  transform: translateY(-50%) translateX(14px);
+}
+
+.zone-right .portal-link.is-frontier-focused .frontier-lock-tag {
+  transform: translateY(-50%) translateX(-14px);
+}
+
+/* Screen 4 Hub links: center each text-hugging link inside its grid cell */
+.zone-hub {
+  justify-items: center;
+}
+
+.zone-hub .portal-link {
+  padding: 28px 0;
+}
+
+/* Avoid sticky sibling dimming on touchscreens after tapping a link */
+@media (hover: none), (pointer: coarse) {
+  .portal-zone:hover .portal-link {
+    --hover-o: 1;
+  }
+}
+
+/* 2. Horizon Footer Safe Area & Centered Zero-Card GitHub Repo + Live Star Count */
+.horizon-footer {
+  padding-bottom: max(44px, env(safe-area-inset-bottom, 0px));
+}
+
+.horizon-repo {
+  position: relative;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 2px;
+  text-decoration: none;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--mute);
+  transition: color 0.35s ease;
+}
+
+.horizon-repo::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--cyan), transparent);
+  transform: scaleX(0);
+  transform-origin: center center;
+  opacity: 0.75;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.repo-mark {
+  opacity: 0.72;
+  flex-shrink: 0;
+  transition: opacity 0.35s ease;
+}
+
+.repo-label {
+  letter-spacing: 0.22em;
+  transition: letter-spacing 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.repo-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+}
+
+.repo-stars[hidden] {
+  display: none;
+}
+
+.repo-sep {
+  width: 1px;
+  height: 10px;
+  background: var(--line);
+  transition: background-color 0.35s ease;
+}
+
+.repo-star-glyph {
+  font-size: 10px;
+  color: var(--amber);
+  opacity: 0.8;
+  transition: opacity 0.35s ease, text-shadow 0.35s ease;
+}
+
+.horizon-repo:hover,
+.horizon-repo:focus-visible {
+  color: var(--ink);
+  outline: none;
+}
+
+.horizon-repo:hover::after,
+.horizon-repo:focus-visible::after {
+  transform: scaleX(1);
+}
+
+.horizon-repo:hover .repo-mark,
+.horizon-repo:focus-visible .repo-mark {
+  opacity: 1;
+}
+
+.horizon-repo:hover .repo-label,
+.horizon-repo:focus-visible .repo-label {
+  letter-spacing: 0.26em;
+}
+
+.horizon-repo:hover .repo-sep,
+.horizon-repo:focus-visible .repo-sep {
+  background: rgba(56, 189, 248, 0.45);
+}
+
+.horizon-repo:hover .repo-star-glyph,
+.horizon-repo:focus-visible .repo-star-glyph {
+  opacity: 1;
+  text-shadow: 0 0 12px rgba(251, 146, 60, 0.55);
+}
+
+@media (max-width: 640px) {
+  .zone-left {
+    padding-left: 20px;
+  }
+  .zone-right {
+    padding-right: 20px;
+  }
+  .zone-left .portal-link,
+  .zone-right .portal-link {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .portal-link.is-frontier-focused .frontier-lock-tag {
+    transform: translateY(-50%) translateX(4px);
+  }
+  .zone-right .portal-link.is-frontier-focused .frontier-lock-tag {
+    transform: translateY(-50%) translateX(-4px);
+  }
+  .horizon-repo {
+    grid-column: 1 / -1;
+    order: 2;
+    padding-top: 2px;
+    min-height: 44px;
+  }
+}
