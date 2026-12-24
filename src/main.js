@@ -83,59 +83,6 @@ function boot() {
   const hudScrollFill = document.getElementById('scroll-progress-fill');
   let lastHudScrollKey = '';
 
-  // Hydrate bottom horizon GitHub star count (10-min sessionStorage cache; silent graceful degradation)
-  const repoStarsEl = document.getElementById('horizon-repo-stars');
-  const repoStarCountEl = document.getElementById('horizon-repo-star-count');
-  const repoLinkEl = document.getElementById('horizon-repo');
-  if (repoStarsEl && repoStarCountEl) {
-    const GH_STARS_CACHE_KEY = 'frontier_gh_stars_v1';
-    const GH_STARS_TTL_MS = 10 * 60 * 1000;
-    const renderStars = (count) => {
-      if (!Number.isFinite(count) || count <= 0) return;
-      const formatted = count >= 1000
-        ? `${(count / 1000).toFixed(1).replace(/\.0$/, '')}k`
-        : String(Math.floor(count));
-      repoStarCountEl.textContent = formatted;
-      repoStarsEl.hidden = false;
-      if (repoLinkEl) {
-        repoLinkEl.setAttribute('aria-label', `jensenlunn/frontier on GitHub (${Math.floor(count)} stars)`);
-      }
-    };
-    let usedFreshCache = false;
-    try {
-      const raw = sessionStorage.getItem(GH_STARS_CACHE_KEY);
-      if (raw) {
-        const cached = JSON.parse(raw);
-        if (cached && Number.isFinite(cached.count) && cached.count > 0 && (Date.now() - cached.ts) < GH_STARS_TTL_MS) {
-          renderStars(cached.count);
-          usedFreshCache = true;
-        }
-      }
-    } catch (_) {}
-    if (!usedFreshCache && typeof fetch === 'function') {
-      const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
-      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
-      fetch('https://api.github.com/repos/jensenlunn/frontier', {
-        headers: { Accept: 'application/vnd.github+json' },
-        signal: ctrl ? ctrl.signal : undefined,
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          const count = data && typeof data.stargazers_count === 'number' ? data.stargazers_count : 0;
-          if (count > 0) {
-            renderStars(count);
-            try {
-              sessionStorage.setItem(GH_STARS_CACHE_KEY, JSON.stringify({ count, ts: Date.now() }));
-            } catch (_) {}
-          }
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (timer) clearTimeout(timer);
-        });
-    }
-  }
-
   // Touch & click toggle support for the footer bottom-left BEYOND portal
   const beyondPortal = document.getElementById('beyond-portal');
   const beyondTrigger = document.getElementById('beyond-trigger');
