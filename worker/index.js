@@ -2,9 +2,15 @@ import {
   MODEL_PROFILES,
   LAST_CHECKED,
   CURRENT_AA_VERSION,
+  PROFILE_DOC_VERSION,
   buildProfileDocument,
   normalizeModelKey,
 } from '../src/data/modelProfiles.js';
+import {
+  LAB_REGISTRY,
+  LAB_SYNONYMS_MAP,
+  inferTaskType,
+} from '../src/data/labRegistry.js';
 
 const DEFAULT_COLLECTION = 'frontier_models';
 const DEFAULT_EMBED_MODEL = '@cf/baai/bge-m3';
@@ -57,9 +63,9 @@ const SITE_META_REGEX = new RegExp(
 
 const AI_DOMAIN_REGEX = new RegExp(
   [
-    '(?:^|[^a-z0-9])(openai|gpt[-\\s]?\\d*|anthropic|claude|opus|sonnet|haiku|fable|deepmind|gemini[-\\s]?\\d*|xai|grok[-\\s]?\\d*|mistral[-\\s]?\\d*|deepseek[-\\s]?[vr]?\\d*|qwen[-\\s]?\\d*|kimi[-\\s]?k?\\d*|moonshot|zhipu|glm[-\\s]?\\d*|minimax|m2\\.[57]|m4|llama[-\\s]?\\d*|hugging\\s*face|modelscope|ollama|civitai)',
-    '\\b(model|models|llm|llms|ai|agent|agents|agentic|coding|code|coder|programming|software|frontend|backend|webgl|three\\.?js|3d|game\\s*dev|vision|multimodal|context|window|token|tokens|open[-\\s]?weight|open[-\\s]?source|self[-\\s]?host|local|reasoning|math|science|research|benchmark|leaderboard|elo|flagship|api|cost|cheap|cheapest|budget|value|fast|fastest|speed|latency|video|audio|image|translation|writing|creative|summarize|compare|recommend|best|strongest|top)\\b',
-    '(模型|大模型|旗舰|实验室|开源|闭源|本地部署|私有化|推理|深度思考|写代码|代码|编程|开发|前端|后端|软件工程|长程|智能体|代理|上下文|长文本|多模态|视觉|识图|视频|音频|语音|写作|文案|创意|翻译|中文|总结|数学|科研|科学|金融|性价比|便宜|省钱|价格|速度快|最快|延迟|榜单|跑分|评分|推荐|对比|比较|最强|最好|哪个强|哪个好|用哪个|选哪个|适合|通义|千问|智谱|月之暗面|深度求索|海螺)',
+    '(?<![a-z0-9])(?:open\\s*ai|chat\\s*gpt|gpt(?:[\\s_-]*\\d+(?:\\.\\d+)*)?|o[1345](?:[\\s_-]*(?:mini|pro))?(?!\\s+(?:test|exam|grade|visa|status))|anthropic|claude|(?:opus|sonnet|haiku|fable)[\\s_-]*\\d+(?:\\.\\d+)*|google(?:\\s*(?:deep\\s*mind|ai))?|deep\\s*mind|gemini(?:[\\s_-]*\\d+(?:\\.\\d+)*)?|embeddinggemma|gemma(?:[\\s_-]*\\d+(?:\\.\\d+)*)?|x\\.?ai|grok(?:[\\s_-]*\\d+(?:\\.\\d+)*)?|mistral|voxtral|devstral|magistral|mixtral|codestral|pixtral|ministral|deepseek(?:[\\s_-]*[vr]?\\d+(?:\\.\\d+)*)?|ds[\\s_-]*[vr]\\d+(?:\\.\\d+)*|qwen(?:[\\s_-]*\\d+(?:\\.\\d+)*)?|qwq|qvq|tongyi|kimi(?:[\\s_-]*k?\\d+(?:\\.\\d+)*)?|moonshot|zhipu|z\\.ai|zai|chat\\s*glm|glm(?:[\\s_-]*\\d+(?:\\.\\d+)*)?|mini\\s*max(?:[\\s_-]*m\\d+(?:\\.\\d+)*)?|hailuo|m2\\.[57]|llama(?:[\\s_-]*\\d+)?|hugging\\s*face|modelscope|ollama|civitai)(?![a-z0-9])',
+    '\\b(model|models|llm|llms|ai|agent|agents|agentic|coding|code|coder|programming|software|frontend|backend|webgl|three\\.?js|3d|game\\s*dev|vision|multimodal|context|window|token|tokens|open[-\\s]?weight|open[-\\s]?source|self[-\\s]?host|local|reasoning|math|science|research|benchmark|leaderboard|elo|flagship|api|cost|cheap|cheapest|budget|value|fast|fastest|speed|latency|video(?!\\s+(?:file|player|cable)\\b)|audio(?!\\s+(?:file|player|cable|jack|track)\\b)|image|embedding|embeddings|translation|writing|creative|summarize|compare|recommend|best|strongest|top)\\b',
+    '(模型|大模型|旗舰|实验室|开源|闭源|本地部署|私有化|推理|深度思考|写代码|代码|编程|开发|前端|后端|软件工程|长程|智能体|代理|上下文|长文本|多模态|视觉|识图|视频|音频|语音|向量|嵌入|写作|文案|创意|翻译|中文|总结|数学|科研|科学|金融|性价比|便宜|省钱|价格|速度快|最快|延迟|榜单|跑分|评分|推荐|对比|比较|最强|最好|哪个强|哪个好|用哪个|选哪个|适合|谷歌|深度思维|双子座|克劳德|通义|千问|阿里云|百炼|智谱|月之暗面|深度求索|幻方|海螺|稀宇)',
   ].join('|'),
   'i'
 );
@@ -135,53 +141,17 @@ const CHINA_REGION_REGEX =
 const GLOBAL_REGION_REGEX =
   /\b(western|us\s+(?:lab|labs|model|models)|american|global\s+lab|overseas)\b|(海外|国外|欧美|美国(?!时间|市场)|西方)/i;
 const REQUIRES_1M_REGEX = /\b(1m|1\s*million|1000k)\b|(百万|100万)/i;
-const REQUIRES_VIDEO_AUDIO_REGEX = /\b(video|audio)\b|(视频|音频|语音)/i;
+const REQUIRES_VIDEO_AUDIO_REGEX = /\b(video|audio|speech|asr|stt|transcrib(?:e|ing|tion))\b|(视频|音频|语音|转写)/i;
+const REQUIRES_EMBEDDING_REGEX = /\b(embedding|embeddings|embed|vector|biomed(?:ical)?\s+embed)\b|(向量|嵌入|embedding|语义检索)/i;
+const REQUIRES_CYBER_REGEX = /\b(cyber|cybersecurity|red[- ]?team|pentest|vulnerability|exploit)\b|(网络安全|攻防|渗透|漏洞)/i;
 
 const CLOSED_WEIGHT_REGEX =
   /\b(closed[- ]?source|closed[- ]?weight|proprietary(?:\s+api)?|commercial[- ]?only)\b|(闭源|专有(?!化)|不开源)/i;
 
-const LAB_RULES = [
-  {
-    lab: 'OpenAI',
-    regex: /(?<![a-z0-9])(?:open\s*ai|chat\s*gpt|gpt(?:[\s_-]*\d+(?:\.\d+)*)?|o[134](?:[\s_-]*(?:mini|pro))?)(?![a-z0-9])/i,
-  },
-  {
-    lab: 'Anthropic',
-    regex: /(?<![a-z0-9])(?:anthropic|claude(?:[\s_-]*(?:fable|opus|sonnet|haiku)?[\s_-]*\d+(?:\.\d+)*)?|opus|sonnet)(?![a-z0-9])/i,
-  },
-  {
-    lab: 'DeepMind',
-    regex: /(?<![a-z0-9])(?:google\s*deepmind|deep\s*mind|gemini(?:[\s_-]*\d+(?:\.\d+)*)?)(?![a-z0-9])|谷歌|深度思维/i,
-  },
-  {
-    lab: 'xAI',
-    regex: /(?<![a-z0-9])(?:x\.?ai|grok(?:[\s_-]*\d+(?:\.\d+)*)?)(?![a-z0-9])/i,
-  },
-  {
-    lab: 'Mistral',
-    regex: /(?<![a-z0-9])(?:mistral|devstral|magistral|mixtral)(?:[\s_-]*(?:large|medium|small|flash|nano)?[\s_-]*\d+(?:\.\d+)*)?(?![a-z0-9])/i,
-  },
-  {
-    lab: 'DeepSeek',
-    regex: /(?<![a-z0-9])deep\s*seek(?:[\s_-]*[vr]?\d+(?:\.\d+)*)?(?![a-z0-9])|深度求索/i,
-  },
-  {
-    lab: 'Qwen',
-    regex: /(?<![a-z0-9])(?:qwen(?:[\s_-]*\d+(?:\.\d+)*)?|tongyi|alibaba(?:\s*cloud)?)(?![a-z0-9])|通义千问|通义|千问|阿里云/i,
-  },
-  {
-    lab: 'Kimi',
-    regex: /(?<![a-z0-9])(?:kimi(?:[\s_-]*k\d+(?:\.\d+)*)?|moonshot)(?![a-z0-9])|月之暗面/i,
-  },
-  {
-    lab: 'Zhipu',
-    regex: /(?<![a-z0-9])(?:zhipu(?:\s*ai)?|z\.ai|chat\s*glm|glm(?:[\s_-]*\d+(?:\.\d+)*)?)(?![a-z0-9])|智谱(?:清言|ai)?/i,
-  },
-  {
-    lab: 'MiniMax',
-    regex: /(?<![a-z0-9])(?:mini\s*max(?:[\s_-]*m\d+(?:\.\d+)*)?|hailuo(?:\s*ai)?)(?![a-z0-9])|海螺\s*ai/i,
-  },
-];
+const LAB_RULES = LAB_REGISTRY.map((entry) => ({
+  lab: entry.lab,
+  regex: entry.matchRegex,
+}));
 
 function matchLabsInText(text) {
   const s = String(text || '');
@@ -196,7 +166,7 @@ const EXCLUSION_CLAUSE_REGEX = new RegExp(
   '(?:' +
     [
       '(?:不要|不是|不想|不考虑|排除|除了|不含|不用|(?<!是|并|绝|莫|岂|若|除)非(?!(?:常|凡|法|洲|线性|同|得|但|要|莫)))',
-      "(?:\\bdon'?t\\s+want\\b|\\bdo\\s+not\\s+want\\b|\\bexclud(?:e|ing)\\b|\\bexcept(?:\\s+for)?\\b|\\bwithout\\b|\\bno\\b|\\bnot\\b(?!\\s+(?:only|just|sure|bad|too)\\b))",
+      "(?:\\bdon'?t\\s+want\\b|\\bdo\\s+not\\s+want\\b|(?<!no\\s+need\\s+to\\s)(?<!don't\\s)(?<!do\\s+not\\s)(?<!never\\s)\\bexclud(?:e|ing)\\b|\\bexcept(?:\\s+for)?\\b|\\bwithout\\b|\\bno\\b(?!\\s+(?:need|reason|point|way|problem|worries|longer|more)\\b)|\\bnot\\b(?!\\s+(?:only|just|sure|bad|too)\\b))",
     ].join('|') +
     ')' +
     '\\s*([^,，。；;？?!！\\n]{1,48}?)\\s*(?=(?:哪个|哪家|哪款|谁|还有|之外|以外|其他|其它|比较|对比|推荐|最好|最强|适合|用于|\\b(?:which|who|what|best|strongest|top|recommend|compare|better|should|is|are|for)\\b|[,，。；;？?!！]|$))',
@@ -221,8 +191,10 @@ function parseExclusions(query) {
     const clause = String(match[1] || '').trim();
     if (!clause) continue;
 
-    // Skip colloquial non-constraint negations like 不要太贵 / 不要太贵的中国模型
+    // Skip colloquial non-constraint negations like 不要太贵 / no need to exclude X
     if (/^(太|很|过于|非常|too\s+|very\s+)/i.test(clause)) continue;
+    const prefixBefore = q.slice(Math.max(0, match.index - 24), match.index);
+    if (/(?:no\s+need\s+to|don'?t|do\s+not|never|不用|不要|无需)\s*$/i.test(prefixBefore)) continue;
 
     const matchedLabs = matchLabsInText(clause);
     const hasChina = CHINA_REGION_REGEX.test(clause);
@@ -314,7 +286,7 @@ const UNTRACKED_VERSION_RULES = [
   { lab: 'Zhipu', regex: /(?<![a-z0-9])(glm[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:flash|air|plus|pro|max|turbo|v))?)(?![a-z0-9]|\.\d)/i },
   { lab: 'OpenAI', regex: /(?<![a-z0-9])((?:gpt[\s_-]*\d+(?:\.\d+)*|o[134](?:[\s_-]*(?:mini|pro))?)(?:[\s_-]*(?:astra|sol|terra|luna|mini|nano|pro|turbo|codex|o))?)(?![a-z0-9]|\.\d)/i },
   { lab: 'Anthropic', regex: /(?<![a-z0-9])(claude[\s_-]*(?:fable|opus|sonnet|haiku)?[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:fable|opus|sonnet|haiku))?)(?![a-z0-9]|\.\d)/i },
-  { lab: 'DeepMind', regex: /(?<![a-z0-9])(gemini[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:carbon|neon|hydrogen|argon|pro|flash|ultra|nano))?)(?![a-z0-9]|\.\d)/i },
+  { lab: 'DeepMind', regex: /(?<![a-z0-9])(gemini[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:carbon|neon|hydrogen|helium|argon|pro|flash|ultra|nano|lite))?)(?![a-z0-9]|\.\d)/i },
   { lab: 'xAI', regex: /(?<![a-z0-9])(grok[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:fast|mini|heavy|code))?)(?![a-z0-9]|\.\d)/i },
   { lab: 'Mistral', regex: /(?<![a-z0-9])((?:mistral|devstral|magistral)[\s_-]*(?:large|medium|small|flash|nano)?[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:flash|nano|large|medium|small))?)(?![a-z0-9]|\.\d)/i },
   { lab: 'DeepSeek', regex: /(?<![a-z0-9])(deepseek[\s_-]*(?:v|r)\d+(?:\.\d+)*(?:[\s_-]*(?:pro|flash|lite|zero|coder))?)(?![a-z0-9]|\.\d)/i },
@@ -360,7 +332,7 @@ function hashCatalogDigest(str) {
   return (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
 }
 
-const CATALOG_CACHE_VERSION = `${MODEL_PROFILES.length}|${hashCatalogDigest(
+const CATALOG_CACHE_VERSION = `${PROFILE_DOC_VERSION}|${MODEL_PROFILES.length}|${hashCatalogDigest(
   JSON.stringify(
     canonicalizeForHash(
       MODEL_PROFILES.map((p) => {
@@ -386,9 +358,11 @@ async function sha256Hex(text) {
 const LEXICAL_HAYSTACKS = MODEL_PROFILES.map((p) => {
   const modalities = Array.isArray(p.meta?.modalities) ? p.meta.modalities.join(' ') : '';
   const aliases = Array.isArray(p.aliases) ? p.aliases.join(' ') : '';
+  const labSyns = (LAB_SYNONYMS_MAP[p.lab] || []).join(' ');
+  const taskType = p.taskType || inferTaskType(p);
   return {
     id: p.id,
-    text: `${p.lab} ${p.model} ${aliases} ${p.region} ${p.license} ${modalities} ${(p.strengths || []).join(' ')} ${p.summary || ''} ${p.notes || ''}`.toLowerCase(),
+    text: `${p.lab} ${labSyns} ${p.model} ${aliases} ${taskType} ${p.region} ${p.license} ${modalities} ${(p.strengths || []).join(' ')} ${p.summary || ''} ${p.notes || ''}`.toLowerCase(),
   };
 });
 
@@ -430,7 +404,7 @@ function clampLimit(raw, min = 3, max = 5) {
   return Math.min(max, Math.max(min, Math.trunc(n)));
 }
 
-function selectDisplayMatches(matches, modelMention, requestedLimit = 3) {
+function selectDisplayMatches(matches, modelMention, requestedLimit = 3, intent = null) {
   const safeMatches = Array.isArray(matches) ? matches : [];
   const exactMatchList = modelMention?.exactMatches || [];
   if (exactMatchList.length >= 2) {
@@ -439,7 +413,22 @@ function selectDisplayMatches(matches, modelMention, requestedLimit = 3) {
     const targetCount = Math.min(Math.max(exactMatchList.length, 2), 5);
     return (exactInRanked.length >= 2 ? exactInRanked : safeMatches).slice(0, targetCount);
   }
-  return safeMatches.slice(0, clampLimit(requestedLimit, 3, 5));
+  const limit = clampLimit(requestedLimit, 3, 5);
+  const top = safeMatches.slice(0, limit);
+  const filters = intent?.filters || {};
+  const isSingleLabLatest =
+    Boolean(filters.wantsLatest) &&
+    Array.isArray(filters.mentionedLabs) &&
+    filters.mentionedLabs.length === 1 &&
+    !filters.requiresEmbedding &&
+    !filters.requiresCyber;
+  if (isSingleLabLatest && top.length >= 2 && !top.some((m) => m.isFlagship)) {
+    const flagship = safeMatches.find((m) => m.isFlagship);
+    if (flagship) {
+      top[top.length - 1] = flagship;
+    }
+  }
+  return top;
 }
 
 function pickLeader(profiles, getter, mode = 'max') {
@@ -916,6 +905,8 @@ function analyzeQueryIntent(query) {
       excludeLabs: exclusions.excludeLabs,
       requires1M: REQUIRES_1M_REGEX.test(posQ),
       requiresVideoAudio: REQUIRES_VIDEO_AUDIO_REGEX.test(posQ),
+      requiresEmbedding: REQUIRES_EMBEDDING_REGEX.test(posQ),
+      requiresCyber: REQUIRES_CYBER_REGEX.test(posQ),
       releaseYears: temporal.releaseYears,
       releaseYear: temporal.releaseYear,
       wantsLatest: temporal.wantsLatest,
@@ -926,7 +917,11 @@ function analyzeQueryIntent(query) {
 }
 
 function computeLexicalScores(query) {
-  const q = String(query || '').toLowerCase();
+  const q = String(query || '')
+    .normalize('NFKC')
+    .replace(/([a-z0-9])([\u4e00-\u9fff])/gi, '$1 $2')
+    .replace(/([\u4e00-\u9fff])([a-z0-9])/gi, '$1 $2')
+    .toLowerCase();
   const baseTokens = q
     .split(/[\s,，。/?？!！;；]+/)
     .map((t) => t.trim())
@@ -1021,7 +1016,17 @@ function formatMetricBadge(profile, intent) {
         : `$${Number(meta.pricePer1M.toFixed(2))}/M`;
     return { metricLabel: 'PRICE', metricValue: priceText };
   }
-  return { metricLabel: 'SCORE', metricValue: `${Math.round(scores.reasoning || 82)}` };
+  if (typeof scores.reasoning === 'number') {
+    return { metricLabel: 'REASON', metricValue: scores.reasoning.toFixed(1) };
+  }
+  if (profile.releaseDate) {
+    return { metricLabel: 'RELEASED', metricValue: String(profile.releaseDate).slice(0, 7) };
+  }
+  const taskType = profile.taskType || inferTaskType(profile);
+  if (taskType !== 'chat') {
+    return { metricLabel: 'TYPE', metricValue: taskType.toUpperCase() };
+  }
+  return { metricLabel: 'TIER', metricValue: profile.isFlagship ? 'FLAGSHIP' : 'CATALOG' };
 }
 
 function rankCandidates(
@@ -1138,7 +1143,26 @@ function rankCandidates(
         return mods.includes('video') || mods.includes('audio');
       });
     }
+
+    // 10. Embedding-specialized filter
+    if (filters.requiresEmbedding) {
+      applyHardFilter('embedding models', (p) => (p.taskType || inferTaskType(p)) === 'embeddings');
+    }
+
+    // 11. Cybersecurity-specialized filter
+    if (filters.requiresCyber) {
+      applyHardFilter('cybersecurity models', (p) => (p.taskType || inferTaskType(p)) === 'restricted');
+    }
   }
+
+  const wantsSpecialized = Boolean(
+    filters.requiresEmbedding || filters.requiresVideoAudio || filters.requiresCyber
+  );
+  const poolTimestamps = pool
+    .map((p) => (p.releaseDate ? Date.parse(p.releaseDate) : NaN))
+    .filter((ts) => Number.isFinite(ts));
+  const minPoolTs = poolTimestamps.length > 0 ? Math.min(...poolTimestamps) : 0;
+  const maxPoolTs = poolTimestamps.length > 0 ? Math.max(...poolTimestamps) : 0;
 
   const idScoreMap = qdrantResult?.idScoreMap;
   const modelScoreMap = qdrantResult?.modelScoreMap;
@@ -1178,24 +1202,37 @@ function rankCandidates(
       finalScore = dimWeight * dimScore + (1 - dimWeight) * semScore;
     }
 
-    // Disable current-flagship boost when year filter is active
-    if (!hasExplicitModelQuery && !yearFilterApplied && p.isFlagship) {
-      finalScore += intent.isRankingQuery ? 0.06 : 0.015;
+    const taskType = p.taskType || inferTaskType(p);
+
+    // Isolate specialized non-chat models (embeddings, audio-only, restricted cyber) on general queries
+    if (!hasExplicitModelQuery && !wantsSpecialized && taskType !== 'chat') {
+      finalScore -= 0.35;
     }
 
-    // Gentle recency boost for "latest" queries when no year filter is active
-    if (!hasExplicitModelQuery && !yearFilterApplied && filters.wantsLatest) {
-      if (p.isFlagship && !p.releaseDate) {
-        finalScore += 0.04;
-      } else if (p.releaseDate) {
+    // Disable current-flagship boost when year filter or pure wantsLatest is active
+    if (!hasExplicitModelQuery && !yearFilterApplied && p.isFlagship) {
+      if (filters.wantsLatest && dims.length === 0) {
+        finalScore += 0.01;
+      } else {
+        finalScore += intent.isRankingQuery ? 0.06 : 0.015;
+      }
+    }
+
+    // Strong recency boost for "latest" queries (remains active even with explicit year filter)
+    if (!hasExplicitModelQuery && filters.wantsLatest) {
+      const recencyWeight = dims.length === 0 ? 0.32 : 0.14;
+      if (p.releaseDate) {
         const ts = Date.parse(p.releaseDate);
         if (Number.isFinite(ts)) {
-          const anchorYear = Number(String(LAST_CHECKED || '').slice(0, 4));
-          const refYear = Number.isFinite(anchorYear) && anchorYear >= 2021 ? anchorYear - 1 : 2025;
-          const refTs = Date.parse(`${refYear}-01-01`);
-          const spanMs = 2 * 365 * 24 * 60 * 60 * 1000;
-          finalScore += 0.04 * Math.max(0, Math.min(1, (ts - refTs) / spanMs));
+          const poolRecency =
+            maxPoolTs > minPoolTs ? (ts - minPoolTs) / (maxPoolTs - minPoolTs) : 1;
+          finalScore += recencyWeight * Math.max(0, Math.min(1, poolRecency));
         }
+      } else if (p.isFlagship) {
+        finalScore += recencyWeight * 0.6;
+      }
+      if (!wantsSpecialized && dims.length === 0 && p.isNewestGeneralInLab) {
+        finalScore += 0.18;
       }
     }
 
@@ -1358,14 +1395,19 @@ function detectRecommendedLab(answerText, matches) {
 
   const labEntries = matches
     .filter((m) => Boolean(m?.lab))
-    .map((m) => {
-      const regex = buildAliasRegex(m.lab);
-      if (!regex) return null;
-      return {
-        candidate: m,
-        specificity: normalizeModelKey(m.lab).length,
-        regex,
-      };
+    .flatMap((m) => {
+      const labNames = Array.from(
+        new Set([m.lab, ...(LAB_SYNONYMS_MAP[m.lab] || [])].filter(Boolean))
+      );
+      return labNames.map((name) => {
+        const regex = buildAliasRegex(name);
+        if (!regex) return null;
+        return {
+          candidate: m,
+          specificity: normalizeModelKey(name).length || name.length,
+          regex,
+        };
+      });
     })
     .filter(Boolean)
     .sort((a, b) => b.specificity - a.specificity);
@@ -1429,7 +1471,7 @@ function formatEvidenceBlock(
     headerLines.push(`Applied constraints: ${appliedFilters.join(', ')}`);
   }
 
-  const displayMatches = selectDisplayMatches(matches, modelMention, limit);
+  const displayMatches = selectDisplayMatches(matches, modelMention, limit, intent);
   const rows = displayMatches.map((m, idx) => {
     const meta = m.meta || {};
     const b = m.benchmarks || {};
@@ -1471,11 +1513,19 @@ function formatEvidenceBlock(
       .map((k) => `${k}: ${s[k]}/100`)
       .join(', ');
 
-    const tierLabel = m.isFlagship ? 'Current Flagship' : 'Catalog / Sibling';
+    const taskType = m.taskType || inferTaskType(m);
+    const tierTags = [m.isFlagship ? 'Current Flagship' : 'Catalog / Sibling'];
+    if (m.isNewestGeneralInLab && !m.isFlagship) {
+      tierTags.push('Newest General Release');
+    }
+    if (taskType !== 'chat') {
+      tierTags.push(`Specialized: ${taskType}`);
+    }
+    const tierLabel = tierTags.join(' | ');
 
     return [
       `${idx + 1}. ${m.lab} — ${m.model} [${tierLabel}] (${m.region}, ${meta.openWeight ? 'Open-Weight: ' + m.license : 'Proprietary API'}${m.releaseDate ? ', Released ' + m.releaseDate : ''})`,
-      `   Dimension Scores: ${relevantScores}`,
+      relevantScores ? `   Dimension Scores: ${relevantScores}` : '',
       `   Verified Metrics: ${verifiedMetrics.join(' | ')}`,
       `   Summary: ${m.summary}`,
       m.notes ? `   Caveats: ${m.notes}` : '',
@@ -1538,7 +1588,7 @@ function buildMessages(
     ];
   }
 
-  const displayMatches = selectDisplayMatches(matches, modelMention, limit);
+  const displayMatches = selectDisplayMatches(matches, modelMention, limit, intent);
   const shownCount = displayMatches.length;
   const contextBlock = formatEvidenceBlock(
     matches,
@@ -1564,6 +1614,8 @@ function buildMessages(
     taskGuidance = `No tracked models in FRONTIER match release year ${yearMeta.requestedYear}. Start immediately by stating that clearly, then briefly introduce the closest available catalog alternatives from items 1 to ${shownCount} with their actual release dates and verified metrics.`;
   } else if (Array.isArray(unmetFilters) && unmetFilters.length > 0) {
     taskGuidance = `No tracked model satisfied [${unmetFilters.join(', ')}]. Start immediately by stating that zero catalog models meet those exact constraints, then briefly introduce the closest fallback alternatives from items 1 to ${shownCount} with verified metrics and trade-offs.`;
+  } else if (intent?.filters?.wantsLatest) {
+    taskGuidance = `The user is asking for the latest / most recently released model. Start immediately with item 1 (the most recently released general model, citing its exact releaseDate and verified capabilities/metrics if available), and explicitly distinguish it from the lab's Current Flagship if a separate Current Flagship is listed among items 2 to ${shownCount} (explain how the newest release differs from the flagship in positioning, benchmarks, or pricing).`;
   } else {
     taskGuidance = `The candidate models below are already ranked in order from item 1 (best match) to item ${shownCount} based on verified multi-dimensional benchmarks and user constraints. Start immediately with the top-ranked lab and exact model name, cite 1 to 2 concrete verified numbers from its Verified Metrics or Dimension Scores to justify why it leads, and briefly mention key trade-offs among the remaining listed options (items 2 to ${shownCount}).`;
   }
@@ -2042,6 +2094,83 @@ async function handleSync(request, env) {
   );
 }
 
+function buildAskCacheKeyInput(query, activeChatModel = DEFAULT_CHAT_MODEL, wantsStream = true) {
+  const raw = String(query || '').normalize('NFKC');
+  const langBucket = /[\u4e00-\u9fff]/.test(raw) ? 'zh' : 'en';
+  let canonical = raw;
+  for (const entry of LAB_REGISTRY) {
+    if (entry.cacheRegex) {
+      canonical = canonical.replace(entry.cacheRegex, ` ${entry.lab.toLowerCase()} `);
+    }
+  }
+  const normQ = canonical
+    .replace(/([a-z0-9])([\u4e00-\u9fff])/gi, '$1 $2')
+    .replace(/([\u4e00-\u9fff])([a-z0-9])/gi, '$1 $2')
+    .toLowerCase()
+    .replace(/[?？。.,!！]+$/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `${CATALOG_CACHE_VERSION}|${activeChatModel}|${langBucket}|${normQ}|${wantsStream ? 'sse' : 'json'}`;
+}
+
+function resolveFollowUpIntent(query, history = []) {
+  const safeHistory = Array.isArray(history) ? history : [];
+  const isFollowUp = safeHistory.length > 0;
+  const queryIntent = analyzeQueryIntent(query);
+  const modelMention = detectExplicitModelMention(query);
+  const prevUserMessage = isFollowUp
+    ? [...safeHistory].reverse().find((m) => m.role === 'user')?.content || ''
+    : '';
+  const hasExplicitInCurrent =
+    modelMention.exactMatches.length > 0 ||
+    Boolean(modelMention.untrackedMention) ||
+    queryIntent.filters.mentionedLabs.length > 0 ||
+    Boolean(queryIntent.filters.region) ||
+    queryIntent.filters.excludeLabs.length > 0;
+
+  let effectiveIntent = queryIntent;
+  let retrievalQuery = query;
+
+  if (isFollowUp && !hasExplicitInCurrent && prevUserMessage) {
+    retrievalQuery = `${prevUserMessage} ${query}`;
+    const prevIntent = analyzeQueryIntent(prevUserMessage);
+    const prevMention = detectExplicitModelMention(prevUserMessage);
+    const inheritedLabSet = new Set(prevIntent.filters.mentionedLabs || []);
+    for (const m of prevMention.exactMatches || []) {
+      if (m?.lab) inheritedLabSet.add(m.lab);
+    }
+    if (prevMention.untrackedMention?.lab) {
+      inheritedLabSet.add(prevMention.untrackedMention.lab);
+    }
+    const excludeLabs = queryIntent.filters.excludeLabs || [];
+    const inheritedLabs = Array.from(inheritedLabSet).filter((lab) => !excludeLabs.includes(lab));
+    const inheritedRegion =
+      queryIntent.filters.region ||
+      (prevIntent.filters.region && !(queryIntent.filters.excludeRegions || []).includes(prevIntent.filters.region)
+        ? prevIntent.filters.region
+        : null);
+
+    if (inheritedLabs.length > 0 || inheritedRegion) {
+      effectiveIntent = {
+        ...queryIntent,
+        filters: {
+          ...queryIntent.filters,
+          mentionedLabs: inheritedLabs.length > 0 ? inheritedLabs : queryIntent.filters.mentionedLabs,
+          region: inheritedRegion,
+        },
+      };
+    }
+  }
+
+  return {
+    queryIntent,
+    effectiveIntent,
+    modelMention,
+    prevUserMessage,
+    retrievalQuery,
+  };
+}
+
 async function handleAsk(request, env, ctx) {
   const startedAt = Date.now();
   const corsHeaders = getCorsHeaders(request);
@@ -2090,13 +2219,8 @@ async function handleAsk(request, env, ctx) {
   let askCacheKey = null;
   if (edgeCache && !isFollowUp) {
     try {
-      const normQ = query
-        .toLowerCase()
-        .replace(/\s+/g, ' ')
-        .trim()
-        .replace(/[?？。.,!！]+$/g, '')
-        .trim();
-      const keyHash = await sha256Hex(`${CATALOG_CACHE_VERSION}|${activeChatModel}|${normQ}|${wantsStream ? 'sse' : 'json'}`);
+      const cacheKeyInput = buildAskCacheKeyInput(query, activeChatModel, wantsStream);
+      const keyHash = await sha256Hex(cacheKeyInput);
       askCacheKey = new Request(`https://frontier-cache.internal/api/ask/${keyHash}`, { method: 'GET' });
       const cachedRes = await edgeCache.match(askCacheKey);
       if (cachedRes) {
@@ -2119,19 +2243,12 @@ async function handleAsk(request, env, ctx) {
   }
 
   const preIntent = classifyPreIntent(query);
-  const queryIntent = analyzeQueryIntent(query);
-  const modelMention = detectExplicitModelMention(query);
-  const prevUserMessage = isFollowUp
-    ? [...history].reverse().find((m) => m.role === 'user')?.content || ''
-    : '';
-  const hasExplicitInCurrent =
-    modelMention.exactMatches.length > 0 ||
-    Boolean(modelMention.untrackedMention) ||
-    queryIntent.filters.mentionedLabs.length > 0;
-  const retrievalQuery =
-    isFollowUp && !hasExplicitInCurrent && prevUserMessage
-      ? `${prevUserMessage} ${query}`
-      : query;
+  const {
+    queryIntent,
+    effectiveIntent,
+    modelMention,
+    retrievalQuery,
+  } = resolveFollowUpIntent(query, history);
   let mode = preIntent.mode;
   let matches = [];
   let appliedFilters = [];
@@ -2232,7 +2349,7 @@ async function handleAsk(request, env, ctx) {
       if (qdrantResult) {
         mode = 'model_advisor';
         source = 'frontier-index';
-        const rankedOut = rankCandidates(retrievalQuery, queryIntent, qdrantResult, modelMention);
+        const rankedOut = rankCandidates(retrievalQuery, effectiveIntent, qdrantResult, modelMention);
         matches = rankedOut.ranked;
         appliedFilters = rankedOut.appliedFilters;
         unmetFilters = rankedOut.unmetFilters;
@@ -2241,7 +2358,7 @@ async function handleAsk(request, env, ctx) {
         const lex = computeLexicalScores(retrievalQuery);
         mode = 'model_advisor';
         source = 'frontier-index';
-        const rankedOut = rankCandidates(retrievalQuery, queryIntent, null, modelMention, lex);
+        const rankedOut = rankCandidates(retrievalQuery, effectiveIntent, null, modelMention, lex);
         matches = rankedOut.ranked;
         appliedFilters = rankedOut.appliedFilters;
         unmetFilters = rankedOut.unmetFilters;
@@ -2250,17 +2367,17 @@ async function handleAsk(request, env, ctx) {
     }
   }
 
-  const shownLimit = clampLimit(queryIntent.requestedLimit, 3, 5);
+  const shownLimit = clampLimit(effectiveIntent.requestedLimit, 3, 5);
   const displayMatches =
     mode === 'model_advisor'
-      ? selectDisplayMatches(matches, modelMention, shownLimit)
+      ? selectDisplayMatches(matches, modelMention, shownLimit, effectiveIntent)
       : [];
 
   const messages = buildMessages(
     query,
     mode,
     matches,
-    queryIntent,
+    effectiveIntent,
     appliedFilters,
     modelMention,
     { yearMeta, unmetFilters, limit: shownLimit, history }
@@ -2271,6 +2388,8 @@ async function handleAsk(request, env, ctx) {
           lab: m.lab,
           model: m.model,
           isFlagship: Boolean(m.isFlagship),
+          releaseDate: m.releaseDate || null,
+          taskType: m.taskType || inferTaskType(m),
           region: m.region,
           stage: m.stage,
           url: m.url,
@@ -2627,4 +2746,21 @@ export default {
         })
     );
   },
+};
+
+export {
+  classifyPreIntent,
+  analyzeQueryIntent,
+  parseExclusions,
+  parseTemporalIntent,
+  detectExplicitModelMention,
+  computeLexicalScores,
+  formatMetricBadge,
+  rankCandidates,
+  selectDisplayMatches,
+  formatEvidenceBlock,
+  buildMessages,
+  detectRecommendedLab,
+  buildAskCacheKeyInput,
+  resolveFollowUpIntent,
 };
