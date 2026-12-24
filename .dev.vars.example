@@ -2,3 +2,5 @@
 QDRANT_URL=https://your-cluster.qdrant.io
 QDRANT_API_KEY=your-qdrant-api-key
 SYNC_SECRET=your-sync-bearer-secret
+# Optional: comma-separated hostnames or .suffixes allowed for CORS/origin checks (localhost & 127.0.0.1 are always allowed)
+# ALLOWED_ORIGINS=your-domain.example.com,.your-domain.example.com

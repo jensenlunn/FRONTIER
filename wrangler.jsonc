@@ -17,13 +17,15 @@
   "vars": {
     "QDRANT_COLLECTION": "frontier_models",
     "EMBED_MODEL": "@cf/baai/bge-m3",
-    "CHAT_MODEL": "@cf/zai-org/glm-4.7-flash"
+    "CHAT_MODEL": "@cf/zai-org/glm-4.7-flash",
+    "ALLOWED_ORIGINS": "loop.gv.uy,.loop.gv.uy"
   },
   "previews": {
     "vars": {
       "QDRANT_COLLECTION": "frontier_models",
       "EMBED_MODEL": "@cf/baai/bge-m3",
-      "CHAT_MODEL": "@cf/zai-org/glm-4.7-flash"
+      "CHAT_MODEL": "@cf/zai-org/glm-4.7-flash",
+      "ALLOWED_ORIGINS": "loop.gv.uy,.loop.gv.uy"
     },
     "ai": {
       "binding": "AI"
