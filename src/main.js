@@ -50,7 +50,7 @@ function boot() {
 
   // Zero-card FRONTIER AI (Cloudflare Workers AI + Qdrant Cloud)
   const frontierCommand = new FrontierCommand({
-    onLocate: ({ lab, stage }) => {
+    onLocate: ({ lab, model, stage }) => {
       if (locateTimer) {
         clearTimeout(locateTimer);
         locateTimer = null;
@@ -61,7 +61,7 @@ function boot() {
       locateTimer = setTimeout(() => {
         locateTimer = null;
         if (scene) scene.triggerPulse();
-        swarmText.focusLab(lab, 6200);
+        swarmText.focusLab(lab, 6200, model || null);
       }, 380);
     },
   });

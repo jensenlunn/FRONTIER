@@ -1520,6 +1520,14 @@ html:has(.frontier-veil.is-open) .frontier-dot::before {
   color: var(--frontier-signal-text);
 }
 
+.frontier-signal-tag {
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.12em;
+  color: var(--frontier-meta);
+  opacity: 0.78;
+}
+
 .frontier-signal-score {
   font-size: 10px;
   font-variant-numeric: tabular-nums;

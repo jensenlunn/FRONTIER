@@ -636,17 +636,23 @@ export class FrontierCommand {
     this.particleStream.setStatic(cleanFinal);
   }
 
-  _renderSignals(matches = [], activeLab = null) {
+  _renderSignals(matches = [], activeLab = null, activeModel = null) {
     if (!this.signalsEl) return;
     this.signalsEl.innerHTML = '';
     if (!matches || !matches.length) return;
+
+    const normActiveModel = activeModel ? String(activeModel).trim().toLowerCase() : null;
+    const normActiveLab = activeLab ? String(activeLab).trim().toLowerCase() : null;
 
     matches.forEach((m, index) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'frontier-signal';
       btn.style.setProperty('--sig-i', String(index));
-      if (activeLab && m.lab.toLowerCase() === activeLab.toLowerCase()) {
+      const isPrimary = normActiveModel
+        ? String(m.model || '').trim().toLowerCase() === normActiveModel
+        : Boolean(normActiveLab && String(m.lab || '').trim().toLowerCase() === normActiveLab && index === 0);
+      if (isPrimary) {
         btn.classList.add('is-primary');
       }
 
@@ -659,6 +665,18 @@ export class FrontierCommand {
       modelSpan.className = 'frontier-signal-model';
       modelSpan.textContent = m.model;
       btn.appendChild(modelSpan);
+
+      const tagText = m.isFlagship
+        ? 'FLAGSHIP'
+        : m.releaseDate && m.metricLabel !== 'RELEASED'
+          ? String(m.releaseDate).slice(0, 7)
+          : '';
+      if (tagText) {
+        const tagSpan = document.createElement('span');
+        tagSpan.className = 'frontier-signal-tag';
+        tagSpan.textContent = tagText;
+        btn.appendChild(tagSpan);
+      }
 
       if (m.metricLabel && m.metricValue) {
         const scoreSpan = document.createElement('span');
@@ -807,7 +825,7 @@ export class FrontierCommand {
         const finalText = data.answer || 'No recommendation returned.';
         this._lastAnswerText = finalText;
         this._recordHistory(query, finalText);
-        this._renderSignals(data.matches || [], data.recommendedLab);
+        this._renderSignals(data.matches || [], data.recommendedLab, data.recommendedModel);
         this._finalizeAnswer(finalText, '');
         this._updateMeta(data);
         this._renderActions(data);
@@ -870,7 +888,7 @@ export class FrontierCommand {
           this._streamedText = finalText;
           this._recordHistory(query, finalText);
           this._finalizeAnswer(finalText, streamedText);
-          this._renderSignals(payload.matches || [], payload.recommendedLab);
+          this._renderSignals(payload.matches || [], payload.recommendedLab, payload.recommendedModel);
           this._updateMeta(payload);
           this._renderActions(payload);
           this._settleAura();
