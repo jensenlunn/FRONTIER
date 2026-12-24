@@ -22,7 +22,7 @@ export const CURRENT_AA_VERSION = 'v5.1';
 export const PROFILE_DOC_VERSION = 'v2';
 
 // Optional fallback overrides for catalog/*.json records missing explicit aaVersion.
-// All verified version tags are now persisted directly inside each per-lab shard.
+// Verified version tags are persisted in each per-lab shard; unverified legacy records with aaVersion: null resolve to 'legacy'.
 const CATALOG_AA_VERSION_MAP = {};
 
 export function normalizeModelKey(text) {

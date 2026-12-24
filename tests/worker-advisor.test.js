@@ -8,7 +8,6 @@ const {
   classifyPreIntent,
   analyzeQueryIntent,
   parseExclusions,
-  parseTemporalIntent,
   detectExplicitModelMention,
   computeLexicalScores,
   formatMetricBadge,
@@ -20,6 +19,20 @@ const {
   buildAskCacheKeyInput,
   resolveFollowUpIntent,
 } = workerMod;
+
+function newestGeneralInLab(lab) {
+  return MODEL_PROFILES.find((p) => p.lab === lab && p.isNewestGeneralInLab);
+}
+
+function flagshipInLab(lab) {
+  return MODEL_PROFILES.find((p) => p.lab === lab && p.isFlagship);
+}
+
+function newestSpecializedInLab(lab, taskType) {
+  return MODEL_PROFILES.filter((p) => p.lab === lab && p.taskType === taskType).sort((a, b) =>
+    String(b.releaseDate || '').localeCompare(String(a.releaseDate || ''))
+  )[0];
+}
 
 test('exports pure advisor helpers alongside default Worker fetch/scheduled handler', () => {
   assert.equal(typeof workerDefault?.fetch, 'function');
@@ -90,19 +103,21 @@ test('parseExclusions handles Google, 海螺, and does not invert "no need to ex
   assert.deepEqual(parseExclusions('no need to exclude openai').excludeLabs, []);
 });
 
-test('detectExplicitModelMention does not split "Gemini 4 Helium" into exact + phantom untracked', () => {
-  const m1 = detectExplicitModelMention('Gemini 4 Helium');
+test('detectExplicitModelMention does not split untracked "Gemini 99 Helium" and rejects bare "helium"', () => {
+  const m1 = detectExplicitModelMention('Gemini 99 Helium');
   assert.equal(m1.exactMatches.length, 0);
   assert.equal(m1.untrackedMentions.length, 1);
   assert.equal(m1.untrackedMentions[0].lab, 'DeepMind');
-  assert.match(m1.untrackedMentions[0].requestedModel, /gemini 4 helium/i);
+  assert.match(m1.untrackedMentions[0].requestedModel, /gemini 99 helium/i);
 
-  const m2 = detectExplicitModelMention('Gemini Helium');
+  const dmNewest = newestGeneralInLab('DeepMind');
+  assert.ok(dmNewest, 'DeepMind must have a newest general model');
+  const m2 = detectExplicitModelMention(dmNewest.model);
   assert.equal(m2.exactMatches.length, 1);
-  assert.equal(m2.exactMatches[0].model, 'Gemini Helium');
+  assert.equal(m2.exactMatches[0].model, dmNewest.model);
   assert.equal(m2.untrackedMentions.length, 0);
 
-  // Generic word "helium" alone should not trigger exact match for Gemini Helium
+  // Generic word "helium" alone should not trigger an exact match
   const m3 = detectExplicitModelMention('helium balloon physics');
   assert.equal(m3.exactMatches.length, 0);
 });
@@ -114,70 +129,92 @@ test('computeLexicalScores splits Latin/CJK boundaries and matches Chinese lab s
   }
 });
 
-test('wantsLatest ranks Gemini Helium #1 for google/deepmind/谷歌最新的模型 while keeping Gemini 4 Carbon in top 3 and isolating EmbeddingGemma-Biomed', () => {
+test('wantsLatest ranks DeepMind newest general model #1 identically across google/deepmind/谷歌 while keeping flagship in top 3', () => {
+  const dmNewest = newestGeneralInLab('DeepMind');
+  const dmFlagship = flagshipInLab('DeepMind');
+  assert.ok(dmNewest && dmFlagship);
+
   const queries = ['google最新的模型', 'deepmind最新的模型', '谷歌最新的模型'];
   const topLists = queries.map((q) => {
     const intent = analyzeQueryIntent(q);
     const mention = detectExplicitModelMention(q);
     const { ranked } = rankCandidates(q, intent, null, mention);
-    return selectDisplayMatches(ranked, mention, 3).map((m) => m.model);
+    return selectDisplayMatches(ranked, mention, 3, intent).map((m) => m.model);
   });
 
-  // All 3 synonym phrasings produce identical Top 3 order!
+  // All 3 synonym phrasings produce identical Top 3 order
   assert.deepEqual(topLists[0], topLists[1]);
   assert.deepEqual(topLists[1], topLists[2]);
 
-  // #1 is Gemini Helium (2026-12-18), NOT Gemini 4 Carbon (2026-11-10) and NOT EmbeddingGemma-Biomed (embedding-only)
-  assert.equal(topLists[0][0], 'Gemini Helium');
-  // Current Flagship Gemini 4 Carbon MUST remain in Top 3 so LLM can contrast newest vs flagship
-  assert.ok(topLists[0].includes('Gemini 4 Carbon'), `Expected Gemini 4 Carbon in top 3, got ${JSON.stringify(topLists[0])}`);
-  // Embedding-only model must not outrank general chat Gemini Helium on a general latest query
-  assert.notEqual(topLists[0][0], 'EmbeddingGemma-Biomed');
+  // #1 is DeepMind's newest general chat model (not a specialized embedding model)
+  assert.equal(topLists[0][0], dmNewest.model);
+  assert.equal(dmNewest.taskType, 'chat');
+  // Current Flagship MUST remain in Top 3 so LLM can contrast newest vs flagship
+  assert.ok(
+    topLists[0].includes(dmFlagship.model),
+    `Expected ${dmFlagship.model} in top 3, got ${JSON.stringify(topLists[0])}`
+  );
 });
 
-test('wantsLatest also surfaces newest general model for Kimi (Kimi K3.2 Flash) and Qwen (Qwen4-35B-A3B) while isolating Mistral Voxtral 3.1 audio', () => {
+test('wantsLatest surfaces newest general model across labs while isolating specialized audio/cyber/embedding models', () => {
+  const kimiNewest = newestGeneralInLab('Kimi');
+  const kimiFlagship = flagshipInLab('Kimi');
   const kimiIntent = analyzeQueryIntent('kimi最新模型');
-  const kimiRanked = rankCandidates('kimi最新模型', kimiIntent, null, detectExplicitModelMention('kimi最新模型')).ranked;
-  assert.equal(kimiRanked[0].model, 'Kimi K3.2 Flash');
-  assert.ok(kimiRanked.slice(0, 3).some((m) => m.model === 'Kimi K3.1 Pro'));
+  const kimiMention = detectExplicitModelMention('kimi最新模型');
+  const kimiRanked = rankCandidates('kimi最新模型', kimiIntent, null, kimiMention).ranked;
+  const kimiDisplay = selectDisplayMatches(kimiRanked, kimiMention, 3, kimiIntent);
+  assert.equal(kimiDisplay[0].model, kimiNewest.model);
+  assert.ok(kimiDisplay.some((m) => m.model === kimiFlagship.model));
 
+  const qwenNewest = newestGeneralInLab('Qwen');
   const qwenIntent = analyzeQueryIntent('通义千问最新模型');
   const qwenRanked = rankCandidates('通义千问最新模型', qwenIntent, null, detectExplicitModelMention('通义千问最新模型')).ranked;
-  assert.equal(qwenRanked[0].model, 'Qwen4-35B-A3B');
+  assert.equal(qwenRanked[0].model, qwenNewest.model);
 
   const mistralIntent = analyzeQueryIntent('mistral latest model');
   const mistralRanked = rankCandidates('mistral latest model', mistralIntent, null, detectExplicitModelMention('mistral latest model')).ranked;
-  assert.notEqual(mistralRanked[0].model, 'Voxtral 3.1', 'Audio-only Voxtral 3.1 must not hijack general latest query');
+  assert.equal(mistralRanked[0].taskType, 'chat', 'Specialized audio model must not hijack general latest query');
 
   const openaiIntent = analyzeQueryIntent('openai latest model');
   const openaiRanked = rankCandidates('openai latest model', openaiIntent, null, detectExplicitModelMention('openai latest model')).ranked;
-  assert.notEqual(openaiRanked[0].model, 'GPT-6.2 Cyber', 'Restricted GPT-6.2 Cyber must not hijack general latest query');
+  assert.equal(openaiRanked[0].taskType, 'chat', 'Restricted cybersecurity model must not hijack general latest query');
 
-  // Asking specifically for embedding model surfaces EmbeddingGemma-Biomed #1
-  const embIntent = analyzeQueryIntent('google最新的embedding向量模型');
-  const embRanked = rankCandidates('google最新的embedding向量模型', embIntent, null, detectExplicitModelMention('google最新的embedding向量模型')).ranked;
-  assert.equal(embRanked[0].model, 'EmbeddingGemma-Biomed');
+  const dmEmb = newestSpecializedInLab('DeepMind', 'embeddings');
+  if (dmEmb) {
+    const embIntent = analyzeQueryIntent('google最新的embedding向量模型');
+    const embRanked = rankCandidates('google最新的embedding向量模型', embIntent, null, detectExplicitModelMention('google最新的embedding向量模型')).ranked;
+    assert.equal(embRanked[0].model, dmEmb.model);
+  }
 });
 
-test('wantsLatest still applies recency ordering when paired with current year (e.g. 2026年谷歌最新模型)', () => {
-  const q = '2026年谷歌最新模型';
+test('wantsLatest still applies recency ordering when paired with the newest release year', () => {
+  const dmNewest = newestGeneralInLab('DeepMind');
+  const year = String(dmNewest.releaseDate).slice(0, 4);
+  const q = `${year}年谷歌最新模型`;
   const intent = analyzeQueryIntent(q);
   const { ranked } = rankCandidates(q, intent, null, detectExplicitModelMention(q));
-  assert.equal(ranked[0].model, 'Gemini Helium');
+  assert.equal(ranked[0].model, dmNewest.model);
 });
 
 test('formatMetricBadge never fabricates SCORE 82 for null-score models and formatEvidenceBlock omits empty Dimension Scores', () => {
-  const emb = MODEL_PROFILES.find((p) => p.model === 'EmbeddingGemma-Biomed');
-  const helium = MODEL_PROFILES.find((p) => p.model === 'Gemini Helium');
-  assert.ok(emb && helium);
+  const nullScoreModels = MODEL_PROFILES.filter((p) => {
+    const vals = Object.values(p.scores || {});
+    return vals.length === 0 || vals.every((v) => typeof v !== 'number');
+  });
+  assert.ok(nullScoreModels.length > 0, 'Expected at least one unscored catalog model');
 
   const intent = analyzeQueryIntent('google最新的模型');
-  const embBadge = formatMetricBadge(emb, intent);
-  assert.notEqual(embBadge.metricValue, '82', 'Must not fabricate SCORE 82');
-  assert.notEqual(embBadge.metricLabel, 'SCORE', 'Must not fabricate SCORE badge');
+  for (const m of nullScoreModels) {
+    const badge = formatMetricBadge(m, intent);
+    assert.notEqual(badge.metricValue, '82', `Must not fabricate SCORE 82 for ${m.model}`);
+    assert.notEqual(badge.metricLabel, 'SCORE', `Must not fabricate SCORE badge for ${m.model}`);
+  }
 
-  const block = formatEvidenceBlock([helium, emb], intent, [], null, { limit: 3 });
-  assert.ok(!block.includes('Dimension Scores: \n') && !block.endsWith('Dimension Scores: '), 'Must not emit empty Dimension Scores line');
+  const block = formatEvidenceBlock(nullScoreModels.slice(0, 3), intent, [], null, { limit: 3 });
+  assert.ok(
+    !block.includes('Dimension Scores: \n') && !block.endsWith('Dimension Scores: '),
+    'Must not emit empty Dimension Scores line'
+  );
 });
 
 test('buildMessages includes explicit latest-vs-flagship guidance when wantsLatest is true', () => {
@@ -212,7 +249,7 @@ test('buildAskCacheKeyInput canonicalizes google/deepmind/谷歌 to the same key
 test('resolveFollowUpIntent preserves Turn-1 lab constraint when Turn-2 asks a follow-up dimension', () => {
   const history = [
     { role: 'user', content: '谷歌最新的模型' },
-    { role: 'assistant', content: 'DeepMind 最新发布的通用模型是 Gemini Helium。' },
+    { role: 'assistant', content: 'DeepMind 最新发布的通用模型是最新目录版本。' },
   ];
   const { effectiveIntent } = resolveFollowUpIntent('哪个最便宜？', history);
   assert.deepEqual(effectiveIntent.filters.mentionedLabs, ['DeepMind']);
@@ -220,9 +257,12 @@ test('resolveFollowUpIntent preserves Turn-1 lab constraint when Turn-2 asks a f
 });
 
 test('buildProfileDocument includes bilingual lab synonyms and task category for Qdrant semantic search', () => {
-  const helium = MODEL_PROFILES.find((p) => p.model === 'Gemini Helium');
-  const doc = buildProfileDocument(helium);
+  const dmNewest = newestGeneralInLab('DeepMind');
+  const doc = buildProfileDocument(dmNewest);
   assert.match(doc, /Google/i);
   assert.match(doc, /谷歌/);
-  assert.match(doc, /Category:|Task:/i);
+  assert.match(doc, /Category:/i);
+  if (!dmNewest.isFlagship) {
+    assert.match(doc, /Release Status: Newest General Release from DeepMind/);
+  }
 });

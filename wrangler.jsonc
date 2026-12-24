@@ -12,7 +12,7 @@
     "binding": "AI"
   },
   "triggers": {
-    "crons": ["30 23 * * *"]
+    "crons": ["0 0 * * *"]
   },
   "vars": {
     "QDRANT_COLLECTION": "frontier_models",

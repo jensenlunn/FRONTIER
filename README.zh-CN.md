@@ -35,7 +35,7 @@
   1. 主视觉（`#vista`）
   2. 全球 AI 实验室（`.stage-left`）：**OpenAI、Anthropic、DeepMind、xAI、Mistral**
   3. 中国 AI 实验室（`.stage-right`）：**DeepSeek、Qwen、Kimi、Zhipu、MiniMax**
-  4. 地平线页脚与模型中心（`#horizon`）：**Hugging Face、ModelScope、Ollama、Civitai**、每日核验时间戳（`LAST_CHECKED`）以及 `BEYOND` 传送门（**Briarhold**）。
+  4. 地平线页脚与模型中心（`#horizon`）：**Hugging Face、ModelScope、Ollama、Civitai**、每日核验时间戳（`LAST_CHECKED`）以及 `BEYOND` 传送门（**Briarhold**、**Exit Lens**）。
 - **自托管设计系统（`src/styles/main.css`, `vite.config.js`）**：在 `#04070c` 底色上构建零卡片透明排版，集成 `@fontsource/syne`（700/800）、`@fontsource/plus-jakarta-sans`（400/500/600）与 `@fontsource/jetbrains-mono`（400/500）。自定义 Vite 插件 `preloadCriticalFonts` 预加载 7 个 `.woff2` 字体文件，PostCSS 插件将 `@fontsource` 的 `@font-face` 设为 `font-display: block`。
 
 ### FRONTIER AI 语义顾问（`src/ui/FrontierCommand.js`, `worker/index.js`）
@@ -49,21 +49,21 @@
 
 ### 边缘 RAG、接地约束与安全管线（`worker/index.js`）
 - **Workers AI 模型路由**：
-  - 主对话模型：`@cf/zai-org/glm-4.7-flash`（`chat_template_kwargs: { enable_thinking: false }`、`temperature: 0`、`max_tokens: 768`）
+  - 主对话模型：`@cf/zai-org/glm-4.7-flash`（`chat_template_kwargs: { enable_thinking: false }`、`temperature: 0`、`max_tokens: 896`）
   - 回退模型链：`@cf/meta/llama-4-scout-17b-16e-instruct` → `@cf/meta/llama-3.3-70b-instruct-fp8-fast`
   - 向量嵌入模型：`@cf/baai/bge-m3`（同步时每批 `20` 条）
   - 按 `site_info`、`off_topic`、单模型查询、3 模型对比与 4–5 模型榜单动态生成仅限上限（ceiling-only）的长度提示词。
 - **Qdrant 向量检索与增量同步**：
   - 集合名：`frontier_models`（`Cosine`、`QDRANT_MIN_TOP_SCORE = 0.54`、`with_payload: ['model']` 投影以压缩载荷）。
-  - 基于 SHA-256 `contentHash` 的增量同步（`POST /api/sync` 支持 `?force=true` 或 `{ force: true }`；Cron 为每日 `30 23 * * *` UTC（北京时间 `07:30 CST` / 冬令时 `15:30 PST` / 夏令时 `16:30 PDT`））。仅对新增或变更档案重新向量化与 upsert，完整 scroll 后安全清理过期 ID。
+  - 基于 SHA-256 `contentHash` 的增量同步（`POST /api/sync` 支持 `?force=true` 或 `{ force: true }`；Cron 为每日 `0 0 * * *` UTC（北京时间 `08:00 CST` / 冬令时 `16:00 PST` / 夏令时 `17:00 PDT`））。仅对新增或变更档案重新向量化与 upsert，完整 scroll 后安全清理过期 ID。
   - **CJK Bigram 词法回退**：模块启动预计算小写检索文本，针对中文连续字符提取 2 字 bigram，确保 Qdrant 不可用时仍能准确排序。
 - **闭世界接地与查询理解**：
   - 3 模式意图路由（`model_advisor`、`site_info`、`off_topic`），输出自动清洗 `<think>`/Markdown 并归一化排名标记（`#1` → `1.`）。
-  - **9 步硬过滤**：发布年份/时效意图、指定实验室、排除实验室、区域（`Global`/`China`）、排除区域、开源/闭源权重、`1M+` 上下文及原生音视频输入；命中 0 项时显式返回 `Unmet Constraints` 与 `Year Constraint` 提示，不静默丢弃条件。
+  - **11 步硬过滤与时效排序**：发布年份/时效意图、指定实验室（通过 `src/data/labRegistry.js` 统一中英与产品线别名）、排除实验室、区域（`Global`/`China`）、排除区域、开源/闭源权重、`1M+` 上下文、原生音视频输入、向量嵌入专模及网络安全专模；通用查询自动隔离非对话专用模型，对 `wantsLatest` 施加候选池相对时效加权并在 Top 3 保留当前旗舰对照，命中 0 项时显式返回 `Unmet Constraints` 与 `Year Constraint` 提示。
   - **多模型直接对比**（`2–5` 模型）、`untrackedMention` 未收录提示与预计算 `GLOBAL_INDEX_LEADERS` 边界（`speed`、`cheapestBlended`、`lmArenaText`、`aaIndexV51`）。
   - **AA Intelligence Index 版本标签**：旗舰默认 `v5.1`，历史/扩展条目显式标注 `v5.0.1`、`v4.3`、`mid-2026`、`legacy`，防止跨量纲误比。
 - **边缘缓存、限流与访问控制**：
-  - Cloudflare `caches.default` 边缘缓存（`ASK_CACHE_TTL_SEC = 3600`），缓存键包含 `CATALOG_CACHE_VERSION`、当前对话模型、归一化查询与流式标识；写入门禁确保未接地的 `model_advisor` 回答不会入缓存。
+  - Cloudflare `caches.default` 边缘缓存（`ASK_CACHE_TTL_SEC = 3600`），缓存键包含 `CATALOG_CACHE_VERSION`（含 `PROFILE_DOC_VERSION = 'v2'`）、当前对话模型、语言桶（`zh`/`en`）、经 NFKC 与实验室同义词折叠的归一化查询及流式标识；写入门禁确保未接地的 `model_advisor` 回答不会入缓存。
   - 严格 Origin 白名单（`loop.gv.uy`、`.loop.gv.uy`、`localhost`、`127.0.0.1`）与 IP 滑动窗口限流（`20 req / 60s`）。
   - `POST /api/sync` 使用常量时间 `Authorization: Bearer ${SYNC_SECRET}` 鉴权；错误响应与 `GET /api/health` 均已脱敏，不暴露内部后端细节。
 
@@ -100,8 +100,9 @@
 │   ├── data/
 │   │   ├── flagshipModels.js         # 10 大首页旗舰映射与 LAST_CHECKED 日期
 │   │   ├── benchmarks.json           # 旗舰模型多维基准数据与来源
+│   │   ├── labRegistry.js            # 统一 10 家实验室中英/产品线别名与 inferTaskType
 │   │   ├── catalog/                  # 10 个实验室分片 JSON（32 个目录模型）+ index.js 聚合入口
-│   │   └── modelProfiles.js          # 统一 42 模型索引档案与 AA 版本标签
+│   │   └── modelProfiles.js          # 统一 42 模型索引档案、AA 版本标签与 v2 双语向量文档
 │   ├── scene/AetherScene.js          # Three.js 场景、极光、体积雾、镜海与 28K 粒子群
 │   ├── styles/
 │   │   ├── entry.css                 # 首屏揭幕幕布、微光球呼吸与防抖动词标锁定
@@ -114,6 +115,7 @@
 │       ├── FrontierCommand.js        # FRONTIER AI 对话框、SSE 流式与光标冲击波
 │       ├── FrontierAura.js           # 0.5× 双 VBO WebGL 边缘流光（揭幕/开/提交/关波）
 │       └── ParticleTextStream.js     # SoA 环形缓冲粒子凝聚成字流式渲染器
+├── tests/                            # 零依赖 Node 回归与目录完整性测试套件
 ├── worker/index.js                   # 边缘 API（/api/health、/api/sync、/api/ask）与每日同步
 ├── wrangler.jsonc                    # Cloudflare Workers 静态资源、AI 绑定与定时任务配置
 ├── vite.config.js                    # Vite 6 构建、Three.js 分包与字体预加载/block 插件
@@ -124,6 +126,7 @@
 
 ```bash
 npm install
+npm test         # 运行零依赖回归与目录完整性测试
 npm run dev      # http://localhost:5173
 npm run build    # 构建产物输出至 ./dist（base: './'）
 npm run preview
@@ -147,7 +150,7 @@ SYNC_SECRET=your-sync-bearer-secret
 
 ## 配置与部署
 
-- **Cloudflare Workers Static Assets + Workers AI**（主部署方式，配置见 `wrangler.jsonc`，`compatibility_date: 2026-12-18`，Worker 名称 `aether-monolith`，Cron `30 23 * * *` UTC）：
+- **Cloudflare Workers Static Assets + Workers AI**（主部署方式，配置见 `wrangler.jsonc`，`compatibility_date: 2026-12-18`，Worker 名称 `aether-monolith`，Cron `0 0 * * *` UTC）：
   - **Binding**：`AI`（Workers AI）、`ASSETS`（`./dist`，SPA 回退，`run_worker_first: ["/api/*"]`）
   - **Vars**：`QDRANT_COLLECTION`（`frontier_models`）、`EMBED_MODEL`（`@cf/baai/bge-m3`）、`CHAT_MODEL`（`@cf/zai-org/glm-4.7-flash`）
   - **Secrets**：`QDRANT_URL`、`QDRANT_API_KEY`、`SYNC_SECRET`

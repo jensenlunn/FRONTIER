@@ -35,7 +35,7 @@ Live site: [loop.gv.uy](https://loop.gv.uy/)
   1. Hero Vista (`#vista`)
   2. Global AI Labs (`.stage-left`): **OpenAI, Anthropic, DeepMind, xAI, Mistral**
   3. China AI Labs (`.stage-right`): **DeepSeek, Qwen, Kimi, Zhipu, MiniMax**
-  4. Horizon Footer & Model Hubs (`#horizon`): **Hugging Face, ModelScope, Ollama, Civitai**, daily verified stamp (`LAST_CHECKED`), and the `BEYOND` portal (**Briarhold**).
+  4. Horizon Footer & Model Hubs (`#horizon`): **Hugging Face, ModelScope, Ollama, Civitai**, daily verified stamp (`LAST_CHECKED`), and the `BEYOND` portal (**Briarhold**, **Exit Lens**).
 - **Self-Hosted Design System (`src/styles/main.css`, `vite.config.js`)**: Zero-card transparent layout over `#04070c` using `@fontsource/syne` (700/800), `@fontsource/plus-jakarta-sans` (400/500/600), and `@fontsource/jetbrains-mono` (400/500). A custom Vite plugin (`preloadCriticalFonts`) preloads 7 `.woff2` assets and a PostCSS rule switches `@fontsource` `@font-face` declarations to `font-display: block`.
 
 ### FRONTIER AI Semantic Advisor (`src/ui/FrontierCommand.js`, `worker/index.js`)
@@ -49,21 +49,21 @@ Live site: [loop.gv.uy](https://loop.gv.uy/)
 
 ### Edge RAG, Grounding & Security Pipeline (`worker/index.js`)
 - **Workers AI Model Routing**:
-  - Primary chat model: `@cf/zai-org/glm-4.7-flash` (`chat_template_kwargs: { enable_thinking: false }`, `temperature: 0`, `max_tokens: 768`)
+  - Primary chat model: `@cf/zai-org/glm-4.7-flash` (`chat_template_kwargs: { enable_thinking: false }`, `temperature: 0`, `max_tokens: 896`)
   - Fallback chain: `@cf/meta/llama-4-scout-17b-16e-instruct` → `@cf/meta/llama-3.3-70b-instruct-fp8-fast`
   - Embeddings: `@cf/baai/bge-m3` (`20` profiles per batch during sync)
   - Dynamic ceiling-only length prompts tailored to `site_info`, `off_topic`, single-model inquiries, 3-model comparisons, and 4–5-model rankings.
 - **Qdrant Vector Search & Incremental Sync**:
   - Collection: `frontier_models` (`Cosine`, `QDRANT_MIN_TOP_SCORE = 0.54`, `with_payload: ['model']` projection).
-  - Incremental SHA-256 `contentHash` sync on `POST /api/sync` (supports `?force=true` or `{ force: true }`) and daily Cron (`30 23 * * *` UTC — `07:30 CST` / `15:30 PST` / `16:30 PDT`). Only changed or new profiles are re-embedded and upserted; stale IDs are pruned safely when scroll completes.
+  - Incremental SHA-256 `contentHash` sync on `POST /api/sync` (supports `?force=true` or `{ force: true }`) and daily Cron (`0 0 * * *` UTC — `08:00 CST` / `16:00 PST` / `17:00 PDT`). Only changed or new profiles are re-embedded and upserted; stale IDs are pruned safely when scroll completes.
   - **CJK Bigram Lexical Fallback**: Precomputed lowercase haystacks with Chinese 2-character bigram tokenization ensure meaningful ranking if Qdrant is unavailable.
 - **Closed-World Grounding & Query Intelligence**:
   - 3-mode intent routing (`model_advisor`, `site_info`, `off_topic`) with rank-marker normalization (`#1` → `1.`) and `<think>`/Markdown stripping.
-  - **9-step hard filtering**: release year/temporal intent, labs, excluded labs, regions (`Global`/`China`), excluded regions, open-weight vs. proprietary, `1M+` context window, and native audio/video input — surfacing explicit `Unmet Constraints` and `Year Constraint` notices instead of silently dropping filters.
+  - **11-step hard filtering & recency-aware ranking**: release year/temporal intent, labs (unified EN/ZH/product-family aliases via `src/data/labRegistry.js`), excluded labs, regions (`Global`/`China`), excluded regions, open-weight vs. proprietary, `1M+` context window, native audio/video input, embedding-specialized models, and cybersecurity-specialized models — isolating non-chat specialized models on general queries, boosting pool-relative `wantsLatest` recency while retaining the lab flagship in Top 3, and surfacing explicit `Unmet Constraints` and `Year Constraint` notices instead of silently dropping filters.
   - **Multi-match head-to-head comparisons** (`2–5` models), `untrackedMention` warnings, and precomputed `GLOBAL_INDEX_LEADERS` bounds (`speed`, `cheapestBlended`, `lmArenaText`, `aaIndexV51`).
   - **AA Intelligence Index version tagging**: Flagships default to `v5.1`; older catalog models carry explicit tags (`v5.0.1`, `v4.3`, `mid-2026`, `legacy`) to prevent invalid cross-scale comparisons.
 - **Caching, Rate Limiting & Access Control**:
-  - Cloudflare `caches.default` edge cache (`ASK_CACHE_TTL_SEC = 3600`), keyed by `CATALOG_CACHE_VERSION`, active chat model, normalized query, and stream mode; writes are gated so ungrounded `model_advisor` replies are never cached.
+  - Cloudflare `caches.default` edge cache (`ASK_CACHE_TTL_SEC = 3600`), keyed by `CATALOG_CACHE_VERSION` (including `PROFILE_DOC_VERSION = 'v2'`), active chat model, language bucket (`zh`/`en`), NFKC + lab-synonym canonicalized query, and stream mode; writes are gated so ungrounded `model_advisor` replies are never cached.
   - Strict origin allowlist (`loop.gv.uy`, `.loop.gv.uy`, `localhost`, `127.0.0.1`) and sliding-window IP rate limit (`20 req / 60s`).
   - `POST /api/sync` uses constant-time `Authorization: Bearer ${SYNC_SECRET}` verification; error responses and `GET /api/health` omit internal backend details.
 
@@ -100,8 +100,9 @@ Sources tracked in `benchmarks.json`: `LMArena`, `Artificial Analysis`, `SWE-ben
 │   ├── data/
 │   │   ├── flagshipModels.js         # 10 homepage flagship targets & LAST_CHECKED date
 │   │   ├── benchmarks.json           # Multi-dimensional flagship benchmark metrics & sources
+│   │   ├── labRegistry.js            # Single-source EN/ZH/product-family lab aliases & inferTaskType
 │   │   ├── catalog/                  # 10 per-lab shard JSONs (32 catalog models) + index.js barrel
-│   │   └── modelProfiles.js          # Unified 42-model profile registry & AA version tags
+│   │   └── modelProfiles.js          # Unified 42-model profile registry, AA version tags & v2 bilingual docs
 │   ├── scene/AetherScene.js          # Three.js world, aurora, mist, mirror sea & 28K particle swarm
 │   ├── styles/
 │   │   ├── entry.css                 # Entry curtain, micro-orb breathing & layout-locked wordmark
@@ -114,6 +115,7 @@ Sources tracked in `benchmarks.json`: `LMArena`, `Artificial Analysis`, `SWE-ben
 │       ├── FrontierCommand.js        # FRONTIER AI dialog, SSE stream & caret shockwave
 │       ├── FrontierAura.js           # 0.5× dual-VBO WebGL edge aura (intro/open/submit/close waves)
 │       └── ParticleTextStream.js     # SoA ring-buffer particle-to-glyph streaming renderer
+├── tests/                            # Zero-dependency Node regression & catalog integrity test suite
 ├── worker/index.js                   # Edge API (/api/health, /api/sync, /api/ask) & daily cron sync
 ├── wrangler.jsonc                    # Cloudflare Workers Static Assets, AI binding & cron config
 ├── vite.config.js                    # Vite 6 build, Three.js chunking & font preload/block plugins
@@ -124,6 +126,7 @@ Sources tracked in `benchmarks.json`: `LMArena`, `Artificial Analysis`, `SWE-ben
 
 ```bash
 npm install
+npm test         # runs zero-dependency regression & catalog integrity suite
 npm run dev      # http://localhost:5173
 npm run build    # outputs ./dist (base: './')
 npm run preview
@@ -147,7 +150,7 @@ SYNC_SECRET=your-sync-bearer-secret
 
 ## Configuration & Deployment
 
-- **Cloudflare Workers Static Assets + Workers AI** (primary, configured in `wrangler.jsonc`, `compatibility_date: 2026-12-18`, worker name `aether-monolith`, cron `30 23 * * *` UTC):
+- **Cloudflare Workers Static Assets + Workers AI** (primary, configured in `wrangler.jsonc`, `compatibility_date: 2026-12-18`, worker name `aether-monolith`, cron `0 0 * * *` UTC):
   - **Binding**: `AI` (Workers AI), `ASSETS` (`./dist`, SPA fallback, `run_worker_first: ["/api/*"]`)
   - **Vars**: `QDRANT_COLLECTION` (`frontier_models`), `EMBED_MODEL` (`@cf/baai/bge-m3`), `CHAT_MODEL` (`@cf/zai-org/glm-4.7-flash`)
   - **Secrets**: `QDRANT_URL`, `QDRANT_API_KEY`, `SYNC_SECRET`
