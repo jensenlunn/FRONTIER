@@ -1,0 +1,171 @@
+{
+  "lab": "DeepSeek",
+  "updatedAt": "2026-12-24",
+  "models": [
+    {
+      "id": 104,
+      "lab": "DeepSeek",
+      "model": "DeepSeek-V4-Pro",
+      "aliases": [
+        "deepseek-v4-pro",
+        "deepseek v4 pro",
+        "ds-v4-pro",
+        "深度求索v4-pro"
+      ],
+      "releaseDate": "2026-08-13",
+      "stage": 2,
+      "url": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text"
+        ],
+        "pricePer1M": 1.98,
+        "outputTokPerSec": 100
+      },
+      "scores": {
+        "coding": 86.5,
+        "agents": 86.0,
+        "reasoning": 85.0,
+        "math": 85.5,
+        "vision": 0,
+        "longContext": 90.0,
+        "chinese": 92.0,
+        "creative": 83.0,
+        "speed": 85.0,
+        "value": 84.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 42,
+        "aaVersion": null
+      },
+      "strengths": [
+        "1.6T MoE (49B active) MIT open-weight",
+        "1M context with compact KV cache",
+        "100 tok/s output speed",
+        "97% cache-hit & 50% off-peak discounts",
+        "strong reasoning & coding"
+      ],
+      "summary": "DeepSeek's August 2026 MIT-licensed 1.6T-parameter (49B active) MoE model featuring a 1M-token context window, 100 tok/s throughput, and $1.98/1M peak blended API pricing ($0.99 off-peak).",
+      "notes": "Text-only and much heavier to self-host than flagship DeepSeek-V4.1-Flash (552B/16B active, 246 tok/s, native vision, $0.525/1M peak)."
+    },
+    {
+      "id": 105,
+      "lab": "DeepSeek",
+      "model": "DeepSeek-V3.2",
+      "aliases": [
+        "deepseek-v3.2",
+        "deepseek v3.2",
+        "ds-v3.2",
+        "深度求索v3.2"
+      ],
+      "releaseDate": "2025-12-01",
+      "stage": 2,
+      "url": "https://llm-stats.com/models/deepseek-v3.2",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 128000,
+        "modalities": [
+          "text"
+        ],
+        "pricePer1M": 0.29,
+        "outputTokPerSec": 38
+      },
+      "scores": {
+        "coding": 79.0,
+        "agents": 77.0,
+        "reasoning": 78.5,
+        "math": 79.0,
+        "vision": 0,
+        "longContext": 66.0,
+        "chinese": 89.0,
+        "creative": 79.0,
+        "speed": 65.0,
+        "value": 95.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": 73.1,
+        "liveCodeBench": null,
+        "gpqaDiamond": 82.4,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "MIT open-weight 685B MoE",
+        "very low API cost ($0.11-$0.29/1M)",
+        "SWE-bench Verified 73.1%",
+        "DeepSeek Sparse Attention",
+        "broad third-party router support"
+      ],
+      "summary": "DeepSeek's December 2025 MIT-licensed 685B MoE (37B active) release achieving 73.1% on SWE-bench Verified and 82.4% on GPQA Diamond at $0.29/1M blended.",
+      "notes": "Capped at 128K context and slower throughput (27-38 tok/s), superseded in context length, vision, and speed by DeepSeek-V4-Pro and flagship DeepSeek-V4.1-Flash."
+    },
+    {
+      "id": 106,
+      "lab": "DeepSeek",
+      "model": "DeepSeek-R1",
+      "aliases": [
+        "deepseek-r1",
+        "deepseek r1",
+        "ds-r1",
+        "深度求索r1"
+      ],
+      "releaseDate": "2025-01-20",
+      "stage": 2,
+      "url": "https://atomic.chat/models/deepseek-r1",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 128000,
+        "modalities": [
+          "text"
+        ],
+        "pricePer1M": 2.2,
+        "outputTokPerSec": 130
+      },
+      "scores": {
+        "coding": 72.0,
+        "agents": 68.0,
+        "reasoning": 76.0,
+        "math": 78.0,
+        "vision": 0,
+        "longContext": 64.0,
+        "chinese": 86.0,
+        "creative": 74.0,
+        "speed": 88.0,
+        "value": 78.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": 49.2,
+        "liveCodeBench": 65.9,
+        "gpqaDiamond": 71.5,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "landmark MIT open-weight reasoning",
+        "chain-of-thought math & code",
+        "fast third-party hosting (130 tok/s)",
+        "distilled small model ecosystem",
+        "broad local deployment support"
+      ],
+      "summary": "DeepSeek's January 2025 MIT-licensed 671B/685B MoE reasoning model scoring 71.5% on GPQA Diamond, 65.9% on LiveCodeBench, and 49.2% on SWE-bench Verified.",
+      "notes": "Legacy 2025 generation with 128K context and higher blended API cost ($2.20/1M) than newer DeepSeek-V3.2 and flagship DeepSeek-V4.1-Flash."
+    }
+  ]
+}

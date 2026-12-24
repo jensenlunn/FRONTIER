@@ -1,0 +1,175 @@
+{
+  "lab": "Qwen",
+  "updatedAt": "2026-12-24",
+  "models": [
+    {
+      "id": 107,
+      "lab": "Qwen",
+      "model": "Qwen4-35B-A3B",
+      "aliases": [
+        "qwen4-35b-a3b",
+        "qwen4 35b a3b",
+        "qwen 4 35b",
+        "qwen4-35b",
+        "千问4-35b"
+      ],
+      "releaseDate": "2026-12-04",
+      "stage": 2,
+      "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Apache 2.0",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 0.14,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 80.5,
+        "agents": 80.0,
+        "reasoning": 79.0,
+        "math": 79.0,
+        "vision": 82.0,
+        "longContext": 89.0,
+        "chinese": 91.5,
+        "creative": 80.0,
+        "speed": 93.0,
+        "value": 98.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "Apache 2.0 35B/3B active MoE",
+        "ultra-cheap ($0.14/1M blended)",
+        "1M context with sparse attention",
+        "local 64GB Mac friendly (~34GB Q4)",
+        "native vision & configurable effort"
+      ],
+      "summary": "Alibaba's December 2026 Apache 2.0-licensed 35B MoE (3B active) Qwen4 sibling featuring 1M context, native vision, and ultra-low $0.06/$0.36 per 1M token pricing ($0.14 blended).",
+      "notes": "Fits locally in ~34GB at 4-bit quantization and leads the <128B class on Terminal-Bench 4.1, trading peak frontier accuracy against proprietary flagship Qwen4-Max."
+    },
+    {
+      "id": 108,
+      "lab": "Qwen",
+      "model": "Qwen3.8-27B",
+      "aliases": [
+        "qwen3.8-27b",
+        "qwen 3.8 27b",
+        "qwen3.8",
+        "千问3.8-27b"
+      ],
+      "releaseDate": "2026-08-13",
+      "stage": 2,
+      "url": "https://huggingface.co/Qwen/Qwen3.8-27B",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Apache 2.0",
+        "contextWindow": 262000,
+        "modalities": [
+          "text",
+          "vision",
+          "video"
+        ],
+        "pricePer1M": 1.13,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 80.0,
+        "agents": 78.5,
+        "reasoning": 80.0,
+        "math": 80.5,
+        "vision": 85.0,
+        "longContext": 76.0,
+        "chinese": 91.0,
+        "creative": 80.5,
+        "speed": 79.0,
+        "value": 87.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "dense 27B Apache 2.0 open-weight",
+        "native text, image & video input",
+        "single-GPU (~17GB Q4) local deploy",
+        "strong data analytics (38/43 Plotly)",
+        "262K context window"
+      ],
+      "summary": "Alibaba's August 2026 Apache 2.0-licensed dense 27B multimodal model supporting text, image, and video over a 262K context window at $0.50/$3.00 per 1M tokens ($1.13 blended).",
+      "notes": "Dense 27B active weights make it slower and pricier per token than MoE Qwen4-35B-A3B ($0.14/1M), with 262K context vs Qwen4-Max's 1M."
+    },
+    {
+      "id": 109,
+      "lab": "Qwen",
+      "model": "Qwen3-Coder 480B-A35B",
+      "aliases": [
+        "qwen3-coder",
+        "qwen3 coder",
+        "qwen3-coder-480b-a35b",
+        "千问3-coder"
+      ],
+      "releaseDate": "2025-07-22",
+      "stage": 2,
+      "url": "https://openrouter.ai/qwen/qwen3-coder",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Apache 2.0",
+        "contextWindow": 262000,
+        "modalities": [
+          "text"
+        ],
+        "pricePer1M": 0.48,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 81.0,
+        "agents": 76.0,
+        "reasoning": 74.0,
+        "math": 75.0,
+        "vision": 0,
+        "longContext": 74.0,
+        "chinese": 88.0,
+        "creative": 74.0,
+        "speed": 84.0,
+        "value": 93.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": 1356,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 38,
+        "aaVersion": null
+      },
+      "strengths": [
+        "Apache 2.0 480B/35B coding MoE",
+        "budget API rate ($0.48/1M blended)",
+        "262K context window",
+        "tool calling & structured output",
+        "strong cost efficiency"
+      ],
+      "summary": "Alibaba's July 2025 Apache 2.0-licensed 480B MoE (35B active) coding specialist with 262K context and budget $0.30/$1.00 per 1M token pricing ($0.48 blended).",
+      "notes": "Lacks a dedicated reasoning mode and is dated relative to Qwen3.8/Qwen4, scoring 1356 on LMArena Text in late-2026 registries."
+    }
+  ]
+}

@@ -1,0 +1,175 @@
+{
+  "lab": "Zhipu",
+  "updatedAt": "2026-12-24",
+  "models": [
+    {
+      "id": 101,
+      "lab": "Zhipu",
+      "model": "GLM-5.1",
+      "aliases": [
+        "glm5.1",
+        "glm-5.1",
+        "glm 5.1",
+        "zhipu glm-5.1",
+        "智谱5.1"
+      ],
+      "releaseDate": "2026-04-07",
+      "stage": 2,
+      "url": "https://z.ai/blog/glm-5.1",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 203000,
+        "modalities": [
+          "text"
+        ],
+        "pricePer1M": 2.15,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 84.5,
+        "agents": 84.0,
+        "reasoning": 81.5,
+        "math": 82.0,
+        "vision": 0,
+        "longContext": 72.0,
+        "chinese": 90.0,
+        "creative": 82.0,
+        "speed": 78.0,
+        "value": 81.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 86.2,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "long-horizon agentic coding",
+        "SWE-Bench Pro (58.4%)",
+        "Terminal-Bench 2.0 (63.5%-69.0%)",
+        "MIT open-weight 754B MoE",
+        "cybersecurity (CyberGym 68.7%)"
+      ],
+      "summary": "Zhipu's April 2026 MIT-licensed 754B MoE (~40B active) upgrade to GLM-5, reaching 58.4% on SWE-Bench Pro, 63.5% on Terminal-Bench 2.0 (Terminus-2), 68.7% on CyberGym, and 86.2% on GPQA Diamond at $2.15/1M blended.",
+      "notes": "Text-only with a ~203K context window and official API pricing of $1.40/$4.40 per 1M tokens; superseded in 1M context, native vision/video, and frontier intelligence by later GLM-5.3 and flagship GLM-5.4."
+    },
+    {
+      "id": 102,
+      "lab": "Zhipu",
+      "model": "GLM-5",
+      "aliases": [
+        "glm5",
+        "glm-5",
+        "glm 5",
+        "zhipu glm-5",
+        "智谱5"
+      ],
+      "releaseDate": "2026-02-11",
+      "stage": 2,
+      "url": "https://z.ai/blog/glm-5",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 200000,
+        "modalities": [
+          "text"
+        ],
+        "pricePer1M": 1.55,
+        "outputTokPerSec": 84
+      },
+      "scores": {
+        "coding": 81.5,
+        "agents": 80.5,
+        "reasoning": 79.5,
+        "math": 80.5,
+        "vision": 0,
+        "longContext": 71.0,
+        "chinese": 89.0,
+        "creative": 80.5,
+        "speed": 81.0,
+        "value": 85.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": 77.8,
+        "liveCodeBench": null,
+        "gpqaDiamond": 86.0,
+        "artificialAnalysisIndex": 28,
+        "aaVersion": "v4.3"
+      },
+      "strengths": [
+        "MIT open-weight 744B MoE",
+        "SWE-bench Verified 77.8%",
+        "agentic engineering baseline",
+        "84 tok/s output speed",
+        "lower launch price than GLM-5.1"
+      ],
+      "summary": "Zhipu's February 2026 MIT-licensed 744B MoE (40B active) base model for the GLM-5 family, posting 77.8% on SWE-bench Verified, 86.0% on GPQA Diamond, and 84 tok/s at $1.55/1M blended.",
+      "notes": "Text-only 200K-context model that plateaus earlier on long multi-step loops than GLM-5.1 and lacks the 1M context and multimodal upgrades of GLM-5.3-Flash and flagship GLM-5.4."
+    },
+    {
+      "id": 103,
+      "lab": "Zhipu",
+      "model": "GLM-5.3-Flash",
+      "aliases": [
+        "glm5.3-flash",
+        "glm-5.3-flash",
+        "glm 5.3 flash",
+        "glm5.3 flash",
+        "智谱5.3-flash"
+      ],
+      "releaseDate": "2026-08-26",
+      "stage": 2,
+      "url": "https://artificialanalysis.ai/models/glm-5-3-flash",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 0.24,
+        "outputTokPerSec": 64
+      },
+      "scores": {
+        "coding": 82.0,
+        "agents": 81.5,
+        "reasoning": 80.5,
+        "math": 79.5,
+        "vision": 83.0,
+        "longContext": 89.0,
+        "chinese": 90.5,
+        "creative": 81.0,
+        "speed": 76.0,
+        "value": 96.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 42,
+        "aaVersion": "v4.3"
+      },
+      "strengths": [
+        "MIT open-weight 320B/18B MoE",
+        "1M context window",
+        "native vision input",
+        "ultra-low API cost ($0.24/1M)",
+        "strong value per dollar"
+      ],
+      "summary": "Zhipu's August 2026 MIT-licensed 320B MoE (18B active) multimodal sibling with 1M context, native vision input, and $0.15/$0.50 per 1M token pricing ($0.24 blended).",
+      "notes": "Scored 42 on AA Intelligence Index v4.3 (different scale from v5.1); high per-task latency (64 tok/s, 86.9s TTFT on AA) and trails flagship GLM-5.4 in peak capability."
+    }
+  ]
+}

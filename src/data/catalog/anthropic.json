@@ -1,0 +1,234 @@
+{
+  "lab": "Anthropic",
+  "updatedAt": "2026-12-24",
+  "models": [
+    {
+      "id": 117,
+      "lab": "Anthropic",
+      "model": "Claude Opus 5.5",
+      "aliases": [
+        "claude opus 5.5",
+        "opus 5.5",
+        "claude-opus-5-5",
+        "opus5.5",
+        "克劳德opus5.5"
+      ],
+      "releaseDate": "2026-09-22",
+      "stage": 1,
+      "url": "https://platform.claude.com/docs/en/models/opus-5-5/overview",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 8.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 92.5,
+        "agents": 93.0,
+        "reasoning": 93.0,
+        "math": 91.0,
+        "vision": 88.0,
+        "longContext": 92.0,
+        "chinese": 86.0,
+        "creative": 91.5,
+        "speed": 82.0,
+        "value": 79.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": 1355,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 55,
+        "aaVersion": "v5.1"
+      },
+      "strengths": [
+        "agentic coding & adaptive thinking",
+        "AA Intelligence Index 55",
+        "1M context / 128K output",
+        "half the price of Claude Fable 5.2",
+        "optional 2.5x Fast mode"
+      ],
+      "summary": "Anthropic's active Opus tier with 1M context and 128K output at $4/$20 per 1M tokens ($8.00 blended), scoring 55 on Artificial Analysis Intelligence Index (Max) and 1355 on Arena Coding Index.",
+      "notes": "Half the standard cost of flagship Claude Fable 5.2 ($16/1M blended) and ranked #8 on BenchLM (82.5 vs 93.2); Fast mode raises speed up to 2.5x at $8/$40."
+    },
+    {
+      "id": 118,
+      "lab": "Anthropic",
+      "model": "Claude Sonnet 5.5",
+      "aliases": [
+        "claude sonnet 5.5",
+        "sonnet 5.5",
+        "claude-sonnet-5-5",
+        "sonnet5.5",
+        "克劳德sonnet5.5"
+      ],
+      "releaseDate": "2026-09-28",
+      "stage": 1,
+      "url": "https://platform.claude.com/docs/en/models/sonnet-5-5/overview",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 4.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 89.5,
+        "agents": 89.5,
+        "reasoning": 88.0,
+        "math": 86.5,
+        "vision": 87.0,
+        "longContext": 91.0,
+        "chinese": 85.0,
+        "creative": 89.0,
+        "speed": 88.0,
+        "value": 86.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "balanced speed & coding intelligence",
+        "Terminal-Bench 4.0 (70.6%)",
+        "1M context / 128K output",
+        "4x cheaper than Claude Fable 5.2",
+        "30%+ faster than Sonnet 5"
+      ],
+      "summary": "Anthropic's September 2026 mid-tier model with 1M context at $2/$10 per 1M tokens ($4.00 blended), scoring 70.6% on Terminal-Bench 4.0 and 55.5% on CursorBench 4.0.",
+      "notes": "Ranked #17 on BenchLM (77.5) at one-fourth the price of Claude Fable 5.2; Anthropic notes Xhigh effort outperforms Max effort on some evaluations."
+    },
+    {
+      "id": 119,
+      "lab": "Anthropic",
+      "model": "Claude Haiku 5.5",
+      "aliases": [
+        "claude haiku 5.5",
+        "haiku 5.5",
+        "claude-haiku-5-5",
+        "haiku5.5",
+        "克劳德haiku5.5"
+      ],
+      "releaseDate": "2026-10-07",
+      "stage": 1,
+      "url": "https://www.anthropic.com/claude-haiku-5-5",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 0.2,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 80.0,
+        "agents": 81.0,
+        "reasoning": 77.5,
+        "math": 76.5,
+        "vision": 80.0,
+        "longContext": 85.0,
+        "chinese": 80.0,
+        "creative": 81.0,
+        "speed": 95.0,
+        "value": 97.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "fastest & cheapest Claude tier",
+        "ultra-low $0.20/1M up to 100K ctx",
+        "high-volume coding subagents",
+        "1M context with adjustable effort",
+        "real-time support & browser tasks"
+      ],
+      "summary": "Anthropic's October 2026 fastest, lowest-cost Claude tier with 1M context and adjustable effort, priced at $0.10/$0.50 per 1M tokens ($0.20 blended) up to 100K tokens.",
+      "notes": "Pricing jumps 5x to $0.50/$2.50 per 1M tokens above 100K input tokens; ideal as a fast subagent paired with Opus 5.5 or Sonnet 5.5."
+    },
+    {
+      "id": 128,
+      "lab": "Anthropic",
+      "model": "Claude Sonnet 5.6",
+      "aliases": [
+        "claude sonnet 5.6",
+        "sonnet 5.6",
+        "claude-sonnet-5-6",
+        "claude-sonnet-5.6",
+        "sonnet5.6",
+        "克劳德sonnet5.6"
+      ],
+      "releaseDate": "2026-12-21",
+      "stage": 1,
+      "url": "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 4.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": null,
+        "agents": null,
+        "reasoning": null,
+        "math": null,
+        "vision": null,
+        "longContext": null,
+        "chinese": null,
+        "creative": null,
+        "speed": null,
+        "value": null
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "always-on thinking (medium default)",
+        "1M context window",
+        "half the price of Opus 5.6",
+        "mid-tier Claude 5.6 sibling"
+      ],
+      "summary": "Anthropic's December 2026 mid-tier sibling released alongside flagship Claude Opus 5.6, featuring 1M context, text/vision input, always-on thinking (medium default effort), and $2/$10 per 1M token pricing ($4.00 blended).",
+      "notes": "API model ID claude-sonnet-5-6; independent LMArena, Epoch AI, and Artificial Analysis scores not yet listed."
+    }
+  ]
+}

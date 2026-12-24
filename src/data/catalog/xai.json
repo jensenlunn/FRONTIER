@@ -1,0 +1,116 @@
+{
+  "lab": "xAI",
+  "updatedAt": "2026-12-24",
+  "models": [
+    {
+      "id": 123,
+      "lab": "xAI",
+      "model": "Grok 4.6",
+      "aliases": [
+        "grok 4.6",
+        "grok-4.6",
+        "grok4.6"
+      ],
+      "releaseDate": "2026-08-12",
+      "stage": 1,
+      "url": "https://openrouter.ai/x-ai/grok-4.6",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 500000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 3.0,
+        "outputTokPerSec": 79
+      },
+      "scores": {
+        "coding": 83.5,
+        "agents": 82.5,
+        "reasoning": 83.0,
+        "math": 82.0,
+        "vision": 80.5,
+        "longContext": 76.0,
+        "chinese": 76.5,
+        "creative": 79.5,
+        "speed": 80.0,
+        "value": 83.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 94.9,
+        "artificialAnalysisIndex": 61,
+        "aaVersion": "mid-2026"
+      },
+      "strengths": [
+        "94.9% GPQA Diamond (High)",
+        "agentic token efficiency",
+        "Terminal-Bench 2.1 (88.4%)",
+        "500K context at $3.00/1M",
+        "real-time X/web grounding"
+      ],
+      "summary": "xAI's August 2026 reasoning model delivering 94.9% on GPQA Diamond (High), 88.4% on Terminal-Bench 2.1, and 79 tok/s at $2/$6 per 1M tokens ($3.00 blended).",
+      "notes": "Succeeded by flagship Grok 4.7 at the same $2/$6 headline rate; note AA Index 61 reflects the mid-2026 index scale and cache-hit pricing rose to $0.50/1M."
+    },
+    {
+      "id": 124,
+      "lab": "xAI",
+      "model": "Grok 4.5",
+      "aliases": [
+        "grok 4.5",
+        "grok-4.5",
+        "grok4.5"
+      ],
+      "releaseDate": "2026-07-08",
+      "stage": 1,
+      "url": "https://docs.x.ai/developers/release-notes",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 500000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 3.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 80.5,
+        "agents": 79.5,
+        "reasoning": 80.0,
+        "math": 79.5,
+        "vision": 78.5,
+        "longContext": 75.5,
+        "chinese": 75.5,
+        "creative": 78.0,
+        "speed": 79.0,
+        "value": 81.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 56,
+        "aaVersion": null
+      },
+      "strengths": [
+        "configurable low/medium/high effort",
+        "500K context window",
+        "EU API console availability",
+        "lower cache-hit rate ($0.30/1M)",
+        "coding & knowledge work"
+      ],
+      "summary": "xAI's July 2026 prior-generation reasoning model with configurable effort, EU API availability, and 500K context at $2/$6 per 1M tokens ($3.00 blended).",
+      "notes": "Trails Grok 4.6 and flagship Grok 4.7 at the same $2/$6 headline rate, though its $0.30/1M cache-hit fee was lower than Grok 4.6's $0.50/1M."
+    }
+  ]
+}

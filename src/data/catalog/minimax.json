@@ -1,0 +1,116 @@
+{
+  "lab": "MiniMax",
+  "updatedAt": "2026-12-24",
+  "models": [
+    {
+      "id": 112,
+      "lab": "MiniMax",
+      "model": "MiniMax M2.7",
+      "aliases": [
+        "minimax m2.7",
+        "minimax-m2.7",
+        "m2.7",
+        "海螺m2.7"
+      ],
+      "releaseDate": "2026-03-25",
+      "stage": 2,
+      "url": "https://huggingface.co/MiniMaxAI/MiniMax-M2.7",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Open-Weight (HF)",
+        "contextWindow": 200000,
+        "modalities": [
+          "text"
+        ],
+        "pricePer1M": 0.53,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 83.0,
+        "agents": 82.5,
+        "reasoning": 82.5,
+        "math": 81.5,
+        "vision": 0,
+        "longContext": 72.0,
+        "chinese": 90.0,
+        "creative": 82.0,
+        "speed": 84.0,
+        "value": 93.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": 87.0,
+        "artificialAnalysisIndex": 50,
+        "aaVersion": null
+      },
+      "strengths": [
+        "87.0% GPQA Diamond",
+        "SWE-Bench Pro 56.2% & Terminal-Bench 57.0%",
+        "low blended API price ($0.53/1M)",
+        "open weights published on Hugging Face",
+        "strong cost-to-intelligence ratio"
+      ],
+      "summary": "MiniMax's March 2026 open-weight text model achieving 87.0% on GPQA Diamond, 56.2% on SWE-Bench Pro, and 57.0% on Terminal-Bench 2.0 at $0.30/$1.20 per 1M tokens ($0.53 blended).",
+      "notes": "Text-only 200K-context prior generation; superseded in 1M context, native vision/video, and agentic coding by flagship MiniMax M4."
+    },
+    {
+      "id": 113,
+      "lab": "MiniMax",
+      "model": "MiniMax M2.5",
+      "aliases": [
+        "minimax m2.5",
+        "minimax-m2.5",
+        "m2.5",
+        "海螺m2.5"
+      ],
+      "releaseDate": "2026-02-12",
+      "stage": 2,
+      "url": "https://huggingface.co/MiniMaxAI/MiniMax-M2.5",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "MIT",
+        "contextWindow": 200000,
+        "modalities": [
+          "text"
+        ],
+        "pricePer1M": 0.53,
+        "outputTokPerSec": 100
+      },
+      "scores": {
+        "coding": 82.5,
+        "agents": 81.0,
+        "reasoning": 79.5,
+        "math": 79.0,
+        "vision": 0,
+        "longContext": 72.0,
+        "chinese": 89.0,
+        "creative": 80.5,
+        "speed": 86.0,
+        "value": 93.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": 80.2,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 42,
+        "aaVersion": null
+      },
+      "strengths": [
+        "MIT open-weight coding model",
+        "80.2% SWE-bench Verified",
+        "100 tok/s output throughput",
+        "low $0.53/1M blended price",
+        "200K context window"
+      ],
+      "summary": "MiniMax's February 2026 MIT-licensed coding model posting 80.2% on SWE-bench Verified and 100 tok/s throughput at $0.53/1M blended.",
+      "notes": "Text-only 200K-context predecessor to MiniMax M2.7 and multimodal flagship MiniMax M4."
+    }
+  ]
+}

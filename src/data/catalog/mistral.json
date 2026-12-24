@@ -1,0 +1,169 @@
+{
+  "lab": "Mistral",
+  "updatedAt": "2026-12-24",
+  "models": [
+    {
+      "id": 125,
+      "lab": "Mistral",
+      "model": "Mistral Large 4",
+      "aliases": [
+        "mistral large 4",
+        "mistral-large-4",
+        "mistral-large-4-0",
+        "ml4"
+      ],
+      "releaseDate": "2026-10-06",
+      "stage": 1,
+      "url": "https://openrouter.ai/mistralai/mistral-large-4-0",
+      "meta": {
+        "region": "Global",
+        "openWeight": true,
+        "license": "Modified MIT (non-commercial restriction)",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 1.05,
+        "outputTokPerSec": 91
+      },
+      "scores": {
+        "coding": 82.0,
+        "agents": 80.5,
+        "reasoning": 81.5,
+        "math": 80.5,
+        "vision": 82.5,
+        "longContext": 89.5,
+        "chinese": 77.0,
+        "creative": 81.5,
+        "speed": 84.0,
+        "value": 90.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": 61.7,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 38,
+        "aaVersion": null
+      },
+      "strengths": [
+        "open-weight 1.05T MoE (52B active)",
+        "1M context / 256K output",
+        "SWE-bench Verified 61.7%",
+        "EU regional routing & 97.1% B3 security",
+        "91 tok/s at $1.05/1M blended"
+      ],
+      "summary": "Mistral's October 2026 open-weight 1.05T MoE (52B active) multimodal model with 1M context, 91 tok/s throughput, and 61.7% SWE-bench Verified at $0.70/$2.10 per 1M tokens ($1.05 blended).",
+      "notes": "Replaced deprecated Mistral Large 3; carries a Modified MIT non-commercial restriction and is slower and pricier than newer flagship Mistral 5 Flash ($0.308/1M, 175 tok/s)."
+    },
+    {
+      "id": 126,
+      "lab": "Mistral",
+      "model": "Mistral 5 Nano",
+      "aliases": [
+        "mistral 5 nano",
+        "mistral-5-nano",
+        "mistral5 nano"
+      ],
+      "releaseDate": "2026-12-17",
+      "stage": 1,
+      "url": "https://mistral.ai/news/mistral-5/",
+      "meta": {
+        "region": "Global",
+        "openWeight": true,
+        "license": "Open-Weight (Mistral 5 Preview)",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 0.154,
+        "outputTokPerSec": 221
+      },
+      "scores": {
+        "coding": 81.5,
+        "agents": 79.5,
+        "reasoning": 79.0,
+        "math": 79.0,
+        "vision": 81.0,
+        "longContext": 89.0,
+        "chinese": 75.0,
+        "creative": 78.0,
+        "speed": 96.5,
+        "value": 98.5
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 33,
+        "aaVersion": "v5.1"
+      },
+      "strengths": [
+        "single-GPU 95.2B/6.7B active MoE",
+        "221 tok/s throughput",
+        "ultra-low $0.154/1M blended price",
+        "1M context / 256K output",
+        "open-weight self-hosting"
+      ],
+      "summary": "Mistral's December 2026 preview 95.2B MoE (6.7B active) open-weight model built with NVIDIA that fits on a single H100/H200 at $0.105/$0.30 per 1M tokens ($0.154 blended) and 221 tok/s.",
+      "notes": "Compact preview sibling beneath Mistral 5 Flash (AA Index 33 vs Flash's 37-40); preview weights, pricing, and license terms may change before GA."
+    },
+    {
+      "id": 130,
+      "lab": "Mistral",
+      "model": "Voxtral 3.1",
+      "aliases": [
+        "voxtral 3.1",
+        "voxtral-3.1",
+        "voxtral3.1"
+      ],
+      "releaseDate": "2026-12-21",
+      "stage": 1,
+      "url": "https://docs.mistral.ai/resources/release-notes",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Public Preview",
+        "contextWindow": null,
+        "modalities": [
+          "audio"
+        ],
+        "pricePer1M": null,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": null,
+        "agents": null,
+        "reasoning": null,
+        "math": null,
+        "vision": null,
+        "longContext": null,
+        "chinese": null,
+        "creative": null,
+        "speed": null,
+        "value": null
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "dedicated speech & audio family",
+        "Transcribe & TTS workflows",
+        "public preview availability"
+      ],
+      "summary": "Mistral's December 2026 public-preview single-modality speech and audio model family covering transcription (Transcribe) and text-to-speech (TTS).",
+      "notes": "Audio-only vertical model family; general-purpose text/vision LLM leaderboards (LMArena/AA Intelligence Index) do not apply."
+    }
+  ]
+}

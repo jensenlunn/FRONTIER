@@ -1,13 +1,13 @@
 import { FLAGSHIP_MODELS, LAST_CHECKED } from './flagshipModels.js';
 import benchmarksData from './benchmarks.json';
-import catalogData from './catalogModels.json';
+import { CATALOG_MODELS, CATALOG_UPDATED_AT } from './catalog/index.js';
 
 /**
  * FRONTIER — Unified model profile registry for Qdrant vector indexing & FRONTIER AI RAG.
  *
  * - `benchmarks.json` + `flagshipModels.js` remain the single source of truth for the
  *   10 daily-verified flagship models displayed on the 3D homepage.
- * - `catalogModels.json` extends the semantic search / Qdrant index with sibling,
+ * - `catalog/*.json` (via `catalog/index.js`) extends the semantic search / Qdrant index with sibling,
  *   mid-tier, open-weight, and previous-generation models without affecting homepage morphs.
  */
 export const BENCHMARK_SOURCES = Array.isArray(benchmarksData?.sources)
@@ -17,8 +17,8 @@ export const BENCHMARK_SOURCES = Array.isArray(benchmarksData?.sources)
 // Single source of truth for the active Artificial Analysis Intelligence Index scale.
 export const CURRENT_AA_VERSION = 'v5.1';
 
-// Optional fallback overrides for catalogModels.json records missing explicit aaVersion.
-// All verified version tags are now persisted directly inside catalogModels.json.
+// Optional fallback overrides for catalog/*.json records missing explicit aaVersion.
+// All verified version tags are now persisted directly inside each per-lab shard.
 const CATALOG_AA_VERSION_MAP = {};
 
 export function normalizeModelKey(text) {
@@ -69,7 +69,7 @@ function hydrateProfile(item, isFlagship) {
     aliases: dedupedAliases,
     license: item.meta?.license || item.license || 'Proprietary API',
     region: item.meta?.region || item.region || (item.stage === 2 ? 'China' : 'Global'),
-    lastChecked: isFlagship ? LAST_CHECKED : item.lastChecked || catalogData?.updatedAt || LAST_CHECKED,
+    lastChecked: isFlagship ? LAST_CHECKED : item.lastChecked || CATALOG_UPDATED_AT || LAST_CHECKED,
   };
 }
 
@@ -81,7 +81,7 @@ const flagshipKeys = new Set(
   FLAGSHIP_PROFILES.map((p) => `${p.lab.toLowerCase()}::${normalizeModelKey(p.model)}`)
 );
 
-export const CATALOG_PROFILES = (catalogData?.models || [])
+export const CATALOG_PROFILES = (CATALOG_MODELS)
   .map((item) => hydrateProfile(item, false))
   .filter((p) => !flagshipKeys.has(`${p.lab.toLowerCase()}::${normalizeModelKey(p.model)}`));
 

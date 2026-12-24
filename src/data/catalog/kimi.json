@@ -1,0 +1,181 @@
+{
+  "lab": "Kimi",
+  "updatedAt": "2026-12-24",
+  "models": [
+    {
+      "id": 110,
+      "lab": "Kimi",
+      "model": "Kimi K3",
+      "aliases": [
+        "kimi k3",
+        "kimi-k3",
+        "kimik3",
+        "moonshot kimi k3",
+        "月之暗面k3"
+      ],
+      "releaseDate": "2026-07-16",
+      "stage": 2,
+      "url": "https://huggingface.co/moonshotai/Kimi-K3",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Kimi K3 License",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 6.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": 88.0,
+        "agents": 88.5,
+        "reasoning": 88.0,
+        "math": 86.5,
+        "vision": 88.0,
+        "longContext": 92.5,
+        "chinese": 93.0,
+        "creative": 87.0,
+        "speed": 72.0,
+        "value": 74.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 44,
+        "aaVersion": "v4.3"
+      },
+      "strengths": [
+        "2.8T native multimodal open-weight MoE",
+        "1M context window",
+        "strong agentic & reasoning depth",
+        "bilingual Chinese & English",
+        "downloadable weights"
+      ],
+      "summary": "Moonshot AI's July 2026 2.8T-parameter open-weight native multimodal model with 1M context, scoring 44 on Artificial Analysis Intelligence Index v4.3 at $3.00/$15.00 per 1M tokens ($6.00 blended).",
+      "notes": "Pricier ($6.00/1M blended) than newer flagship Kimi K3.1 Pro ($4.00/1M) and carries custom commercial threshold terms under the Kimi K3 License."
+    },
+    {
+      "id": 111,
+      "lab": "Kimi",
+      "model": "Kimi K2.5",
+      "aliases": [
+        "kimi k2.5",
+        "kimi-k2.5",
+        "kimik2.5",
+        "moonshot kimi k2.5",
+        "月之暗面k2.5"
+      ],
+      "releaseDate": "2026-01-27",
+      "stage": 2,
+      "url": "https://huggingface.co/moonshotai/Kimi-K2.5",
+      "meta": {
+        "region": "China",
+        "openWeight": true,
+        "license": "Modified MIT",
+        "contextWindow": 262000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 0.9,
+        "outputTokPerSec": 88
+      },
+      "scores": {
+        "coding": 84.0,
+        "agents": 83.0,
+        "reasoning": 83.5,
+        "math": 82.5,
+        "vision": 84.0,
+        "longContext": 76.0,
+        "chinese": 91.0,
+        "creative": 83.0,
+        "speed": 83.0,
+        "value": 91.0
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": 76.8,
+        "liveCodeBench": 85.0,
+        "gpqaDiamond": 87.6,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "open-weight native multimodal",
+        "76.8% SWE-bench & 85% LiveCodeBench",
+        "87.6% GPQA Diamond",
+        "affordable third-party rate ($0.90/1M)",
+        "88 tok/s throughput"
+      ],
+      "summary": "Moonshot AI's January 2026 open-weight native multimodal agentic model (262K context) delivering 76.8% SWE-bench Verified, 85.0% LiveCodeBench, and 87.6% GPQA Diamond at $0.90/1M blended.",
+      "notes": "Over 4x cheaper than flagship Kimi K3.1 Pro via third-party hosts, though capped at 262K context and behind K3.1 Pro on long-horizon reasoning."
+    },
+    {
+      "id": 127,
+      "lab": "Kimi",
+      "model": "Kimi K3.2 Flash",
+      "aliases": [
+        "kimi k3.2 flash",
+        "kimi-k3.2-flash",
+        "kimi k3.2",
+        "kimik3.2",
+        "kimi-k3.2",
+        "moonshot kimi k3.2",
+        "月之暗面k3.2",
+        "月之暗面k3.2flash"
+      ],
+      "releaseDate": "2026-12-22",
+      "stage": 2,
+      "url": "https://www.kimi.ai/blog/kimi-k3-2-flash",
+      "meta": {
+        "region": "China",
+        "openWeight": false,
+        "license": "Proprietary (API & weights coming soon)",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision",
+          "video"
+        ],
+        "pricePer1M": 0.525,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": null,
+        "agents": null,
+        "reasoning": null,
+        "math": null,
+        "vision": null,
+        "longContext": null,
+        "chinese": null,
+        "creative": null,
+        "speed": null,
+        "value": null
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 43,
+        "aaVersion": "v5.1"
+      },
+      "strengths": [
+        "speed & cost-optimized sibling",
+        "1M context window",
+        "AA Index v5.1 43 at Max effort",
+        "ultra-low $0.525/1M blended ($0.006 cached)",
+        "native text, vision & video"
+      ],
+      "summary": "Moonshot AI's December 2026 faster, lower-cost Kimi K3.2 Flash sibling matching Kimi K3.1 Pro's 43 AA Index v5.1 (at Max effort) with 1M context, native multimodal input, AA-Briefcase 1747, FrontierCode-AA 2.0 30%, and $0.30/$1.20 per 1M token pricing ($0.525 blended).",
+      "notes": "Live on Kimi.ai/App/Work/Code; API and open weights announced as coming soon. Official blog notes Kimi K3.1 Pro remains stronger on more demanding tasks, while K3.2 Flash acts as a fast parallel executor."
+    }
+  ]
+}
