@@ -6,7 +6,7 @@
 
 Live site: [loop.gv.uy](https://loop.gv.uy/)
 
-> **Registry Snapshot:** `2026-12-23` · **36 indexed models** (`10` daily-verified flagships + `26` catalog/sibling models) · **Package version:** `1.1.0` (latest milestone tag: `v1.2.0`)
+> **Registry Snapshot:** `2026-12-24` · **42 indexed models** (`10` daily-verified flagships + `32` catalog/sibling models across `10` lab shards) · **Package version:** `1.1.0` (latest milestone tag: `v1.2.0`)
 
 ## Multilingual Overview
 
@@ -67,15 +67,15 @@ Live site: [loop.gv.uy](https://loop.gv.uy/)
   - Strict origin allowlist (`loop.gv.uy`, `.loop.gv.uy`, `localhost`, `127.0.0.1`) and sliding-window IP rate limit (`20 req / 60s`).
   - `POST /api/sync` uses constant-time `Authorization: Bearer ${SYNC_SECRET}` verification; error responses and `GET /api/health` omit internal backend details.
 
-## Verified Model Registry (`2026-12-23`)
+## Verified Model Registry (`2026-12-24`)
 
-`src/data/modelProfiles.js` merges **`benchmarks.json` (`10` current flagships)** and **`catalogModels.json` (`26` sibling/open-weight/previous-generation models)** into **36 indexed profiles**. Current homepage morph targets from `src/data/flagshipModels.js`:
+`src/data/modelProfiles.js` merges **`benchmarks.json` (`10` current flagships)** and **`src/data/catalog/*.json` (`32` sibling/open-weight/previous-generation models across `10` lab shards, aggregated via `src/data/catalog/index.js`)** into **42 indexed profiles**. Current homepage morph targets from `src/data/flagshipModels.js`:
 
 | Wing | Lab | Current Flagship | AA Index (`v5.1`) | LMArena Elo | Output (`tok/s`) | Blended (`$/1M`) |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
-| Global | OpenAI | `GPT-6.3 Astra` | `61` | `1550` | `56` | `$16.00` |
-| Global | Anthropic | `Claude Opus 5.6` | `65` | — | `79` | `$8.00` |
-| Global | DeepMind | `Gemini 4 Carbon` | `55` | `1527` | `93` | `$8.00` |
+| Global | OpenAI | `GPT-6.3 Astra` | `61` | `1552` | `52` | `$16.00` |
+| Global | Anthropic | `Claude Opus 5.6` | `65` | — | `128` | `$8.00` |
+| Global | DeepMind | `Gemini 4 Carbon` | `55` | `1528` | `93` | `$8.00` |
 | Global | xAI | `Grok 4.7` | `34` | `1442` | `83` | `$3.00` |
 | Global | Mistral | `Mistral 5 Flash` | `37` | — | `175` | `$0.308` |
 | China | DeepSeek | `DeepSeek-V4.1-Flash` | `38` | — | `246` | `$0.525` |
@@ -100,8 +100,8 @@ Sources tracked in `benchmarks.json`: `LMArena`, `Artificial Analysis`, `SWE-ben
 │   ├── data/
 │   │   ├── flagshipModels.js         # 10 homepage flagship targets & LAST_CHECKED date
 │   │   ├── benchmarks.json           # Multi-dimensional flagship benchmark metrics & sources
-│   │   ├── catalogModels.json        # 26 extended / open-weight / historical catalog models
-│   │   └── modelProfiles.js          # Unified 36-model profile registry & AA version tags
+│   │   ├── catalog/                  # 10 per-lab shard JSONs (32 catalog models) + index.js barrel
+│   │   └── modelProfiles.js          # Unified 42-model profile registry & AA version tags
 │   ├── scene/AetherScene.js          # Three.js world, aurora, mist, mirror sea & 28K particle swarm
 │   ├── styles/
 │   │   ├── entry.css                 # Entry curtain, micro-orb breathing & layout-locked wordmark

@@ -6,7 +6,7 @@
 
 在线站点：[loop.gv.uy](https://loop.gv.uy/)
 
-> **数据快照：** `2026-12-23` · **已索引 36 个模型**（`10` 个每日核验旗舰 + `26` 个目录/同门/历史模型） · **包版本：** `1.1.0`（最新里程碑 tag：`v1.2.0`）
+> **数据快照：** `2026-12-24` · **已索引 42 个模型**（`10` 个每日核验旗舰 + `32` 个目录/同门/历史模型，分布于 `10` 个实验室分片） · **包版本：** `1.1.0`（最新里程碑 tag：`v1.2.0`）
 
 ## 多语言简介
 
@@ -67,15 +67,15 @@
   - 严格 Origin 白名单（`loop.gv.uy`、`.loop.gv.uy`、`localhost`、`127.0.0.1`）与 IP 滑动窗口限流（`20 req / 60s`）。
   - `POST /api/sync` 使用常量时间 `Authorization: Bearer ${SYNC_SECRET}` 鉴权；错误响应与 `GET /api/health` 均已脱敏，不暴露内部后端细节。
 
-## 已核验模型注册表（`2026-12-23`）
+## 已核验模型注册表（`2026-12-24`）
 
-`src/data/modelProfiles.js` 将 **`benchmarks.json`（`10` 个当前旗舰）** 与 **`catalogModels.json`（`26` 个同门/开源/历史模型）** 合并为 **36 个索引档案**。首页 `src/data/flagshipModels.js` 当前展示的 10 大旗舰目标如下：
+`src/data/modelProfiles.js` 将 **`benchmarks.json`（`10` 个当前旗舰）** 与 **`src/data/catalog/*.json`（`10` 个实验室分片共 `32` 个同门/开源/历史模型，经 `src/data/catalog/index.js` 聚合）** 合并为 **42 个索引档案**。首页 `src/data/flagshipModels.js` 当前展示的 10 大旗舰目标如下：
 
 | 阵营 | 实验室 | 当前旗舰 | AA Index (`v5.1`) | LMArena Elo | 输出速度 (`tok/s`) | 混合单价 (`$/1M`) |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
-| 全球 | OpenAI | `GPT-6.3 Astra` | `61` | `1550` | `56` | `$16.00` |
-| 全球 | Anthropic | `Claude Opus 5.6` | `65` | — | `79` | `$8.00` |
-| 全球 | DeepMind | `Gemini 4 Carbon` | `55` | `1527` | `93` | `$8.00` |
+| 全球 | OpenAI | `GPT-6.3 Astra` | `61` | `1552` | `52` | `$16.00` |
+| 全球 | Anthropic | `Claude Opus 5.6` | `65` | — | `128` | `$8.00` |
+| 全球 | DeepMind | `Gemini 4 Carbon` | `55` | `1528` | `93` | `$8.00` |
 | 全球 | xAI | `Grok 4.7` | `34` | `1442` | `83` | `$3.00` |
 | 全球 | Mistral | `Mistral 5 Flash` | `37` | — | `175` | `$0.308` |
 | 中国 | DeepSeek | `DeepSeek-V4.1-Flash` | `38` | — | `246` | `$0.525` |
@@ -100,8 +100,8 @@
 │   ├── data/
 │   │   ├── flagshipModels.js         # 10 大首页旗舰映射与 LAST_CHECKED 日期
 │   │   ├── benchmarks.json           # 旗舰模型多维基准数据与来源
-│   │   ├── catalogModels.json        # 26 个扩展 / 开源 / 历史模型目录
-│   │   └── modelProfiles.js          # 统一 36 模型索引档案与 AA 版本标签
+│   │   ├── catalog/                  # 10 个实验室分片 JSON（32 个目录模型）+ index.js 聚合入口
+│   │   └── modelProfiles.js          # 统一 42 模型索引档案与 AA 版本标签
 │   ├── scene/AetherScene.js          # Three.js 场景、极光、体积雾、镜海与 28K 粒子群
 │   ├── styles/
 │   │   ├── entry.css                 # 首屏揭幕幕布、微光球呼吸与防抖动词标锁定
@@ -150,7 +150,7 @@ SYNC_SECRET=your-sync-bearer-secret
 - **Cloudflare Workers Static Assets + Workers AI**（主部署方式，配置见 `wrangler.jsonc`，`compatibility_date: 2026-12-18`，Worker 名称 `aether-monolith`，Cron `0 16 * * *` UTC）：
   - **Binding**：`AI`（Workers AI）、`ASSETS`（`./dist`，SPA 回退，`run_worker_first: ["/api/*"]`）
   - **Vars**：`QDRANT_COLLECTION`（`frontier_models`）、`EMBED_MODEL`（`@cf/baai/bge-m3`）、`CHAT_MODEL`（`@cf/zai-org/glm-4.7-flash`）
-  - **Secrets**：`QDRANT_URL`、`QDRANT_API_KEY`、`SYNC_SECRET`
+  - **Secrets**：`QDRANT_URL`、`QDRANT_API_KEY`, `SYNC_SECRET`
   ```bash
   npm run build && npx wrangler deploy
   ```
