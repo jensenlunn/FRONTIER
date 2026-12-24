@@ -55,7 +55,7 @@ Live site: [loop.gv.uy](https://loop.gv.uy/)
   - Dynamic ceiling-only length prompts tailored to `site_info`, `off_topic`, single-model inquiries, 3-model comparisons, and 4–5-model rankings.
 - **Qdrant Vector Search & Incremental Sync**:
   - Collection: `frontier_models` (`Cosine`, `QDRANT_MIN_TOP_SCORE = 0.54`, `with_payload: ['model']` projection).
-  - Incremental SHA-256 `contentHash` sync on `POST /api/sync` (supports `?force=true` or `{ force: true }`) and daily Cron (`0 0 * * *` UTC). Only changed or new profiles are re-embedded and upserted; stale IDs are pruned safely when scroll completes.
+  - Incremental SHA-256 `contentHash` sync on `POST /api/sync` (supports `?force=true` or `{ force: true }`) and daily Cron (`0 16 * * *` UTC — `08:00 PST` / `09:00 PDT`). Only changed or new profiles are re-embedded and upserted; stale IDs are pruned safely when scroll completes.
   - **CJK Bigram Lexical Fallback**: Precomputed lowercase haystacks with Chinese 2-character bigram tokenization ensure meaningful ranking if Qdrant is unavailable.
 - **Closed-World Grounding & Query Intelligence**:
   - 3-mode intent routing (`model_advisor`, `site_info`, `off_topic`) with rank-marker normalization (`#1` → `1.`) and `<think>`/Markdown stripping.
@@ -147,7 +147,7 @@ SYNC_SECRET=your-sync-bearer-secret
 
 ## Configuration & Deployment
 
-- **Cloudflare Workers Static Assets + Workers AI** (primary, configured in `wrangler.jsonc`, `compatibility_date: 2026-12-18`, worker name `aether-monolith`, cron `0 0 * * *` UTC):
+- **Cloudflare Workers Static Assets + Workers AI** (primary, configured in `wrangler.jsonc`, `compatibility_date: 2026-12-18`, worker name `aether-monolith`, cron `0 16 * * *` UTC):
   - **Binding**: `AI` (Workers AI), `ASSETS` (`./dist`, SPA fallback, `run_worker_first: ["/api/*"]`)
   - **Vars**: `QDRANT_COLLECTION` (`frontier_models`), `EMBED_MODEL` (`@cf/baai/bge-m3`), `CHAT_MODEL` (`@cf/zai-org/glm-4.7-flash`)
   - **Secrets**: `QDRANT_URL`, `QDRANT_API_KEY`, `SYNC_SECRET`

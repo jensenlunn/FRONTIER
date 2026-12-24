@@ -55,7 +55,7 @@
   - 按 `site_info`、`off_topic`、单模型查询、3 模型对比与 4–5 模型榜单动态生成仅限上限（ceiling-only）的长度提示词。
 - **Qdrant 向量检索与增量同步**：
   - 集合名：`frontier_models`（`Cosine`、`QDRANT_MIN_TOP_SCORE = 0.54`、`with_payload: ['model']` 投影以压缩载荷）。
-  - 基于 SHA-256 `contentHash` 的增量同步（`POST /api/sync` 支持 `?force=true` 或 `{ force: true }`；Cron 为每日 `0 0 * * *` UTC）。仅对新增或变更档案重新向量化与 upsert，完整 scroll 后安全清理过期 ID。
+  - 基于 SHA-256 `contentHash` 的增量同步（`POST /api/sync` 支持 `?force=true` 或 `{ force: true }`；Cron 为每日 `0 16 * * *` UTC（冬令时 `08:00 PST` / 夏令时 `09:00 PDT`））。仅对新增或变更档案重新向量化与 upsert，完整 scroll 后安全清理过期 ID。
   - **CJK Bigram 词法回退**：模块启动预计算小写检索文本，针对中文连续字符提取 2 字 bigram，确保 Qdrant 不可用时仍能准确排序。
 - **闭世界接地与查询理解**：
   - 3 模式意图路由（`model_advisor`、`site_info`、`off_topic`），输出自动清洗 `<think>`/Markdown 并归一化排名标记（`#1` → `1.`）。
@@ -147,7 +147,7 @@ SYNC_SECRET=your-sync-bearer-secret
 
 ## 配置与部署
 
-- **Cloudflare Workers Static Assets + Workers AI**（主部署方式，配置见 `wrangler.jsonc`，`compatibility_date: 2026-12-18`，Worker 名称 `aether-monolith`，Cron `0 0 * * *` UTC）：
+- **Cloudflare Workers Static Assets + Workers AI**（主部署方式，配置见 `wrangler.jsonc`，`compatibility_date: 2026-12-18`，Worker 名称 `aether-monolith`，Cron `0 16 * * *` UTC）：
   - **Binding**：`AI`（Workers AI）、`ASSETS`（`./dist`，SPA 回退，`run_worker_first: ["/api/*"]`）
   - **Vars**：`QDRANT_COLLECTION`（`frontier_models`）、`EMBED_MODEL`（`@cf/baai/bge-m3`）、`CHAT_MODEL`（`@cf/zai-org/glm-4.7-flash`）
   - **Secrets**：`QDRANT_URL`、`QDRANT_API_KEY`、`SYNC_SECRET`
