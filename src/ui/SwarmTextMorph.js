@@ -54,6 +54,7 @@ class MorphInstance {
     this.nameEl = nameEl;
     this.zoneEl = linkEl.closest('.portal-zone');
     this.sourceText = nameEl.textContent.trim();
+    this.defaultTargetText = targetText;
     this.targetText = targetText;
     this.alignRight = alignRight;
     this.onUserInteract = onUserInteract;
@@ -163,6 +164,7 @@ class MorphInstance {
         this.onUserInteract(this);
       }
       this.clearFrontierFocus({ resetMorph: false });
+      this._setTargetText(this.defaultTargetText);
       this.isHovered = true;
       this.targetProgress = 1;
       if (this.reducedMotion) {
@@ -215,12 +217,24 @@ class MorphInstance {
     }
   }
 
-  pulseFocus(durationMs = 6200) {
+  _setTargetText(nextText) {
+    const resolved = String(nextText || '').trim() || this.defaultTargetText;
+    if (this.targetText === resolved) return;
+    this.targetText = resolved;
+    this._morphDirty = true;
+    this._layoutSig = '';
+    if (this.isCanvasReady) {
+      this.sample(false);
+    }
+  }
+
+  pulseFocus(durationMs = 6200, overrideModel = null) {
     if (this._focusTimer) {
       clearTimeout(this._focusTimer);
       this._focusTimer = null;
     }
 
+    this._setTargetText(overrideModel || this.defaultTargetText);
     this.isFrontierFocused = true;
     // Restart arrival sweep keyframe cleanly on repeated jumps to the same lab
     this.linkEl.classList.remove('is-frontier-focused');
@@ -683,6 +697,9 @@ class MorphInstance {
     if (this.progress <= 0.0005 && this.targetProgress === 0) {
       this.progress = 0;
       this._renderResting();
+      if (!this.isFrontierFocused && !this.isHovered && this.targetText !== this.defaultTargetText) {
+        this._setTargetText(this.defaultTargetText);
+      }
       this.isActive = false;
       return;
     }
@@ -959,7 +976,7 @@ export class SwarmTextMorph {
     }
   }
 
-  focusLab(labName, durationMs = 6200) {
+  focusLab(labName, durationMs = 6200, overrideModel = null) {
     if (!labName) return false;
     const target = String(labName).trim().toLowerCase();
     const match = this.instances.find((inst) => inst.sourceText.toLowerCase() === target);
@@ -972,7 +989,7 @@ export class SwarmTextMorph {
       }
     }
 
-    match.pulseFocus(durationMs);
+    match.pulseFocus(durationMs, overrideModel);
     return true;
   }
 
