@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-21",
+  "updatedAt": "2026-12-24",
   "description": "Extended catalog of non-flagship, sibling, and previous-generation AI models for FRONTIER AI semantic search (Qdrant). Kept separate from benchmarks.json so daily flagship updates remain untouched.",
   "models": [
     {
@@ -1462,6 +1462,334 @@
       ],
       "summary": "Mistral's December 2026 preview 95.2B MoE (6.7B active) open-weight model built with NVIDIA that fits on a single H100/H200 at $0.105/$0.30 per 1M tokens ($0.154 blended) and 221 tok/s.",
       "notes": "Compact preview sibling beneath Mistral 5 Flash (AA Index 33 vs Flash's 37-40); preview weights, pricing, and license terms may change before GA."
+    },
+    {
+      "id": 127,
+      "lab": "Kimi",
+      "model": "Kimi K3.2 Flash",
+      "aliases": [
+        "kimi k3.2 flash",
+        "kimi-k3.2-flash",
+        "kimi k3.2",
+        "kimik3.2",
+        "kimi-k3.2",
+        "moonshot kimi k3.2",
+        "月之暗面k3.2",
+        "月之暗面k3.2flash"
+      ],
+      "releaseDate": "2026-12-22",
+      "stage": 2,
+      "url": "https://www.kimi.ai/blog/kimi-k3-2-flash",
+      "meta": {
+        "region": "China",
+        "openWeight": false,
+        "license": "Proprietary (API & weights coming soon)",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision",
+          "video"
+        ],
+        "pricePer1M": 0.525,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": null,
+        "agents": null,
+        "reasoning": null,
+        "math": null,
+        "vision": null,
+        "longContext": null,
+        "chinese": null,
+        "creative": null,
+        "speed": null,
+        "value": null
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": 43,
+        "aaVersion": "v5.1"
+      },
+      "strengths": [
+        "speed & cost-optimized sibling",
+        "1M context window",
+        "AA Index v5.1 43 at Max effort",
+        "ultra-low $0.525/1M blended ($0.006 cached)",
+        "native text, vision & video"
+      ],
+      "summary": "Moonshot AI's December 2026 faster, lower-cost Kimi K3.2 Flash sibling matching Kimi K3.1 Pro's 43 AA Index v5.1 (at Max effort) with 1M context, native multimodal input, AA-Briefcase 1747, FrontierCode-AA 2.0 30%, and $0.30/$1.20 per 1M token pricing ($0.525 blended).",
+      "notes": "Live on Kimi.ai/App/Work/Code; API and open weights announced as coming soon. Official blog notes Kimi K3.1 Pro remains stronger on more demanding tasks, while K3.2 Flash acts as a fast parallel executor."
+    },
+    {
+      "id": 128,
+      "lab": "Anthropic",
+      "model": "Claude Sonnet 5.6",
+      "aliases": [
+        "claude sonnet 5.6",
+        "sonnet 5.6",
+        "claude-sonnet-5-6",
+        "claude-sonnet-5.6",
+        "sonnet5.6",
+        "克劳德sonnet5.6"
+      ],
+      "releaseDate": "2026-12-21",
+      "stage": 1,
+      "url": "https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": 1000000,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 4.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": null,
+        "agents": null,
+        "reasoning": null,
+        "math": null,
+        "vision": null,
+        "longContext": null,
+        "chinese": null,
+        "creative": null,
+        "speed": null,
+        "value": null
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "always-on thinking (medium default)",
+        "1M context window",
+        "half the price of Opus 5.6",
+        "mid-tier Claude 5.6 sibling"
+      ],
+      "summary": "Anthropic's December 2026 mid-tier sibling released alongside flagship Claude Opus 5.6, featuring 1M context, text/vision input, always-on thinking (medium default effort), and $2/$10 per 1M token pricing ($4.00 blended).",
+      "notes": "API model ID claude-sonnet-5-6; independent LMArena, Epoch AI, and Artificial Analysis scores not yet listed."
+    },
+    {
+      "id": 129,
+      "lab": "OpenAI",
+      "model": "GPT-6.2 Cyber",
+      "aliases": [
+        "gpt-6.2 cyber",
+        "gpt6.2 cyber",
+        "gpt-6.2-cyber",
+        "gpt 6.2 cyber"
+      ],
+      "releaseDate": "2026-12-21",
+      "stage": 1,
+      "url": "https://openai.com/index/introducing-gpt-6-2-cyber/",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Restricted API (Daybreak Red)",
+        "contextWindow": null,
+        "modalities": [
+          "text"
+        ],
+        "pricePer1M": null,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": null,
+        "agents": null,
+        "reasoning": null,
+        "math": null,
+        "vision": null,
+        "longContext": null,
+        "chinese": null,
+        "creative": null,
+        "speed": null,
+        "value": null
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "specialized cybersecurity variant",
+        "defensive & vulnerability workflows",
+        "Daybreak Red gated access"
+      ],
+      "summary": "OpenAI's December 2026 specialized cybersecurity variant available via v1/responses exclusively to approved Daybreak Red organizations.",
+      "notes": "Restricted-access vertical model rather than a general-purpose flagship; public pricing, context window, and third-party leaderboard scores are not disclosed."
+    },
+    {
+      "id": 130,
+      "lab": "Mistral",
+      "model": "Voxtral 3.1",
+      "aliases": [
+        "voxtral 3.1",
+        "voxtral-3.1",
+        "voxtral3.1"
+      ],
+      "releaseDate": "2026-12-21",
+      "stage": 1,
+      "url": "https://docs.mistral.ai/resources/release-notes",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Public Preview",
+        "contextWindow": null,
+        "modalities": [
+          "audio"
+        ],
+        "pricePer1M": null,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": null,
+        "agents": null,
+        "reasoning": null,
+        "math": null,
+        "vision": null,
+        "longContext": null,
+        "chinese": null,
+        "creative": null,
+        "speed": null,
+        "value": null
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "dedicated speech & audio family",
+        "Transcribe & TTS workflows",
+        "public preview availability"
+      ],
+      "summary": "Mistral's December 2026 public-preview single-modality speech and audio model family covering transcription (Transcribe) and text-to-speech (TTS).",
+      "notes": "Audio-only vertical model family; general-purpose text/vision LLM leaderboards (LMArena/AA Intelligence Index) do not apply."
+    },
+    {
+      "id": 131,
+      "lab": "DeepMind",
+      "model": "Gemini Helium",
+      "aliases": [
+        "gemini helium",
+        "gemini-helium",
+        "helium"
+      ],
+      "releaseDate": "2026-12-18",
+      "stage": 1,
+      "url": "https://blog.google/innovation-and-ai/models-and-research/gemini-models/introducing-gemini-helium/",
+      "meta": {
+        "region": "Global",
+        "openWeight": false,
+        "license": "Proprietary API",
+        "contextWindow": null,
+        "modalities": [
+          "text",
+          "vision"
+        ],
+        "pricePer1M": 3.0,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": null,
+        "agents": null,
+        "reasoning": null,
+        "math": null,
+        "vision": null,
+        "longContext": null,
+        "chinese": null,
+        "creative": null,
+        "speed": null,
+        "value": null
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "GA successor to Gemini 4 Hydrogen",
+        "mid-tier $3.00/1M blended pricing",
+        "text & vision API model"
+      ],
+      "summary": "DeepMind's December 2026 generally available Gemini API model (gemini-helium) succeeding gemini-4-hydrogen at $1.50/$7.50 per 1M tokens ($3.00 blended).",
+      "notes": "Non-flagship GA tier beneath Gemini 4 Carbon; public third-party benchmark ratings on AA Index v5.1 and LMArena are pending."
+    },
+    {
+      "id": 132,
+      "lab": "DeepMind",
+      "model": "EmbeddingGemma-Biomed",
+      "aliases": [
+        "embeddinggemma-biomed",
+        "embeddinggemma biomed",
+        "google/embeddinggemma-biomed"
+      ],
+      "releaseDate": "2026-12-23",
+      "stage": 1,
+      "url": "https://newaimodels.org/releases/2026-12",
+      "meta": {
+        "region": "Global",
+        "openWeight": true,
+        "license": "Open-Weight (HF, verify card)",
+        "contextWindow": null,
+        "modalities": [
+          "embeddings"
+        ],
+        "pricePer1M": null,
+        "outputTokPerSec": null
+      },
+      "scores": {
+        "coding": null,
+        "agents": null,
+        "reasoning": null,
+        "math": null,
+        "vision": null,
+        "longContext": null,
+        "chinese": null,
+        "creative": null,
+        "speed": null,
+        "value": null
+      },
+      "benchmarks": {
+        "lmArenaOverallElo": null,
+        "lmArenaCodingElo": null,
+        "sweBenchVerified": null,
+        "liveCodeBench": null,
+        "gpqaDiamond": null,
+        "artificialAnalysisIndex": null,
+        "aaVersion": null
+      },
+      "strengths": [
+        "open-weight biomedical embeddings",
+        "Hugging Face google/embeddinggemma-biomed",
+        "domain-specific retrieval"
+      ],
+      "summary": "Google DeepMind's December 23, 2026 official open-weight biomedical embedding model published on Hugging Face as google/embeddinggemma-biomed.",
+      "notes": "Embedding-only specialized model announced 2026-12-23 17:00 UTC; general-purpose chat/reasoning benchmarks do not apply."
     }
   ]
 }

@@ -36,7 +36,7 @@
           "video"
         ],
         "pricePer1M": 16.0,
-        "outputTokPerSec": 56
+        "outputTokPerSec": 52
       },
       "scores": {
         "coding": 97.5,
@@ -51,7 +51,7 @@
         "value": 72.0
       },
       "benchmarks": {
-        "lmArenaOverallElo": 1550,
+        "lmArenaOverallElo": 1552,
         "lmArenaCodingElo": 1581,
         "sweBenchVerified": null,
         "liveCodeBench": null,
@@ -66,8 +66,8 @@
         "science & reasoning",
         "visual design"
       ],
-      "summary": "Ranks #1 on LMArena Text (1550) and Coding (1581) and #2 on AA Index v5.1 (61) with 96.5% GPQA Diamond and native text/vision/audio/video perception.",
-      "notes": "Blended $16.00/1M ($8/$40) with long-context surcharge above 272K input; slower throughput (56 tok/s) and high max-effort TTFA (158s).",
+      "summary": "Ranks #1 on LMArena Text (1552) and Coding (1581) and #2 on AA Index v5.1 (61) with 96.5% GPQA Diamond and native text/vision/audio/video perception.",
+      "notes": "Blended $16.00/1M ($8/$40) with long-context surcharge above 272K input; slower throughput (52 tok/s) and high max-effort TTFA (158s).",
       "releaseDate": "2026-12-11"
     },
     {
@@ -94,7 +94,7 @@
           "vision"
         ],
         "pricePer1M": 8.0,
-        "outputTokPerSec": 79
+        "outputTokPerSec": 128
       },
       "scores": {
         "coding": 98.5,
@@ -125,7 +125,7 @@
         "half-price frontier tier"
       ],
       "summary": "Leads AA Intelligence Index v5.1 (#1 at 65), FrontierCode 2.0 (57.6%), and Terminal-Bench 4.1 (73.0%) with 1M context at half the price of Fable 5.2 and GPT-6.3 Astra.",
-      "notes": "Blended $8.00/1M ($4/$20; $0.20 cached), 79 tok/s output speed; beats Fable 5.2 across most coding, science, legal (2219 Harvey LAB), and 3D CAD benchmarks.",
+      "notes": "Blended $8.00/1M ($4/$20; $0.20 cached), 128 tok/s output speed; beats Fable 5.2 across most coding, science, legal (2219 Harvey LAB), and 3D CAD benchmarks. Code Arena WebDev #2 (1853 ± 21) and Agent Arena #4 (1365 ± 23); different Elo scale from LMArena Coding.",
       "releaseDate": "2026-12-21"
     },
     {
@@ -167,7 +167,7 @@
         "value": 84.0
       },
       "benchmarks": {
-        "lmArenaOverallElo": 1527,
+        "lmArenaOverallElo": 1528,
         "lmArenaCodingElo": 1557,
         "sweBenchVerified": null,
         "liveCodeBench": null,
@@ -182,7 +182,7 @@
         "enterprise analysis",
         "deep synthesis"
       ],
-      "summary": "Ranks #2 on LMArena Text (1527) and #3 on Coding (1557) with 96.5% GPQA Diamond, full native multimodal input, and half the list price of GPT-6.3 Astra and Claude Fable 5.2.",
+      "summary": "Ranks #2 on LMArena Text (1528) and #3 on Coding (1557) with 96.5% GPQA Diamond, full native multimodal input, and half the list price of GPT-6.3 Astra and Claude Fable 5.2.",
       "notes": "Blended $8.00/1M ($4/$20; $0.20 cached); note that newer sibling Gemini 4 Neon ($6/1M blended, 59 AA Index) handles faster mid-tier workloads.",
       "releaseDate": "2026-11-10"
     },
@@ -354,7 +354,7 @@
         "native vision"
       ],
       "summary": "Permissive MIT open-weight flagship (latest snapshot -1214) combining 246 tok/s speed, native vision, and strong agentic computer use at $0.525/1M peak ($0.2625 off-peak).",
-      "notes": "Snapshot -1214 is pending Epoch AI GPQA Diamond (prior 1017 build scored 93.2%) and LMArena Text/Coding Elo listings.",
+      "notes": "Snapshot -1214 is pending Epoch AI GPQA Diamond (self-reported 90.9% in Dec 14 changelog; prior 1017 build scored 93.2%) and LMArena Text/Coding Elo listings.",
       "releaseDate": "2026-12-14"
     },
     {
@@ -492,8 +492,8 @@
       "url": "https://chatglm.cn",
       "meta": {
         "region": "China",
-        "openWeight": false,
-        "license": "Proprietary API",
+        "openWeight": true,
+        "license": "Custom GLM-5.4 License",
         "contextWindow": 1000000,
         "modalities": [
           "text",
@@ -532,7 +532,7 @@
         "fast output"
       ],
       "summary": "Loop Transformer flagship achieving 100 tok/s average throughput, native text/vision/video input, and 90.5% GPQA Diamond at $2.15/1M blended.",
-      "notes": "Open weights announced as pending safety hardening; not yet listed on LMArena Text/Coding Elo. High AA per-task cost ($6.62/task).",
+      "notes": "Open weights released 2026-12-23 (zai-org/GLM-5.4 on Hugging Face: 753.99B total / ~32B active Loop Transformer, ~780 GB MXFP8 / ~1.51 TB BF16; supports SGLang, vLLM, TokenSpeed, Transformers). Not yet listed on LMArena Text/Coding Elo; high AA per-task cost ($6.62/task).",
       "releaseDate": "2026-11-23"
     },
     {
