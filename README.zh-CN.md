@@ -132,7 +132,7 @@ npm run build    # 构建产物输出至 ./dist（base: './'）
 npm run preview
 ```
 
-如需通过 Wrangler 本地调试 Worker API，请在 `.dev.vars` 中配置以下机密变量：
+如需通过 Wrangler 本地调试 Worker API，可复制 `.dev.vars.example` 为 `.dev.vars` 并填入机密变量：
 
 ```bash
 QDRANT_URL=https://your-cluster.qdrant.io
@@ -150,7 +150,7 @@ SYNC_SECRET=your-sync-bearer-secret
 
 ## 配置与部署
 
-- **Cloudflare Workers Static Assets + Workers AI**（主部署方式，配置见 `wrangler.jsonc`，`compatibility_date: 2026-12-18`，Worker 名称 `aether-monolith`，Cron `0 0 * * *` UTC）：
+- **Cloudflare Workers Static Assets + Workers AI**（主部署方式，配置见 `wrangler.jsonc`，`compatibility_date: 2026-12-18`，Worker 名称 `frontier`，Cron `0 0 * * *` UTC）：
   - **Binding**：`AI`（Workers AI）、`ASSETS`（`./dist`，SPA 回退，`run_worker_first: ["/api/*"]`）
   - **Vars**：`QDRANT_COLLECTION`（`frontier_models`）、`EMBED_MODEL`（`@cf/baai/bge-m3`）、`CHAT_MODEL`（`@cf/zai-org/glm-4.7-flash`）
   - **Secrets**：`QDRANT_URL`、`QDRANT_API_KEY`、`SYNC_SECRET`
@@ -165,3 +165,7 @@ SYNC_SECRET=your-sync-bearer-secret
 - `src/audio/SoundEngine.js` 提供可选的程序化 Web Audio 合成音效（drone 与 chime），当前为独立模块，尚未挂载到 `src/main.js`。
 - `ParticleTextStream.js` 与 `SwarmTextMorph.js` 仅在初始化时检测一次 `prefers-reduced-motion`；`EntryReveal`、`FrontierAura` 与 `MagneticScrollController` 支持运行时动态响应。
 - `src/data/benchmarks.json` 中的 `GPT-6.3 Astra` 后续可补充短别名 `gpt-6.3`，以增强单 token 精确匹配率。
+
+## 开源协议
+
+本项目基于 [MIT License](./LICENSE) 开源。

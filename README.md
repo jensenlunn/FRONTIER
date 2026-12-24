@@ -132,7 +132,7 @@ npm run build    # outputs ./dist (base: './')
 npm run preview
 ```
 
-To test the Worker API locally with Wrangler, provide your secrets in `.dev.vars`:
+To test the Worker API locally with Wrangler, copy `.dev.vars.example` to `.dev.vars` and fill in your secrets:
 
 ```bash
 QDRANT_URL=https://your-cluster.qdrant.io
@@ -150,7 +150,7 @@ SYNC_SECRET=your-sync-bearer-secret
 
 ## Configuration & Deployment
 
-- **Cloudflare Workers Static Assets + Workers AI** (primary, configured in `wrangler.jsonc`, `compatibility_date: 2026-12-18`, worker name `aether-monolith`, cron `0 0 * * *` UTC):
+- **Cloudflare Workers Static Assets + Workers AI** (primary, configured in `wrangler.jsonc`, `compatibility_date: 2026-12-18`, worker name `frontier`, cron `0 0 * * *` UTC):
   - **Binding**: `AI` (Workers AI), `ASSETS` (`./dist`, SPA fallback, `run_worker_first: ["/api/*"]`)
   - **Vars**: `QDRANT_COLLECTION` (`frontier_models`), `EMBED_MODEL` (`@cf/baai/bge-m3`), `CHAT_MODEL` (`@cf/zai-org/glm-4.7-flash`)
   - **Secrets**: `QDRANT_URL`, `QDRANT_API_KEY`, `SYNC_SECRET`
@@ -165,3 +165,7 @@ SYNC_SECRET=your-sync-bearer-secret
 - `src/audio/SoundEngine.js` provides optional procedural Web Audio synthesis (drone + chimes) and is currently standalone (not mounted in `src/main.js`).
 - `ParticleTextStream.js` and `SwarmTextMorph.js` check `prefers-reduced-motion` once at initialization; `EntryReveal`, `FrontierAura`, and `MagneticScrollController` respond dynamically to runtime changes.
 - In `src/data/benchmarks.json`, `GPT-6.3 Astra` can benefit from adding the short alias `gpt-6.3` for strict single-token matching.
+
+## License
+
+Released under the [MIT License](./LICENSE).

@@ -1,0 +1,4 @@
+# Copy this file to .dev.vars for local Wrangler development (never commit .dev.vars)
+QDRANT_URL=https://your-cluster.qdrant.io
+QDRANT_API_KEY=your-qdrant-api-key
+SYNC_SECRET=your-sync-bearer-secret
