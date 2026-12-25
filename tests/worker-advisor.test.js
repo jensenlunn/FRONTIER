@@ -126,6 +126,19 @@ test('detectExplicitModelMention does not split untracked "Gemini 99 Helium" and
   assert.equal(m3.exactMatches.length, 0);
 });
 
+test('detectExplicitModelMention captures untracked Kimi Flash variants including suffix', () => {
+  for (const [query, expected] of [
+    ['Kimi K4 Flash', /^kimi k4 flash$/i],
+    ['kimi-k9-flash', /^kimi-k9-flash$/i],
+  ]) {
+    const mention = detectExplicitModelMention(query);
+    assert.equal(mention.exactMatches.length, 0);
+    assert.equal(mention.untrackedMentions.length, 1);
+    assert.equal(mention.untrackedMentions[0].lab, 'Kimi');
+    assert.match(mention.untrackedMentions[0].requestedModel, expected);
+  }
+});
+
 test('computeLexicalScores splits Latin/CJK boundaries and matches Chinese lab synonyms', () => {
   for (const q of ['google最新的模型', 'deepmind最新的模型', '谷歌最新的模型']) {
     const lex = computeLexicalScores(q);

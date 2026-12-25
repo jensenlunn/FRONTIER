@@ -17,7 +17,7 @@ const UNTRACKED_VERSION_RULES = [
   { lab: 'Mistral', regex: /(?<![a-z0-9])((?:mistral|devstral|magistral)[\s_-]*(?:large|medium|small|flash|nano)?[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:flash|nano|large|medium|small))?)(?![a-z0-9]|\.\d)/i },
   { lab: 'DeepSeek', regex: /(?<![a-z0-9])(deepseek[\s_-]*(?:v|r)\d+(?:\.\d+)*(?:[\s_-]*(?:pro|flash|lite|zero|coder))?)(?![a-z0-9]|\.\d)/i },
   { lab: 'Qwen', regex: /(?<![a-z0-9])(qwen[\s_-]*\d+(?:\.\d+)*(?:[\s_-]*(?:max|plus|turbo|flash|coder|vl|\d+b(?:[\s_-]*a\d+b)?))?)(?![a-z0-9]|\.\d)/i },
-  { lab: 'Kimi', regex: /(?<![a-z0-9])(kimi[\s_-]*k\d+(?:\.\d+)*(?:[\s_-]*(?:pro|thinking|vl))?)(?![a-z0-9]|\.\d)/i },
+  { lab: 'Kimi', regex: /(?<![a-z0-9])(kimi[\s_-]*k\d+(?:\.\d+)*(?:[\s_-]*(?:pro|thinking|vl|flash))?)(?![a-z0-9]|\.\d)/i },
   { lab: 'MiniMax', regex: /(?<![a-z0-9])(minimax[\s_-]*m\d+(?:\.\d+)*(?:[\s_-]*(?:pro|lightning|highspeed))?)(?![a-z0-9]|\.\d)/i },
 ];
 
